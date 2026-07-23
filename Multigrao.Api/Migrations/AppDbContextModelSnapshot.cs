@@ -427,6 +427,9 @@ namespace Multigrao.Api.Migrations
                     b.Property<DateTime>("DataCriacao")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("Tipo")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Titulo")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -612,6 +615,50 @@ namespace Multigrao.Api.Migrations
                     b.ToTable("Mensagens");
                 });
 
+            modelBuilder.Entity("Multigrao.Api.Models.Notificacao", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CriadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Lida")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Link")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Mensagem")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SetorAlvo")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<int?>("UsuarioDestinoId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Notificacoes");
+                });
+
             modelBuilder.Entity("Multigrao.Api.Models.OpcaoEnquete", b =>
                 {
                     b.Property<int>("Id")
@@ -692,6 +739,10 @@ namespace Multigrao.Api.Migrations
                     b.Property<string>("Numero")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Pagamento")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<decimal>("PesoTotal")
                         .HasColumnType("numeric");
@@ -1204,7 +1255,7 @@ namespace Multigrao.Api.Migrations
             modelBuilder.Entity("Multigrao.Api.Models.Entrega", b =>
                 {
                     b.HasOne("Multigrao.Api.Models.Pedido", "Pedido")
-                        .WithMany()
+                        .WithMany("Entregas")
                         .HasForeignKey("PedidoId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -1397,6 +1448,8 @@ namespace Multigrao.Api.Migrations
 
             modelBuilder.Entity("Multigrao.Api.Models.Pedido", b =>
                 {
+                    b.Navigation("Entregas");
+
                     b.Navigation("Itens");
                 });
 
