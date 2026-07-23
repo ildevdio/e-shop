@@ -245,7 +245,12 @@ namespace Multigrao.Api.Migrations
                         .HasMaxLength(2)
                         .HasColumnType("character varying(2)");
 
+                    b.Property<int?>("VendedorId")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("VendedorId");
 
                     b.ToTable("Clientes");
 
@@ -999,6 +1004,11 @@ namespace Multigrao.Api.Migrations
                         {
                             Id = 6,
                             Nome = "Compras"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Nome = "Vendedor"
                         });
                 });
 
@@ -1221,6 +1231,16 @@ namespace Multigrao.Api.Migrations
                     b.Navigation("Autor");
 
                     b.Navigation("SetorAlvo");
+                });
+
+            modelBuilder.Entity("Multigrao.Api.Models.Cliente", b =>
+                {
+                    b.HasOne("Multigrao.Api.Models.Usuario", "Vendedor")
+                        .WithMany("ClientesVendedor")
+                        .HasForeignKey("VendedorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Vendedor");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Contato", b =>
@@ -1465,6 +1485,8 @@ namespace Multigrao.Api.Migrations
 
             modelBuilder.Entity("Multigrao.Api.Models.Usuario", b =>
                 {
+                    b.Navigation("ClientesVendedor");
+
                     b.Navigation("UsuarioSetores");
                 });
 #pragma warning restore 612, 618
