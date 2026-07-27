@@ -572,6 +572,13 @@ namespace Multigrao.Api.Migrations
                         .HasMaxLength(7)
                         .HasColumnType("character varying(7)");
 
+                    b.Property<byte[]>("ImagemBytes")
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("ImagemContentType")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
                     b.Property<string>("ImagemUrl")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
