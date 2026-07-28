@@ -464,6 +464,9 @@ namespace Multigrao.Api.Migrations
                     b.Property<DateTime>("DataCriacao")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime>("DataExpiracao")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Titulo")
                         .IsRequired()
                         .HasMaxLength(200)
