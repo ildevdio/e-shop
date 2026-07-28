@@ -164,6 +164,9 @@ namespace Multigrao.Api.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<bool>("BloqueadoFinanceiro")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Cep")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -259,6 +262,7 @@ namespace Multigrao.Api.Migrations
                         {
                             Id = 1,
                             Bairro = "Boa Viagem",
+                            BloqueadoFinanceiro = false,
                             Cep = "",
                             Cidade = "Recife",
                             Complemento = "",
@@ -279,6 +283,7 @@ namespace Multigrao.Api.Migrations
                         {
                             Id = 2,
                             Bairro = "Casa Forte",
+                            BloqueadoFinanceiro = false,
                             Cep = "",
                             Cidade = "Recife",
                             Complemento = "",
@@ -299,6 +304,7 @@ namespace Multigrao.Api.Migrations
                         {
                             Id = 3,
                             Bairro = "Aflitos",
+                            BloqueadoFinanceiro = false,
                             Cep = "",
                             Cidade = "Recife",
                             Complemento = "",
@@ -1019,6 +1025,11 @@ namespace Multigrao.Api.Migrations
                         {
                             Id = 7,
                             Nome = "Vendedor"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Nome = "Financeiro"
                         });
                 });
 
