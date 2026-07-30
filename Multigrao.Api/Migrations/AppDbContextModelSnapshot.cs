@@ -626,6 +626,9 @@ namespace Multigrao.Api.Migrations
                     b.Property<DateTime>("DataEnvio")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("DataVisualizacao")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Texto")
                         .IsRequired()
                         .HasColumnType("text");
