@@ -838,6 +838,9 @@ namespace Multigrao.Api.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<bool>("Destaque")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Embalagem")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
@@ -881,6 +884,7 @@ namespace Multigrao.Api.Migrations
                             Id = 1,
                             Ativo = true,
                             CodigoERP = "CAS001",
+                            Destaque = false,
                             Nome = "Castanha do Pará",
                             PesoUnidade = 0.5m,
                             PrecoAtacado = 0m,
@@ -891,6 +895,7 @@ namespace Multigrao.Api.Migrations
                             Id = 2,
                             Ativo = true,
                             CodigoERP = "CHI001",
+                            Destaque = false,
                             Nome = "Chia (1kg)",
                             PesoUnidade = 1m,
                             PrecoAtacado = 0m,
@@ -901,6 +906,7 @@ namespace Multigrao.Api.Migrations
                             Id = 3,
                             Ativo = true,
                             CodigoERP = "AVE001",
+                            Destaque = false,
                             Nome = "Aveia em Flocos",
                             PesoUnidade = 0.5m,
                             PrecoAtacado = 0m,
@@ -911,6 +917,7 @@ namespace Multigrao.Api.Migrations
                             Id = 4,
                             Ativo = true,
                             CodigoERP = "QUI001",
+                            Destaque = false,
                             Nome = "Quinoa (500g)",
                             PesoUnidade = 0.5m,
                             PrecoAtacado = 0m,
@@ -921,6 +928,7 @@ namespace Multigrao.Api.Migrations
                             Id = 5,
                             Ativo = true,
                             CodigoERP = "LIN001",
+                            Destaque = false,
                             Nome = "Linhaça Dourada",
                             PesoUnidade = 0.25m,
                             PrecoAtacado = 0m,
@@ -931,6 +939,7 @@ namespace Multigrao.Api.Migrations
                             Id = 6,
                             Ativo = true,
                             CodigoERP = "NOZ001",
+                            Destaque = false,
                             Nome = "Nozes (500g)",
                             PesoUnidade = 0.5m,
                             PrecoAtacado = 0m,
@@ -941,6 +950,7 @@ namespace Multigrao.Api.Migrations
                             Id = 7,
                             Ativo = true,
                             CodigoERP = "AME001",
+                            Destaque = false,
                             Nome = "Amêndoas (250g)",
                             PesoUnidade = 0.25m,
                             PrecoAtacado = 0m,
@@ -951,6 +961,7 @@ namespace Multigrao.Api.Migrations
                             Id = 8,
                             Ativo = true,
                             CodigoERP = "CAC001",
+                            Destaque = false,
                             Nome = "Cacau em Pó",
                             PesoUnidade = 0.3m,
                             PrecoAtacado = 0m,
