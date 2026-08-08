@@ -130,6 +130,56 @@ namespace Multigrao.Api.Migrations
                     b.ToTable("Avisos");
                 });
 
+            modelBuilder.Entity("Multigrao.Api.Models.Carrinho", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CpfCnpj")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CpfCnpj")
+                        .IsUnique();
+
+                    b.ToTable("Carrinhos");
+                });
+
+            modelBuilder.Entity("Multigrao.Api.Models.CarrinhoItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CarrinhoId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ProdutoId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Quantidade")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CarrinhoId");
+
+                    b.HasIndex("ProdutoId");
+
+                    b.ToTable("CarrinhoItens");
+                });
+
             modelBuilder.Entity("Multigrao.Api.Models.Categoria", b =>
                 {
                     b.Property<int>("Id")
@@ -788,6 +838,9 @@ namespace Multigrao.Api.Migrations
                     b.Property<decimal>("PesoTotal")
                         .HasColumnType("numeric");
 
+                    b.Property<int?>("PrazoPagamentoDias")
+                        .HasColumnType("integer");
+
                     b.Property<string>("SolicitanteNome")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -1303,6 +1356,25 @@ namespace Multigrao.Api.Migrations
                     b.Navigation("SetorAlvo");
                 });
 
+            modelBuilder.Entity("Multigrao.Api.Models.CarrinhoItem", b =>
+                {
+                    b.HasOne("Multigrao.Api.Models.Carrinho", "Carrinho")
+                        .WithMany("Itens")
+                        .HasForeignKey("CarrinhoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Multigrao.Api.Models.Produto", "Produto")
+                        .WithMany()
+                        .HasForeignKey("ProdutoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Carrinho");
+
+                    b.Navigation("Produto");
+                });
+
             modelBuilder.Entity("Multigrao.Api.Models.Cliente", b =>
                 {
                     b.HasOne("Multigrao.Api.Models.Usuario", "Vendedor")
@@ -1516,6 +1588,11 @@ namespace Multigrao.Api.Migrations
                     b.Navigation("OpcaoEnquete");
 
                     b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("Multigrao.Api.Models.Carrinho", b =>
+                {
+                    b.Navigation("Itens");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Categoria", b =>
