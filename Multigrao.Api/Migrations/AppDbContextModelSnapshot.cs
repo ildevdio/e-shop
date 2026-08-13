@@ -427,7 +427,18 @@ namespace Multigrao.Api.Migrations
                     b.Property<string>("Cnpj")
                         .HasColumnType("text");
 
+                    b.Property<string>("CorFonte")
+                        .HasColumnType("text");
+
                     b.Property<string>("CorPrincipal")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("CorSecundaria")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("DesignEcommerce")
                         .IsRequired()
                         .HasColumnType("text");
 
@@ -435,6 +446,10 @@ namespace Multigrao.Api.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("Estado")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Fonte")
+                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<string>("LogoUrl")
@@ -473,8 +488,11 @@ namespace Multigrao.Api.Migrations
                             Cidade = "Paulista",
                             Cnpj = "26.277.355/0001-70",
                             CorPrincipal = "#0a0a0a",
+                            CorSecundaria = "#f97316",
+                            DesignEcommerce = "claro",
                             Endereco = "Centro — Paulista — PE",
                             Estado = "PE",
+                            Fonte = "classica",
                             LogoUrl = "/multigraos-logo.png",
                             NomeEmpresa = "Multigrãos",
                             Slogan = "Amendoim & Especiarias",
@@ -488,8 +506,11 @@ namespace Multigrao.Api.Migrations
                             Cidade = "Paulista",
                             Cnpj = "00.000.000/0000-00",
                             CorPrincipal = "#111827",
+                            CorSecundaria = "#f97316",
+                            DesignEcommerce = "claro",
                             Endereco = "Paulista — PE",
                             Estado = "PE",
+                            Fonte = "classica",
                             LogoUrl = "/multigraos-logo.png",
                             NomeEmpresa = "Focus Solutions",
                             Slogan = "Plataforma de Gestão",
