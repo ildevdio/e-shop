@@ -448,6 +448,9 @@ namespace Multigrao.Api.Migrations
                     b.Property<string>("Estado")
                         .HasColumnType("text");
 
+                    b.Property<bool>("ExibirNomeAbaixoLogo")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Fonte")
                         .IsRequired()
                         .HasColumnType("text");
@@ -472,6 +475,20 @@ namespace Multigrao.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("SubtextoHero")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TipoCarrinho")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TipoMenu")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TituloHero")
+                        .HasColumnType("text");
+
                     b.Property<string>("VideoUrl")
                         .HasColumnType("text");
 
@@ -492,11 +509,14 @@ namespace Multigrao.Api.Migrations
                             DesignEcommerce = "claro",
                             Endereco = "Centro — Paulista — PE",
                             Estado = "PE",
+                            ExibirNomeAbaixoLogo = true,
                             Fonte = "classica",
                             LogoUrl = "/multigraos-logo.png",
                             NomeEmpresa = "Multigrãos",
                             Slogan = "Amendoim & Especiarias",
                             Slug = "multigraos",
+                            TipoCarrinho = "pagina",
+                            TipoMenu = "dock",
                             VideoUrl = "/multigraosvid.mp4"
                         },
                         new
@@ -510,11 +530,14 @@ namespace Multigrao.Api.Migrations
                             DesignEcommerce = "claro",
                             Endereco = "Paulista — PE",
                             Estado = "PE",
+                            ExibirNomeAbaixoLogo = true,
                             Fonte = "classica",
                             LogoUrl = "/multigraos-logo.png",
                             NomeEmpresa = "Focus Solutions",
                             Slogan = "Plataforma de Gestão",
-                            Slug = "focus"
+                            Slug = "focus",
+                            TipoCarrinho = "pagina",
+                            TipoMenu = "dock"
                         });
                 });
 
