@@ -1114,9 +1114,15 @@ namespace Multigrao.Api.Migrations
                     b.Property<decimal>("PrecoVarejo")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal>("QuantidadeMinimaAtacado")
+                        .HasColumnType("numeric");
+
                     b.Property<string>("UnidadeVenda")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
+
+                    b.Property<bool>("VendidoAGranel")
+                        .HasColumnType("boolean");
 
                     b.HasKey("Id");
 
@@ -1138,7 +1144,9 @@ namespace Multigrao.Api.Migrations
                             Nome = "Castanha do Pará",
                             PesoUnidade = 0.5m,
                             PrecoAtacado = 0m,
-                            PrecoVarejo = 0m
+                            PrecoVarejo = 0m,
+                            QuantidadeMinimaAtacado = 5m,
+                            VendidoAGranel = false
                         },
                         new
                         {
@@ -1151,7 +1159,9 @@ namespace Multigrao.Api.Migrations
                             Nome = "Chia (1kg)",
                             PesoUnidade = 1m,
                             PrecoAtacado = 0m,
-                            PrecoVarejo = 0m
+                            PrecoVarejo = 0m,
+                            QuantidadeMinimaAtacado = 5m,
+                            VendidoAGranel = false
                         },
                         new
                         {
@@ -1164,7 +1174,9 @@ namespace Multigrao.Api.Migrations
                             Nome = "Aveia em Flocos",
                             PesoUnidade = 0.5m,
                             PrecoAtacado = 0m,
-                            PrecoVarejo = 0m
+                            PrecoVarejo = 0m,
+                            QuantidadeMinimaAtacado = 5m,
+                            VendidoAGranel = false
                         },
                         new
                         {
@@ -1177,7 +1189,9 @@ namespace Multigrao.Api.Migrations
                             Nome = "Quinoa (500g)",
                             PesoUnidade = 0.5m,
                             PrecoAtacado = 0m,
-                            PrecoVarejo = 0m
+                            PrecoVarejo = 0m,
+                            QuantidadeMinimaAtacado = 5m,
+                            VendidoAGranel = false
                         },
                         new
                         {
@@ -1190,7 +1204,9 @@ namespace Multigrao.Api.Migrations
                             Nome = "Linhaça Dourada",
                             PesoUnidade = 0.25m,
                             PrecoAtacado = 0m,
-                            PrecoVarejo = 0m
+                            PrecoVarejo = 0m,
+                            QuantidadeMinimaAtacado = 5m,
+                            VendidoAGranel = false
                         },
                         new
                         {
@@ -1203,7 +1219,9 @@ namespace Multigrao.Api.Migrations
                             Nome = "Nozes (500g)",
                             PesoUnidade = 0.5m,
                             PrecoAtacado = 0m,
-                            PrecoVarejo = 0m
+                            PrecoVarejo = 0m,
+                            QuantidadeMinimaAtacado = 5m,
+                            VendidoAGranel = false
                         },
                         new
                         {
@@ -1216,7 +1234,9 @@ namespace Multigrao.Api.Migrations
                             Nome = "Amêndoas (250g)",
                             PesoUnidade = 0.25m,
                             PrecoAtacado = 0m,
-                            PrecoVarejo = 0m
+                            PrecoVarejo = 0m,
+                            QuantidadeMinimaAtacado = 5m,
+                            VendidoAGranel = false
                         },
                         new
                         {
@@ -1229,7 +1249,9 @@ namespace Multigrao.Api.Migrations
                             Nome = "Cacau em Pó",
                             PesoUnidade = 0.3m,
                             PrecoAtacado = 0m,
-                            PrecoVarejo = 0m
+                            PrecoVarejo = 0m,
+                            QuantidadeMinimaAtacado = 5m,
+                            VendidoAGranel = false
                         });
                 });
 
