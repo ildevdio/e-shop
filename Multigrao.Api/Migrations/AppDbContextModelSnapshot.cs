@@ -1118,6 +1118,77 @@ namespace Multigrao.Api.Migrations
                     b.ToTable("Pedidos");
                 });
 
+            modelBuilder.Entity("Multigrao.Api.Models.Promocao", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Ativa")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("DataFim")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DataInicio")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Descricao")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<decimal>("Valor")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Promocoes");
+                });
+
+            modelBuilder.Entity("Multigrao.Api.Models.PromocaoProduto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ProdutoId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PromocaoId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("PrecoPromocional")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProdutoId");
+
+                    b.HasIndex("PromocaoId");
+
+                    b.ToTable("PromocoesProduto");
+                });
+
             modelBuilder.Entity("Multigrao.Api.Models.Produto", b =>
                 {
                     b.Property<int>("Id")
@@ -1829,6 +1900,25 @@ namespace Multigrao.Api.Migrations
                     b.Navigation("Cliente");
                 });
 
+            modelBuilder.Entity("Multigrao.Api.Models.PromocaoProduto", b =>
+                {
+                    b.HasOne("Multigrao.Api.Models.Produto", "Produto")
+                        .WithMany()
+                        .HasForeignKey("ProdutoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Multigrao.Api.Models.Promocao", "Promocao")
+                        .WithMany("Produtos")
+                        .HasForeignKey("PromocaoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Produto");
+
+                    b.Navigation("Promocao");
+                });
+
             modelBuilder.Entity("Multigrao.Api.Models.Produto", b =>
                 {
                     b.HasOne("Multigrao.Api.Models.Categoria", "Categoria")
@@ -1955,6 +2045,11 @@ namespace Multigrao.Api.Migrations
                     b.Navigation("EntregaPedidos");
 
                     b.Navigation("Itens");
+                });
+
+            modelBuilder.Entity("Multigrao.Api.Models.Promocao", b =>
+                {
+                    b.Navigation("Produtos");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Rota", b =>
