@@ -490,6 +490,9 @@ namespace Multigrao.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("LinksBio")
+                        .HasColumnType("text");
+
                     b.Property<string>("LogoUrl")
                         .HasColumnType("text");
 
@@ -501,6 +504,9 @@ namespace Multigrao.Api.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("Numero")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Redirecionamentos")
                         .HasColumnType("text");
 
                     b.Property<string>("Slogan")
