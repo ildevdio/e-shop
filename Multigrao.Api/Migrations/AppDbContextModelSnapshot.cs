@@ -54,7 +54,7 @@ namespace Multigrao.Api.Migrations
                     b.HasIndex("FileName")
                         .IsUnique();
 
-                    b.ToTable("ArquivosUpload", (string)null);
+                    b.ToTable("ArquivosUpload");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.AtendimentoLead", b =>
@@ -140,7 +140,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasIndex("UsuarioAtendenteId");
 
-                    b.ToTable("AtendimentoLeads", (string)null);
+                    b.ToTable("AtendimentoLeads");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Aviso", b =>
@@ -178,7 +178,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasIndex("SetorAlvoId");
 
-                    b.ToTable("Avisos", (string)null);
+                    b.ToTable("Avisos");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Carrinho", b =>
@@ -205,7 +205,7 @@ namespace Multigrao.Api.Migrations
                     b.HasIndex("EmpresaId", "CpfCnpj")
                         .IsUnique();
 
-                    b.ToTable("Carrinhos", (string)null);
+                    b.ToTable("Carrinhos");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.CarrinhoItem", b =>
@@ -234,7 +234,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasIndex("ProdutoId");
 
-                    b.ToTable("CarrinhoItens", (string)null);
+                    b.ToTable("CarrinhoItens");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Categoria", b =>
@@ -258,7 +258,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Categorias", (string)null);
+                    b.ToTable("Categorias");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Cliente", b =>
@@ -368,7 +368,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasIndex("VendedorId");
 
-                    b.ToTable("Clientes", (string)null);
+                    b.ToTable("Clientes");
 
                     b.HasData(
                         new
@@ -490,11 +490,17 @@ namespace Multigrao.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("FreteAtivo")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("HeroImagemTipo")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("text")
                         .HasDefaultValue("produto");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision");
 
                     b.Property<string>("LinksBio")
                         .HasColumnType("text");
@@ -504,6 +510,9 @@ namespace Multigrao.Api.Migrations
 
                     b.Property<string>("Logradouro")
                         .HasColumnType("text");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision");
 
                     b.Property<string>("MascoteUrl")
                         .HasColumnType("text");
@@ -544,7 +553,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("ConfiguracoesSistema", (string)null);
+                    b.ToTable("ConfiguracoesSistema");
 
                     b.HasData(
                         new
@@ -561,6 +570,7 @@ namespace Multigrao.Api.Migrations
                             Estado = "PE",
                             ExibirNomeAbaixoLogo = true,
                             Fonte = "classica",
+                            FreteAtivo = false,
                             HeroImagemTipo = "produto",
                             LogoUrl = "/multigraos-logo.png",
                             NomeEmpresa = "Multigrãos",
@@ -583,6 +593,7 @@ namespace Multigrao.Api.Migrations
                             Estado = "PE",
                             ExibirNomeAbaixoLogo = true,
                             Fonte = "classica",
+                            FreteAtivo = false,
                             HeroImagemTipo = "produto",
                             LogoUrl = "/multigraos-logo.png",
                             NomeEmpresa = "Focus Solutions",
@@ -631,7 +642,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasIndex("ClienteId");
 
-                    b.ToTable("Contatos", (string)null);
+                    b.ToTable("Contatos");
 
                     b.HasData(
                         new
@@ -733,7 +744,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasIndex("ClienteId");
 
-                    b.ToTable("Conversas", (string)null);
+                    b.ToTable("Conversas");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Enquete", b =>
@@ -768,7 +779,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasIndex("AutorId");
 
-                    b.ToTable("Enquetes", (string)null);
+                    b.ToTable("Enquetes");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Entrega", b =>
@@ -805,7 +816,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasIndex("RotaId");
 
-                    b.ToTable("Entregas", (string)null);
+                    b.ToTable("Entregas");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.EntregaPedido", b =>
@@ -820,7 +831,32 @@ namespace Multigrao.Api.Migrations
 
                     b.HasIndex("PedidoId");
 
-                    b.ToTable("EntregasPedidos", (string)null);
+                    b.ToTable("EntregasPedidos");
+                });
+
+            modelBuilder.Entity("Multigrao.Api.Models.FaixaFrete", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("AteKm")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Valor")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("FaixasFrete");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.ItemPedido", b =>
@@ -868,7 +904,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasIndex("SeparadoPorUsuarioId");
 
-                    b.ToTable("ItensPedido", (string)null);
+                    b.ToTable("ItensPedido");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Marca", b =>
@@ -904,7 +940,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Marcas", (string)null);
+                    b.ToTable("Marcas");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Mensagem", b =>
@@ -944,7 +980,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasIndex("UsuarioRemetenteId");
 
-                    b.ToTable("Mensagens", (string)null);
+                    b.ToTable("Mensagens");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Notificacao", b =>
@@ -991,7 +1027,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Notificacoes", (string)null);
+                    b.ToTable("Notificacoes");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.OpcaoEnquete", b =>
@@ -1020,7 +1056,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasIndex("EnqueteId");
 
-                    b.ToTable("OpcoesEnquete", (string)null);
+                    b.ToTable("OpcoesEnquete");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Pedido", b =>
@@ -1126,7 +1162,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasIndex("ClienteId");
 
-                    b.ToTable("Pedidos", (string)null);
+                    b.ToTable("Pedidos");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Produto", b =>
@@ -1196,6 +1232,9 @@ namespace Multigrao.Api.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<decimal>("ValorFrete")
+                        .HasColumnType("numeric");
+
                     b.Property<bool>("VendidoAGranel")
                         .HasColumnType("boolean");
 
@@ -1205,7 +1244,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasIndex("MarcaId");
 
-                    b.ToTable("Produtos", (string)null);
+                    b.ToTable("Produtos");
 
                     b.HasData(
                         new
@@ -1221,6 +1260,7 @@ namespace Multigrao.Api.Migrations
                             PrecoAtacado = 0m,
                             PrecoVarejo = 0m,
                             QuantidadeMinimaAtacado = 5m,
+                            ValorFrete = 0m,
                             VendidoAGranel = false
                         },
                         new
@@ -1236,6 +1276,7 @@ namespace Multigrao.Api.Migrations
                             PrecoAtacado = 0m,
                             PrecoVarejo = 0m,
                             QuantidadeMinimaAtacado = 5m,
+                            ValorFrete = 0m,
                             VendidoAGranel = false
                         },
                         new
@@ -1251,6 +1292,7 @@ namespace Multigrao.Api.Migrations
                             PrecoAtacado = 0m,
                             PrecoVarejo = 0m,
                             QuantidadeMinimaAtacado = 5m,
+                            ValorFrete = 0m,
                             VendidoAGranel = false
                         },
                         new
@@ -1266,6 +1308,7 @@ namespace Multigrao.Api.Migrations
                             PrecoAtacado = 0m,
                             PrecoVarejo = 0m,
                             QuantidadeMinimaAtacado = 5m,
+                            ValorFrete = 0m,
                             VendidoAGranel = false
                         },
                         new
@@ -1281,6 +1324,7 @@ namespace Multigrao.Api.Migrations
                             PrecoAtacado = 0m,
                             PrecoVarejo = 0m,
                             QuantidadeMinimaAtacado = 5m,
+                            ValorFrete = 0m,
                             VendidoAGranel = false
                         },
                         new
@@ -1296,6 +1340,7 @@ namespace Multigrao.Api.Migrations
                             PrecoAtacado = 0m,
                             PrecoVarejo = 0m,
                             QuantidadeMinimaAtacado = 5m,
+                            ValorFrete = 0m,
                             VendidoAGranel = false
                         },
                         new
@@ -1311,6 +1356,7 @@ namespace Multigrao.Api.Migrations
                             PrecoAtacado = 0m,
                             PrecoVarejo = 0m,
                             QuantidadeMinimaAtacado = 5m,
+                            ValorFrete = 0m,
                             VendidoAGranel = false
                         },
                         new
@@ -1326,6 +1372,7 @@ namespace Multigrao.Api.Migrations
                             PrecoAtacado = 0m,
                             PrecoVarejo = 0m,
                             QuantidadeMinimaAtacado = 5m,
+                            ValorFrete = 0m,
                             VendidoAGranel = false
                         });
                 });
@@ -1369,7 +1416,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Promocoes", (string)null);
+                    b.ToTable("Promocoes");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.PromocaoProduto", b =>
@@ -1398,7 +1445,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasIndex("PromocaoId");
 
-                    b.ToTable("PromocoesProduto", (string)null);
+                    b.ToTable("PromocoesProduto");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Rota", b =>
@@ -1436,7 +1483,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasIndex("VeiculoId");
 
-                    b.ToTable("Rotas", (string)null);
+                    b.ToTable("Rotas");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Setor", b =>
@@ -1454,7 +1501,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Setores", (string)null);
+                    b.ToTable("Setores");
 
                     b.HasData(
                         new
@@ -1534,7 +1581,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Usuarios", (string)null);
+                    b.ToTable("Usuarios");
 
                     b.HasData(
                         new
@@ -1601,7 +1648,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasIndex("SetorId");
 
-                    b.ToTable("UsuarioSetores", (string)null);
+                    b.ToTable("UsuarioSetores");
 
                     b.HasData(
                         new
@@ -1662,7 +1709,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Veiculos", (string)null);
+                    b.ToTable("Veiculos");
 
                     b.HasData(
                         new
@@ -1714,7 +1761,7 @@ namespace Multigrao.Api.Migrations
 
                     b.HasIndex("UsuarioId");
 
-                    b.ToTable("VotosEnquete", (string)null);
+                    b.ToTable("VotosEnquete");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.AtendimentoLead", b =>
