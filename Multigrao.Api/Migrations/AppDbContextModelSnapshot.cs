@@ -477,6 +477,9 @@ namespace Multigrao.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("EmailNotificacoesAtivo")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Endereco")
                         .HasColumnType("text");
 
@@ -534,6 +537,27 @@ namespace Multigrao.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("SmtpEmailRemetente")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SmtpHost")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SmtpNomeRemetente")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("SmtpPort")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SmtpSenha")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("SmtpUsarSsl")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("SmtpUsuario")
+                        .HasColumnType("text");
+
                     b.Property<string>("SubtextoHero")
                         .HasColumnType("text");
 
@@ -569,6 +593,7 @@ namespace Multigrao.Api.Migrations
                             CorPrincipal = "#0a0a0a",
                             CorSecundaria = "#f97316",
                             DesignEcommerce = "claro",
+                            EmailNotificacoesAtivo = false,
                             Endereco = "Centro — Paulista — PE",
                             Estado = "PE",
                             ExibirNomeAbaixoLogo = true,
@@ -579,6 +604,7 @@ namespace Multigrao.Api.Migrations
                             NomeEmpresa = "Multigrãos",
                             Slogan = "Amendoim & Especiarias",
                             Slug = "multigraos",
+                            SmtpUsarSsl = true,
                             TipoCarrinho = "pagina",
                             TipoMenu = "dock",
                             VideoUrl = "/multigraosvid.mp4"
@@ -592,6 +618,7 @@ namespace Multigrao.Api.Migrations
                             CorPrincipal = "#111827",
                             CorSecundaria = "#f97316",
                             DesignEcommerce = "claro",
+                            EmailNotificacoesAtivo = false,
                             Endereco = "Paulista — PE",
                             Estado = "PE",
                             ExibirNomeAbaixoLogo = true,
@@ -602,6 +629,7 @@ namespace Multigrao.Api.Migrations
                             NomeEmpresa = "Focus Solutions",
                             Slogan = "Plataforma de Gestão",
                             Slug = "focus",
+                            SmtpUsarSsl = true,
                             TipoCarrinho = "pagina",
                             TipoMenu = "dock"
                         });
@@ -748,6 +776,123 @@ namespace Multigrao.Api.Migrations
                     b.HasIndex("ClienteId");
 
                     b.ToTable("Conversas");
+                });
+
+            modelBuilder.Entity("Multigrao.Api.Models.Cupom", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AplicavelEm")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DataFim")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DataInicio")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Descricao")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("UsosMaximos")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UsosRealizados")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Valor")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("ValorMaximoDesconto")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("ValorMinimoPedido")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmpresaId", "Codigo")
+                        .IsUnique();
+
+                    b.ToTable("Cupons");
+                });
+
+            modelBuilder.Entity("Multigrao.Api.Models.CupomCliente", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClienteId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CupomId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClienteId");
+
+                    b.HasIndex("CupomId");
+
+                    b.ToTable("CupomClientes");
+                });
+
+            modelBuilder.Entity("Multigrao.Api.Models.CupomProduto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CupomId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ProdutoId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CupomId");
+
+                    b.HasIndex("ProdutoId");
+
+                    b.ToTable("CupomProdutos");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Enquete", b =>
@@ -1096,10 +1241,16 @@ namespace Multigrao.Api.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<int?>("CupomId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("DataCriacao")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<decimal>("Desconto")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("DescontoCupom")
                         .HasColumnType("numeric");
 
                     b.Property<int>("EmpresaId")
@@ -1164,6 +1315,8 @@ namespace Multigrao.Api.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ClienteId");
+
+                    b.HasIndex("CupomId");
 
                     b.ToTable("Pedidos");
                 });
@@ -1856,6 +2009,44 @@ namespace Multigrao.Api.Migrations
                     b.Navigation("Cliente");
                 });
 
+            modelBuilder.Entity("Multigrao.Api.Models.CupomCliente", b =>
+                {
+                    b.HasOne("Multigrao.Api.Models.Cliente", "Cliente")
+                        .WithMany()
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Multigrao.Api.Models.Cupom", "Cupom")
+                        .WithMany("Clientes")
+                        .HasForeignKey("CupomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Cliente");
+
+                    b.Navigation("Cupom");
+                });
+
+            modelBuilder.Entity("Multigrao.Api.Models.CupomProduto", b =>
+                {
+                    b.HasOne("Multigrao.Api.Models.Cupom", "Cupom")
+                        .WithMany("Produtos")
+                        .HasForeignKey("CupomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Multigrao.Api.Models.Produto", "Produto")
+                        .WithMany()
+                        .HasForeignKey("ProdutoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Cupom");
+
+                    b.Navigation("Produto");
+                });
+
             modelBuilder.Entity("Multigrao.Api.Models.Enquete", b =>
                 {
                     b.HasOne("Multigrao.Api.Models.Usuario", "Autor")
@@ -1958,7 +2149,13 @@ namespace Multigrao.Api.Migrations
                         .WithMany("Pedidos")
                         .HasForeignKey("ClienteId");
 
+                    b.HasOne("Multigrao.Api.Models.Cupom", "Cupom")
+                        .WithMany()
+                        .HasForeignKey("CupomId");
+
                     b.Navigation("Cliente");
+
+                    b.Navigation("Cupom");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Produto", b =>
@@ -2082,6 +2279,13 @@ namespace Multigrao.Api.Migrations
             modelBuilder.Entity("Multigrao.Api.Models.Conversa", b =>
                 {
                     b.Navigation("Mensagens");
+                });
+
+            modelBuilder.Entity("Multigrao.Api.Models.Cupom", b =>
+                {
+                    b.Navigation("Clientes");
+
+                    b.Navigation("Produtos");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Enquete", b =>
