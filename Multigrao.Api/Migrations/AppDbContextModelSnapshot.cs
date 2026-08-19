@@ -537,6 +537,9 @@ namespace Multigrao.Api.Migrations
                     b.Property<string>("SubtextoHero")
                         .HasColumnType("text");
 
+                    b.Property<string>("Telefone")
+                        .HasColumnType("text");
+
                     b.Property<string>("TipoCarrinho")
                         .IsRequired()
                         .HasColumnType("text");
