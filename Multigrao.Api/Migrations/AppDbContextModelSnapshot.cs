@@ -453,6 +453,22 @@ namespace Multigrao.Api.Migrations
                     b.Property<string>("Bairro")
                         .HasColumnType("text");
 
+                    b.Property<bool>("CarrinhoLembreteAtivo")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("CarrinhoLembreteCanal")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("CarrinhoLembreteIntervaloRepeticao")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CarrinhoLembreteMinutos")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CarrinhoLembreteRepetir")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Cep")
                         .HasColumnType("text");
 
@@ -484,6 +500,18 @@ namespace Multigrao.Api.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("Estado")
+                        .HasColumnType("text");
+
+                    b.Property<string>("EvolutionApiInstance")
+                        .HasColumnType("text");
+
+                    b.Property<string>("EvolutionApiKey")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("EvolutionApiSsl")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("EvolutionApiUrl")
                         .HasColumnType("text");
 
                     b.Property<bool>("ExibirNomeAbaixoLogo")
@@ -588,6 +616,11 @@ namespace Multigrao.Api.Migrations
                             Id = 1,
                             Ativo = true,
                             Bairro = "Centro",
+                            CarrinhoLembreteAtivo = false,
+                            CarrinhoLembreteCanal = "email",
+                            CarrinhoLembreteIntervaloRepeticao = 120,
+                            CarrinhoLembreteMinutos = 30,
+                            CarrinhoLembreteRepetir = 1,
                             Cidade = "Paulista",
                             Cnpj = "26.277.355/0001-70",
                             CorPrincipal = "#0a0a0a",
@@ -596,6 +629,7 @@ namespace Multigrao.Api.Migrations
                             EmailNotificacoesAtivo = false,
                             Endereco = "Centro — Paulista — PE",
                             Estado = "PE",
+                            EvolutionApiSsl = true,
                             ExibirNomeAbaixoLogo = true,
                             Fonte = "classica",
                             FreteAtivo = false,
@@ -613,6 +647,11 @@ namespace Multigrao.Api.Migrations
                         {
                             Id = 2,
                             Ativo = true,
+                            CarrinhoLembreteAtivo = false,
+                            CarrinhoLembreteCanal = "email",
+                            CarrinhoLembreteIntervaloRepeticao = 120,
+                            CarrinhoLembreteMinutos = 30,
+                            CarrinhoLembreteRepetir = 1,
                             Cidade = "Paulista",
                             Cnpj = "00.000.000/0000-00",
                             CorPrincipal = "#111827",
@@ -621,6 +660,7 @@ namespace Multigrao.Api.Migrations
                             EmailNotificacoesAtivo = false,
                             Endereco = "Paulista — PE",
                             Estado = "PE",
+                            EvolutionApiSsl = true,
                             ExibirNomeAbaixoLogo = true,
                             Fonte = "classica",
                             FreteAtivo = false,
@@ -1053,6 +1093,39 @@ namespace Multigrao.Api.Migrations
                     b.HasIndex("SeparadoPorUsuarioId");
 
                     b.ToTable("ItensPedido");
+                });
+
+            modelBuilder.Entity("Multigrao.Api.Models.LembreteCarrinho", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CarrinhoId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("EnviadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Erro")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CarrinhoId");
+
+                    b.HasIndex("EmpresaId", "CarrinhoId", "EnviadoEm");
+
+                    b.ToTable("LembretesCarrinho");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Marca", b =>
@@ -2112,6 +2185,17 @@ namespace Multigrao.Api.Migrations
                     b.Navigation("Produto");
 
                     b.Navigation("SeparadoPorUsuario");
+                });
+
+            modelBuilder.Entity("Multigrao.Api.Models.LembreteCarrinho", b =>
+                {
+                    b.HasOne("Multigrao.Api.Models.Carrinho", "Carrinho")
+                        .WithMany()
+                        .HasForeignKey("CarrinhoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Carrinho");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Mensagem", b =>
