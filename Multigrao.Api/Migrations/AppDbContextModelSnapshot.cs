@@ -539,6 +539,9 @@ namespace Multigrao.Api.Migrations
                     b.Property<string>("LinksBio")
                         .HasColumnType("text");
 
+                    b.Property<string>("LinktreeAparencia")
+                        .HasColumnType("text");
+
                     b.Property<string>("LogoUrl")
                         .HasColumnType("text");
 
