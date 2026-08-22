@@ -496,6 +496,9 @@ namespace Multigrao.Api.Migrations
                     b.Property<bool>("EmailNotificacoesAtivo")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("EmpresaMatrizId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Endereco")
                         .HasColumnType("text");
 
@@ -607,6 +610,8 @@ namespace Multigrao.Api.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("EmpresaMatrizId");
 
                     b.ToTable("ConfiguracoesSistema");
 
@@ -1865,6 +1870,21 @@ namespace Multigrao.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Multigrao.Api.Models.UsuarioEmpresa", b =>
+                {
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UsuarioId", "EmpresaId");
+
+                    b.HasIndex("EmpresaId");
+
+                    b.ToTable("UsuariosEmpresas");
+                });
+
             modelBuilder.Entity("Multigrao.Api.Models.UsuarioSetor", b =>
                 {
                     b.Property<int>("UsuarioId")
@@ -2062,6 +2082,16 @@ namespace Multigrao.Api.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Vendedor");
+                });
+
+            modelBuilder.Entity("Multigrao.Api.Models.ConfiguracaoSistema", b =>
+                {
+                    b.HasOne("Multigrao.Api.Models.ConfiguracaoSistema", "EmpresaMatriz")
+                        .WithMany("Filiais")
+                        .HasForeignKey("EmpresaMatrizId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("EmpresaMatriz");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Contato", b =>
@@ -2297,6 +2327,25 @@ namespace Multigrao.Api.Migrations
                     b.Navigation("Veiculo");
                 });
 
+            modelBuilder.Entity("Multigrao.Api.Models.UsuarioEmpresa", b =>
+                {
+                    b.HasOne("Multigrao.Api.Models.ConfiguracaoSistema", "Empresa")
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Multigrao.Api.Models.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Empresa");
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("Multigrao.Api.Models.UsuarioSetor", b =>
                 {
                     b.HasOne("Multigrao.Api.Models.Setor", "Setor")
@@ -2358,6 +2407,11 @@ namespace Multigrao.Api.Migrations
                     b.Navigation("Contatos");
 
                     b.Navigation("Pedidos");
+                });
+
+            modelBuilder.Entity("Multigrao.Api.Models.ConfiguracaoSistema", b =>
+                {
+                    b.Navigation("Filiais");
                 });
 
             modelBuilder.Entity("Multigrao.Api.Models.Conversa", b =>
