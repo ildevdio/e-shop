@@ -181,6 +181,220 @@ namespace Multigrao.Api.Migrations
                     b.ToTable("Avisos");
                 });
 
+            modelBuilder.Entity("Multigrao.Api.Models.BotConfig", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AcaoBot")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("CampoLead")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TextoResposta")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TipoReacao")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("TipoTrigger")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("ValorTrigger")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("BotsConfig");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            AcaoBot = "Responder",
+                            Ativo = true,
+                            EmpresaId = 1,
+                            Nome = "Saudação",
+                            Ordem = 1,
+                            TextoResposta = "Olá {nome}! 👋 Sou o assistente virtual do {empresa}. Posso te ajudar com preços, produtos, estoque e status de pedidos. 😊",
+                            TipoReacao = "Texto",
+                            TipoTrigger = "Saudacao",
+                            ValorTrigger = ""
+                        },
+                        new
+                        {
+                            Id = 2,
+                            AcaoBot = "Responder",
+                            Ativo = true,
+                            EmpresaId = 1,
+                            Nome = "Menu de opções",
+                            Ordem = 2,
+                            TextoResposta = "",
+                            TipoReacao = "Menu",
+                            TipoTrigger = "Menu",
+                            ValorTrigger = ""
+                        },
+                        new
+                        {
+                            Id = 3,
+                            AcaoBot = "Responder",
+                            Ativo = true,
+                            EmpresaId = 1,
+                            Nome = "Consultar preço",
+                            Ordem = 3,
+                            TextoResposta = "",
+                            TipoReacao = "PrecoProduto",
+                            TipoTrigger = "PalavraChave",
+                            ValorTrigger = "preço|preco|quanto custa|valor|custa|tabela"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            AcaoBot = "Responder",
+                            Ativo = true,
+                            EmpresaId = 1,
+                            Nome = "Consultar estoque",
+                            Ordem = 4,
+                            TextoResposta = "",
+                            TipoReacao = "EstoqueProduto",
+                            TipoTrigger = "PalavraChave",
+                            ValorTrigger = "estoque|tem dispon|disponível|disponivel|tem em|tem do|tem de"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            AcaoBot = "Responder",
+                            Ativo = true,
+                            EmpresaId = 1,
+                            Nome = "Status do pedido",
+                            Ordem = 5,
+                            TextoResposta = "",
+                            TipoReacao = "StatusPedido",
+                            TipoTrigger = "PalavraChave",
+                            ValorTrigger = "pedido|rastrear|status do|onde está|onde esta|situação do|situacao do"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            AcaoBot = "Responder",
+                            Ativo = true,
+                            EmpresaId = 1,
+                            Nome = "Formas de pagamento",
+                            Ordem = 6,
+                            TextoResposta = "💳 Trabalhamos com as seguintes formas de pagamento:\n• PIX (à vista com desconto)\n• Boleto à vista\n• Boleto faturado (14/28 dias para empresas)\n• Cartão de crédito\nPara empresas, temos condições especiais. Qual sua preferência?",
+                            TipoReacao = "Texto",
+                            TipoTrigger = "PalavraChave",
+                            ValorTrigger = "pagamento|pagar|boleto|pix|cartão|cartao|condição|condicao|parcel"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            AcaoBot = "Responder",
+                            Ativo = true,
+                            EmpresaId = 1,
+                            Nome = "Entrega e frete",
+                            Ordem = 7,
+                            TextoResposta = "🛵 Nossas entregas na região levam de 1 a 3 dias úteis, dependendo do bairro e do valor do pedido. Para valores acima de R$ 200, o frete é grátis!",
+                            TipoReacao = "Texto",
+                            TipoTrigger = "PalavraChave",
+                            ValorTrigger = "entrega|frete|demora|prazo|quanto tempo|chega"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            AcaoBot = "Responder",
+                            Ativo = true,
+                            EmpresaId = 1,
+                            Nome = "Embalagem",
+                            Ordem = 8,
+                            TextoResposta = "📦 Vendemos a granel (sacos de 10kg ou 20kg) e também fracionados. Qual formato e quantidade você prefere?",
+                            TipoReacao = "Texto",
+                            TipoTrigger = "PalavraChave",
+                            ValorTrigger = "embalagem|saco|sacos|fracionado|fracionada|granel|quilo|peso|kg"
+                        },
+                        new
+                        {
+                            Id = 9,
+                            AcaoBot = "ResponderEDesativarIA",
+                            Ativo = true,
+                            EmpresaId = 1,
+                            Nome = "Falar com humano",
+                            Ordem = 9,
+                            TextoResposta = "📞 Sem problemas! Em instantes um atendente da nossa equipe vai te atender. Aguarde um momento. 😊",
+                            TipoReacao = "Texto",
+                            TipoTrigger = "PalavraChave",
+                            ValorTrigger = "contato|telefone|whatsapp|falar com|atendente|humano|vendedor|pessoa"
+                        },
+                        new
+                        {
+                            Id = 10,
+                            AcaoBot = "SalvarLead",
+                            Ativo = true,
+                            CampoLead = "Bairro",
+                            EmpresaId = 1,
+                            Nome = "Captar região/bairro",
+                            Ordem = 10,
+                            TextoResposta = "Perfeito! Anotei sua região. Vou verificar as opções de entrega para você. 😉",
+                            TipoReacao = "Texto",
+                            TipoTrigger = "PalavraChave",
+                            ValorTrigger = "entrega em|moro em|sou de|bairro"
+                        },
+                        new
+                        {
+                            Id = 11,
+                            AcaoBot = "SalvarLead",
+                            Ativo = true,
+                            CampoLead = "Interesse",
+                            EmpresaId = 1,
+                            Nome = "Captar interesse",
+                            Ordem = 11,
+                            TextoResposta = "Ótima escolha! {interesse} é um dos nossos produtos mais procurados. Posso te passar mais detalhes e condições. 😊",
+                            TipoReacao = "Texto",
+                            TipoTrigger = "PalavraChave",
+                            ValorTrigger = "quero|preciso|vou querer|estou precisando|comprar|pedido de|gostaria de"
+                        },
+                        new
+                        {
+                            Id = 12,
+                            AcaoBot = "Responder",
+                            Ativo = true,
+                            EmpresaId = 1,
+                            Nome = "Agradecimento",
+                            Ordem = 12,
+                            TextoResposta = "De nada, {nome}! 😄 Fico à disposição. Se precisar de mais alguma coisa, é só chamar.",
+                            TipoReacao = "Texto",
+                            TipoTrigger = "PalavraChave",
+                            ValorTrigger = "obrigado|obrigada|vlw|valeu|agradeço|agradeco"
+                        });
+                });
+
             modelBuilder.Entity("Multigrao.Api.Models.Carrinho", b =>
                 {
                     b.Property<int>("Id")
