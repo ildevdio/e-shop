@@ -692,6 +692,9 @@ namespace Multigrao.Api.Migrations
                     b.Property<string>("Cnpj")
                         .HasColumnType("text");
 
+                    b.Property<bool>("ConferenciaAtiva")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("CorFonte")
                         .HasColumnType("text");
 
@@ -715,6 +718,9 @@ namespace Multigrao.Api.Migrations
 
                     b.Property<string>("Endereco")
                         .HasColumnType("text");
+
+                    b.Property<bool>("EntregaTerceirizada")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Estado")
                         .HasColumnType("text");
@@ -778,6 +784,9 @@ namespace Multigrao.Api.Migrations
                     b.Property<string>("Redirecionamentos")
                         .HasColumnType("text");
 
+                    b.Property<bool>("SeparacaoAtiva")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Slogan")
                         .HasColumnType("text");
 
@@ -816,12 +825,22 @@ namespace Multigrao.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("TipoEmpresa")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("TipoMenu")
                         .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<string>("TituloHero")
                         .HasColumnType("text");
+
+                    b.Property<bool>("UsarPeso")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("UsarRotas")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("VideoUrl")
                         .HasColumnType("text");
@@ -845,11 +864,13 @@ namespace Multigrao.Api.Migrations
                             CarrinhoLembreteRepetir = 1,
                             Cidade = "Paulista",
                             Cnpj = "26.277.355/0001-70",
+                            ConferenciaAtiva = true,
                             CorPrincipal = "#0a0a0a",
                             CorSecundaria = "#f97316",
                             DesignEcommerce = "claro",
                             EmailNotificacoesAtivo = false,
                             Endereco = "Centro — Paulista — PE",
+                            EntregaTerceirizada = false,
                             Estado = "PE",
                             EvolutionApiSsl = true,
                             ExibirNomeAbaixoLogo = true,
@@ -858,11 +879,15 @@ namespace Multigrao.Api.Migrations
                             HeroImagemTipo = "produto",
                             LogoUrl = "/multigraos-logo.png",
                             NomeEmpresa = "Multigrãos",
+                            SeparacaoAtiva = true,
                             Slogan = "Amendoim & Especiarias",
                             Slug = "multigraos",
                             SmtpUsarSsl = true,
                             TipoCarrinho = "pagina",
+                            TipoEmpresa = "distribuidora",
                             TipoMenu = "dock",
+                            UsarPeso = true,
+                            UsarRotas = true,
                             VideoUrl = "/multigraosvid.mp4"
                         },
                         new
@@ -876,11 +901,13 @@ namespace Multigrao.Api.Migrations
                             CarrinhoLembreteRepetir = 1,
                             Cidade = "Paulista",
                             Cnpj = "00.000.000/0000-00",
+                            ConferenciaAtiva = true,
                             CorPrincipal = "#111827",
                             CorSecundaria = "#f97316",
                             DesignEcommerce = "claro",
                             EmailNotificacoesAtivo = false,
                             Endereco = "Paulista — PE",
+                            EntregaTerceirizada = false,
                             Estado = "PE",
                             EvolutionApiSsl = true,
                             ExibirNomeAbaixoLogo = true,
@@ -889,11 +916,15 @@ namespace Multigrao.Api.Migrations
                             HeroImagemTipo = "produto",
                             LogoUrl = "/multigraos-logo.png",
                             NomeEmpresa = "Focus Solutions",
+                            SeparacaoAtiva = true,
                             Slogan = "Plataforma de Gestão",
                             Slug = "focus",
                             SmtpUsarSsl = true,
                             TipoCarrinho = "pagina",
-                            TipoMenu = "dock"
+                            TipoEmpresa = "distribuidora",
+                            TipoMenu = "dock",
+                            UsarPeso = true,
+                            UsarRotas = true
                         });
                 });
 
