@@ -22,9 +22,10 @@ namespace FocusEshop.Api.Models
         [StringLength(30)]
         public string? ImagemContentType { get; set; }
 
-        [StringLength(7)]
+[StringLength(7)]
         public string? Cor { get; set; }
 
+        [JsonIgnore]
         public ICollection<Produto> Produtos { get; set; } = new List<Produto>();
     }
 }
