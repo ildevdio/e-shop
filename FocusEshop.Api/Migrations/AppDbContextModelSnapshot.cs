@@ -829,6 +829,9 @@ namespace FocusEshop.Api.Migrations
                     b.Property<string>("LinktreeAparencia")
                         .HasColumnType("text");
 
+                    b.Property<bool>("LogoEhLogotipo")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("LogoUrl")
                         .HasColumnType("text");
 
@@ -944,6 +947,7 @@ namespace FocusEshop.Api.Migrations
                             Fonte = "classica",
                             FreteAtivo = false,
                             HeroImagemTipo = "produto",
+                            LogoEhLogotipo = false,
                             LogoUrl = "/focus-eshop-logo.png",
                             NomeEmpresa = "Focus E-shop",
                             SeparacaoAtiva = true,
@@ -981,6 +985,7 @@ namespace FocusEshop.Api.Migrations
                             Fonte = "classica",
                             FreteAtivo = false,
                             HeroImagemTipo = "produto",
+                            LogoEhLogotipo = false,
                             LogoUrl = "/focus-eshop-logo.png",
                             NomeEmpresa = "Focus Solutions",
                             SeparacaoAtiva = true,
