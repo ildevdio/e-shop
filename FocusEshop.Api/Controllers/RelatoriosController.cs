@@ -33,6 +33,10 @@ namespace FocusEshop.Api.Controllers
                 .Select(p => new { p.DataCriacao, p.ValorTotal, p.ValorFinal, p.Id })
                 .ToListAsync();
 
+            // Faturamento é ValorFinal, não ValorTotal. ValorTotal é a soma de itens e
+            // embalagem; o frete vive em ValorFrete/Acrescimo e os descontos em
+            // Desconto. Somar ValorTotal como se fosse receita subdeclara todo
+            // relatório por exatamente o valor do frete.
             IEnumerable<dynamic> resultado;
 
             if (agrupamento == "semanal")
@@ -44,9 +48,9 @@ namespace FocusEshop.Api.Controllers
                     {
                         Periodo = $"Semana {g.Key}",
                         TotalPedidos = g.Count(),
-                        ValorTotal = g.Sum(p => p.ValorTotal),
+                        ValorTotal = g.Sum(p => p.ValorFinal),
                         ValorFinal = g.Sum(p => p.ValorFinal),
-                        TicketMedio = g.Average(p => p.ValorTotal)
+                        TicketMedio = g.Average(p => p.ValorFinal)
                     });
             }
             else if (agrupamento == "mensal")
@@ -57,9 +61,9 @@ namespace FocusEshop.Api.Controllers
                     {
                         Periodo = $"{g.Key.Month:D2}/{g.Key.Year}",
                         TotalPedidos = g.Count(),
-                        ValorTotal = g.Sum(p => p.ValorTotal),
+                        ValorTotal = g.Sum(p => p.ValorFinal),
                         ValorFinal = g.Sum(p => p.ValorFinal),
-                        TicketMedio = g.Average(p => p.ValorTotal)
+                        TicketMedio = g.Average(p => p.ValorFinal)
                     });
             }
             else
@@ -70,9 +74,9 @@ namespace FocusEshop.Api.Controllers
                     {
                         Periodo = g.Key.ToString("dd/MM/yyyy"),
                         TotalPedidos = g.Count(),
-                        ValorTotal = g.Sum(p => p.ValorTotal),
+                        ValorTotal = g.Sum(p => p.ValorFinal),
                         ValorFinal = g.Sum(p => p.ValorFinal),
-                        TicketMedio = g.Average(p => p.ValorTotal)
+                        TicketMedio = g.Average(p => p.ValorFinal)
                     });
             }
 
@@ -80,8 +84,8 @@ namespace FocusEshop.Api.Controllers
             {
                 agrupamento,
                 totalPedidos = pedidos.Count,
-                valorTotalGeral = pedidos.Sum(p => p.ValorTotal),
-                ticketMedioGeral = pedidos.Any() ? pedidos.Average(p => p.ValorTotal) : 0,
+                valorTotalGeral = pedidos.Sum(p => p.ValorFinal),
+                ticketMedioGeral = pedidos.Any() ? pedidos.Average(p => p.ValorFinal) : 0,
                 dados = resultado
             });
         }
@@ -153,8 +157,10 @@ namespace FocusEshop.Api.Controllers
                     ClienteNome = g.Key.RazaoSocialNome,
                     CpfCnpj = g.Key.CpfCnpj,
                     TotalPedidos = g.Count(),
-                    ValorTotal = g.Sum(p => p.ValorTotal),
-                    TicketMedio = g.Average(p => p.ValorTotal),
+                    // Ordenar e somar por ValorFinal: "top cliente" é quem mais gastou,
+                    // e o gasto inclui frete menos descontos.
+                    ValorTotal = g.Sum(p => p.ValorFinal),
+                    TicketMedio = g.Average(p => p.ValorFinal),
                     UltimoPedido = g.Max(p => p.DataCriacao)
                 })
                 .OrderByDescending(x => x.ValorTotal)
@@ -188,8 +194,8 @@ namespace FocusEshop.Api.Controllers
                     VendedorId = g.Key.Id,
                     VendedorNome = g.Key.Nome,
                     TotalPedidos = g.Count(),
-                    ValorTotal = g.Sum(p => p.ValorTotal),
-                    TicketMedio = g.Average(p => p.ValorTotal),
+                    ValorTotal = g.Sum(p => p.ValorFinal),
+                    TicketMedio = g.Average(p => p.ValorFinal),
                     NumClientes = g.Select(p => p.ClienteId).Distinct().Count()
                 })
                 .OrderByDescending(x => x.ValorTotal)

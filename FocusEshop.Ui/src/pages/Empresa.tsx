@@ -62,7 +62,11 @@ export default function Empresa() {
 
   useEffect(() => {
     const newConnection = new signalR.HubConnectionBuilder()
-      .withUrl((import.meta.env.VITE_API_URL ?? 'http://localhost:5050') + `/hubs/app?slug=${getSlug()}`)
+      .withUrl((import.meta.env.VITE_API_URL ?? 'http://localhost:5050') + `/hubs/app?slug=${getSlug()}`, {
+        // O hub exige sessão: o dispatcher do SignalR converte este token no
+        // cabeçalho Authorization antes de avaliar a autorização.
+        accessTokenFactory: () => localStorage.getItem('token') ?? '',
+      })
       .withAutomaticReconnect()
       .build();
     setConnection(newConnection);

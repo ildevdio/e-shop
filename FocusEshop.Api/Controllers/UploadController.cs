@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using FocusEshop.Api.Data;
@@ -91,6 +92,7 @@ namespace FocusEshop.Api.Controllers
         }
 
         [HttpGet("{fileName}")]
+        [AllowAnonymous]
         public async Task<IActionResult> GetImagem(string fileName)
         {
             var arquivo = await _context.ArquivosUpload

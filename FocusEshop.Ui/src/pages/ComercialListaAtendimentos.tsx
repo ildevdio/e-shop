@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Eye, CheckCircle, Bot, User } from 'lucide-react';
-import { getSlug, tenantHeaders } from '../services/tenantSetup';
+import { getSlug, tenantHeaders, authHeaders } from '../services/tenantSetup';
 import { useUiStore } from '../store/uiStore';
 import PageHeader from '../components/PageHeader';
 
@@ -42,7 +42,7 @@ export default function ComercialListaAtendimentos() {
 
   const carregarAtendimentos = async () => {
     try {
-      const res = await fetch(`${API_URL}/Atendimento`, { headers: tenantHeaders() });
+      const res = await fetch(`${API_URL}/Atendimento`, { headers: { ...tenantHeaders(), ...authHeaders() } });
       if (!res.ok) return;
       setAtendimentos(await res.json());
     } catch {

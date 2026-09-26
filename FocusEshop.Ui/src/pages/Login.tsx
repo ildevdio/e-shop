@@ -53,6 +53,10 @@ export default function Login() {
       }
       const data = await response.json();
       setAuth(data.token, data.nome, data.role, data.usuarioId, data.setores, data.empresas);
+      // A configuração é pública sem token (tema/branding) e só traz os segredos
+      // de integração para sessão autenticada. Recarregar agora evita que o
+      // painel continue lendo o payload anônimo guardado no boot.
+      await useSistemaStore.getState().carregar();
       navigate(`/${getSlug()}`);
     } catch {
       setErro('Erro de comunicação com o servidor.');

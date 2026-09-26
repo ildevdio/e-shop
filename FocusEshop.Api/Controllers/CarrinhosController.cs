@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using FocusEshop.Api.Data;
@@ -7,6 +8,7 @@ using FocusEshop.Api.Models;
 namespace FocusEshop.Api.Controllers
 {
     [ApiController]
+    [AllowAnonymous]
     [Route("api/[controller]")]
     public class CarrinhosController : ControllerBase
     {

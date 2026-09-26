@@ -40,6 +40,8 @@ export interface Pedido {
   enderecoConfere?: boolean;
   status: string;
   tipoEntrega: string;
+  tipoRota: TipoRota;
+  valorFrete: number;
   pagamento?: string;
   prazoPagamentoDias?: number | null;
   desconto: number;
@@ -52,12 +54,78 @@ export interface Pedido {
   itens: ItemPedido[];
 }
 
+/** "Ida" cobra o frete uma vez; "IdaEVolta" dobra a faixa configurada. */
+export type TipoRota = 'Ida' | 'IdaEVolta';
+
+export interface ItemCotacao {
+  produtoId: number;
+  quantidade: number;
+}
+
+export interface ItemCotado {
+  produtoId: number;
+  produtoNome: string;
+  quantidade: number;
+  precoUnitarioBase: number;
+  precoUnitario: number;
+  descontoItem: number;
+  totalItem: number;
+  taxaEmbalagem: number;
+  valorFreteProduto: number;
+  promocaoId: number | null;
+  promocaoTitulo: string | null;
+}
+
+/**
+ * Totais calculados pelo servidor. A vitrine exibe estes valores em vez de somar
+ * por conta própria: a soma local pode divergir da cobrança (e era exatamente o
+ * que permitia exibir um total menor que o cobrado).
+ */
+export interface Cotacao {
+  itens: ItemCotado[];
+  subtotal: number;
+  taxaEmbalagem: number;
+  valorFrete: number;
+  valorFreteBruto: number;
+  freteAplicado: boolean;
+  mensagemFrete: string | null;
+  distanciaKm: number;
+  tipoRota: TipoRota;
+  /**
+   * Promoção que zerou ou reduziu o frete. A tela mostra o motivo junto do
+   * "R$ 0,00" — sem isso o cliente vê o frete sumir e acha que é erro.
+   */
+  promocaoFreteId: number | null;
+  promocaoFreteTitulo: string | null;
+  desconto: number;
+  cupomId: number | null;
+  mensagemCupom: string | null;
+  valorFinal: number;
+  pesoTotal: number;
+  avisos: string[];
+}
+
+export interface CotacaoDto {
+  itens: ItemCotacao[];
+  tipoEntrega?: string;
+  tipoRota?: TipoRota;
+  cep?: string;
+  codigoCupom?: string;
+  cpfCnpj?: string;
+}
+
+/** Sucesso ou erro com mensagem legível, para a tela poder reagir a cada caso. */
+export type ResultadoCotacao =
+  | { ok: true; cotacao: Cotacao }
+  | { ok: false; mensagem: string };
+
 export interface CriarPedidoDto {
   clienteId: number;
   valorTotal: number;
   pesoTotal: number;
   observacao?: string;
   tipoEntrega: string;
+  tipoRota?: TipoRota;
   pagamento?: string;
   prazoPagamentoDias?: number;
   desconto: number;
@@ -65,6 +133,10 @@ export interface CriarPedidoDto {
   itens: { produtoId: number; quantidade: number; precoUnitario: number; pesoUnitario: number }[];
 }
 
+/**
+ * Pedido da vitrine. Não leva preço, total, desconto nem frete: esses valores são
+ * recalculados pelo servidor a partir do catálogo no momento da criação.
+ */
 export interface SolicitacaoCatalogoDto {
   solicitanteNome: string;
   solicitanteTelefone: string;
@@ -76,13 +148,11 @@ export interface SolicitacaoCatalogoDto {
   bairro: string;
   cidade: string;
   estado: string;
-  valorTotal: number;
   tipoEntrega: string;
+  tipoRota?: TipoRota;
   pagamento?: string;
   prazoPagamentoDias?: number;
-  desconto: number;
-  acrescimo: number;
-  itens: { produtoId: number; quantidade: number; precoUnitario: number; pesoUnitario: number }[];
+  itens: { produtoId: number; quantidade: number }[];
   codigoCupom?: string;
 }
 
@@ -138,6 +208,22 @@ export const pedidoService = {
       alert(msg);
       console.error('Erro ao solicitar pedido do catálogo', error);
       return null;
+    }
+  },
+
+  /**
+   * Totais oficiais do pedido. Só para exibição: a cobrança usa exatamente o
+   * que o servidor calculou, então não há como a vitrine mostrar um número
+   * diferente do que será cobrado.
+   */
+  cotar: async (dto: CotacaoDto): Promise<ResultadoCotacao> => {
+    try {
+      const response = await axios.post(`${API_URL}/cotacao`, dto);
+      return { ok: true, cotacao: response.data as Cotacao };
+    } catch (error: any) {
+      const mensagem = error?.response?.data?.message || 'Não foi possível calcular o total do pedido.';
+      console.error('Erro ao cotar pedido', error);
+      return { ok: false, mensagem };
     }
   },
 

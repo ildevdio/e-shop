@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using FocusEshop.Api.Data;
@@ -17,6 +18,7 @@ namespace FocusEshop.Api.Controllers
         }
 
         [HttpGet]
+        [AllowAnonymous]
         public async Task<IActionResult> GetDepartamentos()
         {
             var departamentos = await _context.Departamentos

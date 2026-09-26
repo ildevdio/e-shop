@@ -57,11 +57,11 @@ export default function Relatorios() {
     const dados = vendas?.dados ?? [];
     return {
       title: `Vendas por Período (${dataInicio} a ${dataFim})`,
-      headers: ['Período', 'Pedidos', 'Valor Total'],
-      rows: dados.map(d => [d.periodo, d.totalPedidos, formatPreco(d.valorTotal)]),
+      headers: ['Período', 'Pedidos', 'Faturamento'],
+      rows: dados.map(d => [d.periodo, d.totalPedidos, formatPreco(d.valorFinal)]),
       summary: [
         { label: 'Total de Pedidos', value: String(vendas?.totalPedidos ?? 0) },
-        { label: 'Valor Total', value: formatPreco(vendas?.valorTotalGeral ?? 0) },
+        { label: 'Faturamento', value: formatPreco(vendas?.valorTotalGeral ?? 0) },
         { label: 'Ticket Médio', value: formatPreco(vendas?.ticketMedioGeral ?? 0) },
       ],
     };
@@ -75,13 +75,13 @@ export default function Relatorios() {
 
   const secaoClientes = (): ExportSection => ({
     title: `Clientes que Mais Compram (${dataInicio} a ${dataFim})`,
-    headers: ['#', 'Cliente', 'CPF/CNPJ', 'Pedidos', 'Valor Total', 'Ticket Médio'],
+    headers: ['#', 'Cliente', 'CPF/CNPJ', 'Pedidos', 'Faturamento', 'Ticket Médio'],
     rows: clientesTop.map((c, i) => [i + 1, c.clienteNome, c.cpfCnpj, c.totalPedidos, formatPreco(c.valorTotal), formatPreco(c.ticketMedio)]),
   });
 
   const secaoVendedores = (): ExportSection => ({
     title: `Desempenho por Vendedor (${dataInicio} a ${dataFim})`,
-    headers: ['#', 'Vendedor', 'Pedidos', 'Clientes', 'Valor Total', 'Ticket Médio'],
+    headers: ['#', 'Vendedor', 'Pedidos', 'Clientes', 'Faturamento', 'Ticket Médio'],
     rows: vendedores.map((v, i) => [i + 1, v.vendedorNome, v.totalPedidos, v.numClientes, formatPreco(v.valorTotal), formatPreco(v.ticketMedio)]),
   });
 
@@ -139,7 +139,7 @@ export default function Relatorios() {
     { id: 'estoque', label: 'Estoque', icon: Package },
   ];
 
-  const maxValor = vendas ? Math.max(...vendas.dados.map(d => d.valorTotal), 1) : 1;
+  const maxValor = vendas ? Math.max(...vendas.dados.map(d => d.valorFinal), 1) : 1;
 
   return (
     <div className="space-y-6 h-full flex flex-col">
@@ -211,7 +211,7 @@ export default function Relatorios() {
                     <p className="text-2xl font-bold text-gray-900 mt-1">{vendas.totalPedidos}</p>
                   </div>
                   <div className="bg-gray-50 rounded-xl p-4">
-                    <p className="text-xs text-gray-500 uppercase tracking-wider">Valor Total</p>
+                    <p className="text-xs text-gray-500 uppercase tracking-wider">Faturamento</p>
                     <p className="text-2xl font-bold text-gray-900 mt-1">{formatPreco(vendas.valorTotalGeral)}</p>
                   </div>
                   <div className="bg-gray-50 rounded-xl p-4">
@@ -226,8 +226,8 @@ export default function Relatorios() {
                       <div key={i} className="flex items-center gap-3">
                         <span className="text-xs text-gray-500 w-20 shrink-0">{d.periodo}</span>
                         <div className="flex-1 bg-gray-100 rounded-full h-6 overflow-hidden">
-                          <div className="bg-gray-900 h-full rounded-full flex items-center px-3 transition-all" style={{ width: `${Math.max((d.valorTotal / maxValor) * 100, 8)}%` }}>
-                            <span className="text-[10px] font-bold text-white whitespace-nowrap">{formatPreco(d.valorTotal)}</span>
+                          <div className="bg-gray-900 h-full rounded-full flex items-center px-3 transition-all" style={{ width: `${Math.max((d.valorFinal / maxValor) * 100, 8)}%` }}>
+                            <span className="text-[10px] font-bold text-white whitespace-nowrap">{formatPreco(d.valorFinal)}</span>
                           </div>
                         </div>
                         <span className="text-xs text-gray-400 w-12 text-right">{d.totalPedidos}x</span>
@@ -287,7 +287,7 @@ export default function Relatorios() {
                       <th className="pb-2 font-semibold text-gray-600">Cliente</th>
                       <th className="pb-2 font-semibold text-gray-600">CPF/CNPJ</th>
                       <th className="pb-2 font-semibold text-gray-600 text-right">Pedidos</th>
-                      <th className="pb-2 font-semibold text-gray-600 text-right">Valor Total</th>
+                      <th className="pb-2 font-semibold text-gray-600 text-right">Faturamento</th>
                       <th className="pb-2 font-semibold text-gray-600 text-right">Ticket Médio</th>
                     </tr>
                   </thead>
@@ -319,7 +319,7 @@ export default function Relatorios() {
                       <th className="pb-2 font-semibold text-gray-600">Vendedor</th>
                       <th className="pb-2 font-semibold text-gray-600 text-right">Pedidos</th>
                       <th className="pb-2 font-semibold text-gray-600 text-right">Clientes</th>
-                      <th className="pb-2 font-semibold text-gray-600 text-right">Valor Total</th>
+                      <th className="pb-2 font-semibold text-gray-600 text-right">Faturamento</th>
                       <th className="pb-2 font-semibold text-gray-600 text-right">Ticket Médio</th>
                     </tr>
                   </thead>

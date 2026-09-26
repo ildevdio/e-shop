@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react';
 import { X, Pencil, Trash2, Loader2, BadgePercent, MessageCircle, CheckSquare, Square } from 'lucide-react';
 import { getSlug } from '../services/tenantSetup';
-import { promocaoService, type Promocao, type CriarPromocaoDto } from '../services/promocaoService';
+import { promocaoService, type Promocao, type CriarPromocaoDto, type PromocaoRegra } from '../services/promocaoService';
 import { produtoService, type Produto } from '../services/produtoService';
 import { clienteService, type Cliente } from '../services/clienteService';
 import PageHeader from '../components/PageHeader';
 
 const formVazio: CriarPromocaoDto = {
-  titulo: '', descricao: '', tipo: 'percentual', valor: 10, dataInicio: null, dataFim: null, ativa: true, produtos: [],
+  titulo: '', descricao: '', tipo: 'percentual', valor: 10, dataInicio: null, dataFim: null, ativa: true,
+  aplicacao: 'produto', produtos: [],
 };
 
 function formatarData(iso: string | null | undefined) {
@@ -39,6 +40,22 @@ function estaVigente(p: Promocao) {
 }
 
 function descricaoDesconto(p: Promocao) {
+  const regras = p.regras ?? [];
+
+  // Promoção de frete: as regras dizem o que acontece, e não o par tipo/valor.
+  if ((p.aplicacao ?? 'produto') === 'frete') {
+    const partes: string[] = [];
+    if (regras.some(r => r.tipo === 'frete_gratis')) partes.push('Frete grátis');
+    else {
+      const regra = regras.find(r => r.tipo === 'percentual' || r.tipo === 'valor');
+      if (regra?.tipo === 'percentual') partes.push(`${Math.round(regra.valor)}% de desconto no frete`);
+      else if (regra?.tipo === 'valor') partes.push(`R$ ${regra.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} de desconto no frete`);
+    }
+    const minimo = regras.find(r => r.tipo === 'valor_minimo');
+    if (minimo) partes.push(`acima de R$ ${minimo.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`);
+    return partes.join(' · ') || 'Desconto no frete';
+  }
+
   const comPreco = (p.produtos ?? []).filter(pp => pp.precoPromocional != null).length;
   const total = p.produtos?.length ?? 0;
   if (comPreco > 0) {
@@ -68,6 +85,9 @@ export default function ComercialPromocoes() {
   const [modalTipo, setModalTipo] = useState<'criar' | 'editar' | null>(null);
   const [selecionada, setSelecionada] = useState<Promocao | null>(null);
   const [form, setForm] = useState<CriarPromocaoDto>(formVazio);
+  /** Regras de frete são montadas no envio; aqui ficam só os campos do formulário. */
+  const [freteGratis, setFreteGratis] = useState(false);
+  const [valorMinimoFrete, setValorMinimoFrete] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
 
@@ -101,36 +121,80 @@ export default function ComercialPromocoes() {
 
   const abrirCriar = () => {
     setForm(formVazio);
+    setFreteGratis(false);
+    setValorMinimoFrete('');
     setSelecionada(null);
     setErro('');
     setModalTipo('criar');
   };
 
   const abrirEditar = (p: Promocao) => {
+    const aplicacao = p.aplicacao ?? 'produto';
+    // As regras gravadas são a fonte da verdade; o formulário é só uma visão delas.
+    const regraFreteGratis = (p.regras ?? []).find(r => r.tipo === 'frete_gratis');
+    const regraMinimo = (p.regras ?? []).find(r => r.tipo === 'valor_minimo');
+
     setForm({
       titulo: p.titulo, descricao: p.descricao ?? '', tipo: p.tipo, valor: p.valor,
       dataInicio: p.dataInicio, dataFim: p.dataFim, ativa: p.ativa,
+      aplicacao,
       produtos: (p.produtos ?? []).map(pp => ({ produtoId: pp.produtoId, precoPromocional: pp.precoPromocional })),
     });
+    setFreteGratis(aplicacao === 'frete' && !!regraFreteGratis);
+    setValorMinimoFrete(regraMinimo ? String(regraMinimo.valor) : '');
     setSelecionada(p);
     setErro('');
     setModalTipo('editar');
   };
 
+  /**
+   * Converte o formulário no formato de regras que o servidor espera. Promoção de
+   * produto segue pelo caminho antigo (tipo/valor), que o servidor converte numa
+   * regra equivalente; promoção de frete precisa da lista explícita porque pode
+   * ser "frete grátis" e/ou ter valor mínimo.
+   */
+  const montarRegras = (f: CriarPromocaoDto): PromocaoRegra[] | undefined => {
+    if ((f.aplicacao ?? 'produto') !== 'frete') return undefined;
+
+    const regras: PromocaoRegra[] = [];
+    if (freteGratis) {
+      regras.push({ tipo: 'frete_gratis', operador: 'subtrai', valor: 0 });
+    } else if (f.valor > 0) {
+      regras.push({ tipo: f.tipo, operador: 'subtrai', valor: f.valor });
+    }
+
+    const minimo = parseFloat(valorMinimoFrete);
+    if (!Number.isNaN(minimo) && minimo > 0) {
+      regras.push({ tipo: 'valor_minimo', operador: 'subtrai', valor: minimo });
+    }
+
+    return regras;
+  };
+
   const salvar = async () => {
-    if (!form.titulo.trim() || form.valor <= 0) return;
-    if (form.produtos.length === 0) {
+    if (!form.titulo.trim()) return;
+
+    const ehFrete = (form.aplicacao ?? 'produto') === 'frete';
+    // Frete grátis pode ter valor 0 de propósito; os demais tipos não.
+    if (!freteGratis && form.valor <= 0) {
+      setErro('Informe o valor do desconto.');
+      return;
+    }
+    if (!ehFrete && form.produtos.length === 0) {
       setErro('Selecione ao menos um produto para a promoção.');
       return;
     }
+
+    const payload: CriarPromocaoDto = { ...form, regras: montarRegras(form) };
+
     setSalvando(true);
     setErro('');
     try {
       let ok: boolean;
       if (modalTipo === 'criar') {
-        ok = !!(await promocaoService.criarPromocao(form));
+        ok = !!(await promocaoService.criarPromocao(payload));
       } else if (selecionada) {
-        ok = await promocaoService.atualizarPromocao(selecionada.id, form);
+        ok = await promocaoService.atualizarPromocao(selecionada.id, payload);
       } else {
         ok = false;
       }
@@ -326,6 +390,19 @@ export default function ComercialPromocoes() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
+                  <label className={labelClass}>Aplicar o desconto em</label>
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => setForm({ ...form, aplicacao: 'produto' })}
+                      className={`flex-1 py-2.5 rounded-lg text-sm font-medium transition-all border ${(form.aplicacao ?? 'produto') === 'produto' ? 'bg-primary text-white border-primary' : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'}`}>
+                      Preço dos produtos
+                    </button>
+                    <button type="button" onClick={() => setForm({ ...form, aplicacao: 'frete' })}
+                      className={`flex-1 py-2.5 rounded-lg text-sm font-medium transition-all border ${form.aplicacao === 'frete' ? 'bg-primary text-white border-primary' : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'}`}>
+                      Frete
+                    </button>
+                  </div>
+                </div>
+                <div>
                   <label className={labelClass}>Tipo de desconto</label>
                   <div className="flex gap-2">
                     <button type="button" onClick={() => setForm({ ...form, tipo: 'percentual' })}
@@ -338,12 +415,69 @@ export default function ComercialPromocoes() {
                     </button>
                   </div>
                 </div>
-                <div>
-                  <label className={labelClass}>{form.tipo === 'percentual' ? 'Desconto (%)' : 'Desconto (R$)'} *</label>
-                  <input type="number" step={form.tipo === 'percentual' ? 1 : 0.01} min={0} max={form.tipo === 'percentual' ? 100 : undefined}
-                    value={form.valor} onChange={e => setForm({ ...form, valor: parseFloat(e.target.value) || 0 })} className={inputClass} />
-                </div>
               </div>
+
+              {form.aplicacao === 'frete' && (
+                <div className="flex flex-col gap-3">
+                  <label className="flex items-start gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={freteGratis}
+                      onChange={e => setFreteGratis(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 accent-primary"
+                    />
+                    <span>
+                      <span className="text-sm font-medium text-gray-900">Frete grátis</span>
+                      <span className="block text-xs text-gray-500">
+                        Zera o frete do pedido. Ao marcar, o valor do desconto deixa de ser usado.
+                      </span>
+                    </span>
+                  </label>
+
+                  {!freteGratis && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className={labelClass}>{form.tipo === 'percentual' ? 'Desconto no frete (%)' : 'Desconto no frete (R$)'}</label>
+                        <input
+                          type="number"
+                          step={form.tipo === 'percentual' ? 1 : 0.01}
+                          min={0}
+                          max={form.tipo === 'percentual' ? 100 : undefined}
+                          value={form.valor}
+                          onChange={e => setForm({ ...form, valor: parseFloat(e.target.value) || 0 })}
+                          className={inputClass}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className={labelClass}>Vale acima de (R$)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min={0}
+                      placeholder="Sem mínimo"
+                      value={valorMinimoFrete}
+                      onChange={e => setValorMinimoFrete(e.target.value)}
+                      className={inputClass}
+                    />
+                    <p className="text-xs text-gray-500 mt-1">
+                      Pedidos abaixo deste valor não recebem o desconto de frete.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {(form.aplicacao ?? 'produto') === 'produto' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className={labelClass}>{form.tipo === 'percentual' ? 'Desconto (%)' : 'Desconto (R$)'} *</label>
+                    <input type="number" step={form.tipo === 'percentual' ? 1 : 0.01} min={0} max={form.tipo === 'percentual' ? 100 : undefined}
+                      value={form.valor} onChange={e => setForm({ ...form, valor: parseFloat(e.target.value) || 0 })} className={inputClass} />
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>

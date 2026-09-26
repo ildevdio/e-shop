@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { ChevronDown, ChevronUp, Store, Package, Plus, X, Pencil, Trash2, ShoppingCart, ShoppingBag, Loader2, Star, Search, ArrowLeft, Download, Check } from 'lucide-react';
 import SearchAutocomplete, { type Sugestao } from '../components/SearchAutocomplete';
 import { useAuthStore } from '../store/authStore';
@@ -8,7 +8,7 @@ import { categoriaService } from '../services/categoriaService';
 import { departamentoService, type Departamento } from '../services/departamentoService';
 import { subCategoriaService, type SubCategoria } from '../services/subCategoriaService';
 import { marcaService } from '../services/marcaService';
-import { pedidoService } from '../services/pedidoService';
+import { pedidoService, type Cotacao } from '../services/pedidoService';
 import { imageUrl, produtoImagemUrl } from '../utils/imageUrl';
 import { resizeImage } from '../utils/resizeImage';
 import { formatEstoque } from '../utils/formatEstoque';
@@ -61,6 +61,46 @@ export default function Catalogo() {
   const [enviando, setEnviando] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const [buscandoCEP, setBuscandoCEP] = useState(false);
+  const [cotacao, setCotacao] = useState<Cotacao | null>(null);
+  const [carregandoCotacao, setCarregandoCotacao] = useState(false);
+  const [erroCotacao, setErroCotacao] = useState('');
+
+  const digitosCep = solicitante.cep.replace(/\D/g, '');
+
+  /**
+   * Totais do catálogo, pedidos ao servidor.
+   *
+   * O catálogo cobra frete e respeita promoção como qualquer outro canal, então
+   * o cliente precisa ver o valor antes de confirmar. Antes ele não via nada: o
+   * formulário só pedia nome e endereço e o servidor aceitava a soma da tela.
+   */
+  const recotar = useCallback(async () => {
+    if (carrinho.size === 0 || digitosCep.length !== 8) {
+      setCotacao(null);
+      setErroCotacao('');
+      return;
+    }
+    setCarregandoCotacao(true);
+    setErroCotacao('');
+    const resultado = await pedidoService.cotar({
+      itens: [...carrinho.entries()].map(([produtoId, quantidade]) => ({ produtoId, quantidade })),
+      tipoEntrega: 'Entrega',
+      cep: solicitante.cep,
+      cpfCnpj: solicitante.cpfCnpj || undefined,
+    });
+    setCarregandoCotacao(false);
+    if (resultado.ok) setCotacao(resultado.cotacao);
+    else {
+      setErroCotacao(resultado.mensagem);
+      setCotacao(null);
+    }
+  }, [carrinho, digitosCep, solicitante.cep, solicitante.cpfCnpj]);
+
+  useEffect(() => {
+    if (!modalFinalizar) return;
+    const timer = setTimeout(() => { void recotar(); }, 250);
+    return () => clearTimeout(timer);
+  }, [recotar, modalFinalizar]);
 
   const handleBuscarCEP = async () => {
     setBuscandoCEP(true);
@@ -156,20 +196,37 @@ export default function Catalogo() {
 
   const limparCarrinho = () => setCarrinho(new Map());
 
+  /** Fecha o modal do pedido zerando o que foi digitado e a cotação pendente. */
+  const fecharModalFinalizar = () => {
+    setModalAberto(false);
+    setModalFinalizar(false);
+    setCotacao(null);
+    setErroCotacao('');
+    setSolicitante({ nome: '', telefone: '', cpfCnpj: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', estado: '' });
+  };
+
+  /**
+   * O pedido só pode ser confirmado com os dados mínimos e com o total já
+   * calculado. Sem cotação o botão fica bloqueado — é o que impede o cliente de
+   * confirmar um valor que nunca viu.
+   */
+  const pedidoPronto = Boolean(
+    solicitante.nome.trim() &&
+    solicitante.cpfCnpj.replace(/\D/g, '') &&
+    digitosCep.length === 8 &&
+    cotacao &&
+    !carregandoCotacao &&
+    !enviando
+  );
+
   const finalizarPedido = async () => {
-    if (!solicitante.nome.trim() || !solicitante.cpfCnpj.replace(/\D/g, '') || carrinho.size === 0) return;
+    if (!pedidoPronto) return;
     setEnviando(true);
-    const itens = [...carrinho.entries()].map(([produtoId, quantidade]) => {
-      const produto = categorias.flatMap(c => c.grupos.flatMap(g => g.produtos)).find(p => p.id === produtoId);
-      return {
-        produtoId,
-        quantidade,
-        precoUnitario: produto ? precoPorQtd(produto, quantidade) : 0,
-        pesoUnitario: 0,
-      };
-    });
-    const valorTotal = itens.reduce((acc, i) => acc + i.precoUnitario * i.quantidade, 0);
-    await pedidoService.solicitarCatalogo({
+    // Só produto e quantidade: preço, promoção, frete e total saem do servidor.
+    // Antes este formulário mandava o preço de tabela, que ignorava promoção e
+    // frete — e era editável por quem comprasse.
+    const itens = [...carrinho.entries()].map(([produtoId, quantidade]) => ({ produtoId, quantidade }));
+    const pedido = await pedidoService.solicitarCatalogo({
       solicitanteNome: solicitante.nome.trim(),
       solicitanteTelefone: solicitante.telefone.trim(),
       cpfCnpj: solicitante.cpfCnpj.trim(),
@@ -180,16 +237,12 @@ export default function Catalogo() {
       bairro: solicitante.bairro.trim(),
       cidade: solicitante.cidade.trim(),
       estado: solicitante.estado.trim(),
-      valorTotal,
       tipoEntrega: 'Entrega',
-      desconto: 0,
-      acrescimo: 0,
       itens,
     });
     setEnviando(false);
-    setModalFinalizar(false);
-    setModalAberto(false);
-    setSolicitante({ nome: '', telefone: '', cpfCnpj: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', estado: '' });
+    if (!pedido) return;
+    fecharModalFinalizar();
     limparCarrinho();
   };
 
@@ -369,11 +422,11 @@ export default function Catalogo() {
       )}
 
       {modalFinalizar && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => { setModalAberto(false); setModalFinalizar(false); setSolicitante({ nome: '', telefone: '', cpfCnpj: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', estado: '' }); }}>
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={fecharModalFinalizar}>
           <div className="bg-white rounded-2xl w-full max-w-lg p-6 shadow-xl max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-serif font-bold text-gray-900">Finalizar Pedido</h2>
-              <button onClick={() => { setModalAberto(false); setModalFinalizar(false); setSolicitante({ nome: '', telefone: '', cpfCnpj: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', estado: '' }); }} className="p-2 hover:bg-gray-100 rounded-xl transition-colors"><X size={20} /></button>
+              <button onClick={fecharModalFinalizar} className="p-2 hover:bg-gray-100 rounded-xl transition-colors"><X size={20} /></button>
             </div>
             <div className="space-y-3 mb-4">
               <div className="bg-gray-50 rounded-xl p-3 max-h-40 overflow-y-auto space-y-1.5 text-sm">
@@ -442,12 +495,87 @@ export default function Catalogo() {
                   <input value={solicitante.estado} onChange={e => setSolicitante({ ...solicitante, estado: e.target.value })} className="w-full border border-gray-300 rounded-lg p-2.5 outline-none focus:border-primary text-sm mt-0.5" placeholder="PE" maxLength={2} />
                 </div>
               </div>
+
+              {/* Total do pedido, calculado pelo servidor. Fica visível antes do
+                  botão para que ninguém confirme sem saber quanto vai custar. */}
+              <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-4">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-sm font-semibold text-gray-700">Total do pedido</p>
+                  {carregandoCotacao && <Loader2 size={14} className="animate-spin text-gray-400" />}
+                </div>
+
+                {erroCotacao && !carregandoCotacao && (
+                  <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{erroCotacao}</p>
+                )}
+
+                {!cotacao && !carregandoCotacao && !erroCotacao && (
+                  <p className="text-xs text-gray-500">
+                    {digitosCep.length !== 8
+                      ? 'Informe um CEP válido para calcular o frete e o total.'
+                      : 'Calculando...'}
+                  </p>
+                )}
+
+                {cotacao && !carregandoCotacao && (
+                  <div className="space-y-1.5 text-sm">
+                    <div className="flex justify-between text-gray-600">
+                      <span>Produtos ({cotacao.itens.length})</span>
+                      <span>{formatPreco(cotacao.subtotal)}</span>
+                    </div>
+
+                    {cotacao.taxaEmbalagem > 0 && (
+                      <div className="flex justify-between text-gray-600">
+                        <span>Embalagem</span>
+                        <span>{formatPreco(cotacao.taxaEmbalagem)}</span>
+                      </div>
+                    )}
+
+                    <div className="flex justify-between text-gray-600">
+                      <span>Frete</span>
+                      <span>{formatPreco(cotacao.valorFrete)}</span>
+                    </div>
+
+                    {cotacao.promocaoFreteId && (
+                      <p className="text-[11px] text-emerald-700">
+                        Frete reduzido por "{cotacao.promocaoFreteTitulo}"
+                      </p>
+                    )}
+
+                    {cotacao.freteAplicado === false && cotacao.mensagemFrete && (
+                      <p className="text-[11px] text-amber-700">{cotacao.mensagemFrete}</p>
+                    )}
+
+                    {cotacao.desconto > 0 && (
+                      <div className="flex justify-between text-emerald-700">
+                        <span>Desconto</span>
+                        <span>-{formatPreco(cotacao.desconto)}</span>
+                      </div>
+                    )}
+
+                    {cotacao.avisos?.map((aviso, i) => (
+                      <p key={i} className="text-[11px] text-amber-700">{aviso}</p>
+                    ))}
+
+                    <div className="flex justify-between items-baseline border-t border-gray-200 pt-2 mt-2">
+                      <span className="font-semibold text-gray-900">Total</span>
+                      <span className="text-lg font-black text-gray-900">{formatPreco(cotacao.valorFinal)}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
-            <button onClick={finalizarPedido} disabled={!solicitante.nome.trim() || !solicitante.cpfCnpj.replace(/\D/g, '') || enviando} className={`w-full py-2.5 rounded-xl font-medium text-sm transition-colors ${solicitante.nome.trim() && solicitante.cpfCnpj.replace(/\D/g, '') && !enviando ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
+
+            <button onClick={finalizarPedido} disabled={!pedidoPronto} className={`w-full py-2.5 rounded-xl font-medium text-sm transition-colors ${pedidoPronto ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
               {enviando ? 'Enviando...' : 'Solicitar Pedido'}
             </button>
-            <p className="text-[11px] text-gray-400 text-center mt-3">Seu pedido será enviado para nossa equipe comercial analisar e confirmar.</p>
-          </div>
+            {!pedidoPronto && !enviando && (
+              <p className="text-[11px] text-amber-700 text-center mt-2">
+                {cotacao || carregandoCotacao
+                  ? 'Preencha nome e CPF/CNPJ para continuar.'
+                  : 'Aguarde o cálculo do total para continuar.'}
+              </p>
+            )}
+            <p className="text-[11px] text-gray-400 text-center mt-3">Seu pedido será enviado para nossa equipe comercial analisar e confirmar.</p>          </div>
         </div>
       )}
     </div>

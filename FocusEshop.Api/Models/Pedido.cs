@@ -52,6 +52,21 @@ namespace FocusEshop.Api.Models
         [StringLength(20)]
         public string TipoEntrega { get; set; } = "Entrega";
 
+        /// <summary>
+        /// "Ida" ou "IdaEVolta". Define se o frete foi cobrado uma ou duas vezes.
+        /// Colunas novas recebem "Ida", que é o comportamento anterior.
+        /// </summary>
+        [Required]
+        [StringLength(20)]
+        public string TipoRota { get; set; } = "Ida";
+
+        /// <summary>
+        /// Frete calculado pelo servidor no momento da criação. Fica separado de
+        /// <see cref="Acrescimo"/> para preservar o valor original mesmo depois
+        /// de a equipe ajustar o acréscimo manualmente na edição do pedido.
+        /// </summary>
+        public decimal ValorFrete { get; set; }
+
         [StringLength(50)]
         public string? Pagamento { get; set; }
 

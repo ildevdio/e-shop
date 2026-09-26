@@ -29,6 +29,7 @@ namespace FocusEshop.Api.Controllers
         }
 
         [HttpPost("login")]
+        [AllowAnonymous]
         [EnableRateLimiting("auth")]
         public async Task<IActionResult> Login([FromBody] LoginRequestDto request)
         {
@@ -60,6 +61,7 @@ namespace FocusEshop.Api.Controllers
         }
 
         [HttpPost("resolver-cnpj")]
+        [AllowAnonymous]
         [EnableRateLimiting("auth")]
         public async Task<IActionResult> ResolverCnpj([FromBody] ResolverCnpjDto request)
         {
@@ -91,6 +93,7 @@ namespace FocusEshop.Api.Controllers
         }
 
         [HttpPost("login-empresa")]
+        [AllowAnonymous]
         [EnableRateLimiting("auth")]
         public async Task<IActionResult> LoginEmpresa([FromBody] LoginEmpresaDto request)
         {
@@ -151,6 +154,7 @@ namespace FocusEshop.Api.Controllers
         }
 
         [HttpPost("validar-senha-mestre")]
+        [AllowAnonymous]
         [EnableRateLimiting("auth")]
         public async Task<IActionResult> ValidarSenhaMestre([FromBody] ValidarSenhaMestreDto request)
         {

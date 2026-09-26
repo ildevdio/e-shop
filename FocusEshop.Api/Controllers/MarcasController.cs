@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using FocusEshop.Api.Data;
@@ -34,6 +35,7 @@ namespace FocusEshop.Api.Controllers
         }
 
         [HttpGet("{id}/imagem")]
+        [AllowAnonymous]
         [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any)]
         public async Task<IActionResult> GetMarcaImagem(int id)
         {

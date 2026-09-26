@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using FocusEshop.Api.Data;
@@ -13,11 +14,19 @@ namespace FocusEshop.Api.Controllers
     {
         private readonly AppDbContext _context;
         private readonly EmailService _emailService;
+        private readonly IPrecificacaoService _precificacao;
+        private readonly IFreteService _frete;
 
-        public PedidosController(AppDbContext context, EmailService emailService)
+        public PedidosController(
+            AppDbContext context,
+            EmailService emailService,
+            IPrecificacaoService precificacao,
+            IFreteService frete)
         {
             _context = context;
             _emailService = emailService;
+            _precificacao = precificacao;
+            _frete = frete;
         }
 
         [HttpGet]
@@ -127,6 +136,7 @@ namespace FocusEshop.Api.Controllers
         }
 
         [HttpGet("por-cpf")]
+        [AllowAnonymous]
         public async Task<IActionResult> GetPedidosPorCpf([FromQuery] string cpfCnpj)
         {
             if (string.IsNullOrWhiteSpace(cpfCnpj))
@@ -178,6 +188,39 @@ namespace FocusEshop.Api.Controllers
             await _context.SaveChangesAsync();
         }
 
+        /// <summary>
+        /// Totais oficiais do carrinho e do fechamento, calculados no servidor.
+        ///
+        /// É anônimo de propósito: a vitrine chama isto antes de o cliente ter
+        /// conta. O que a vitrine envia é apenas produto, quantidade e contexto de
+        /// entrega — nenhum preço. Por isso a resposta é a única verdade sobre o
+        /// que será cobrado, e a tela não soma por conta própria.
+        ///
+        /// Não consome uso de cupom nem mexe em estoque: é simulação.
+        /// </summary>
+        [HttpPost("cotacao")]
+        [AllowAnonymous]
+        public async Task<IActionResult> Cotacao([FromBody] CotacaoDto dto)
+        {
+            var cotacao = await _precificacao.CotarAsync(new RequisicaoCotacao
+            {
+                Itens = dto.Itens
+                    .Select(i => new ItemCotacao { ProdutoId = i.ProdutoId, Quantidade = i.Quantidade })
+                    .ToList(),
+                TipoEntrega = dto.TipoEntrega ?? "Entrega",
+                TipoRota = dto.TipoRota,
+                Cep = dto.Cep,
+                CodigoCupom = dto.CodigoCupom,
+                CpfCnpj = dto.CpfCnpj,
+                ClienteId = dto.ClienteId
+            });
+
+            if (!cotacao.Ok)
+                return BadRequest(new { message = string.Join(" ", cotacao.Erros), erros = cotacao.Erros });
+
+            return Ok(cotacao);
+        }
+
         [HttpPost]
         public async Task<IActionResult> CreatePedido([FromBody] CriarPedidoDto dto)
         {
@@ -187,29 +230,91 @@ namespace FocusEshop.Api.Controllers
             var erroEstoque = await ValidarEstoque(dto.Itens);
             if (erroEstoque != null) return BadRequest(new { message = erroEstoque });
 
-            var statusInicial = cliente.BloqueadoFinanceiro ? "BloqueadoFinanceiro" : "Pendente";
-            var pedido = await CriarPedido(dto.ClienteId, null, null, dto.ValorTotal, dto.Itens, dto.TipoEntrega, dto.Pagamento, dto.PrazoPagamentoDias, dto.Desconto, dto.Acrescimo, status: statusInicial, observacao: dto.Observacao);
-            
-            if (dto.AtendimentoId.HasValue)
+            // Mesmo no atendimento interno os preços vêm do cadastro. O vendedor pode
+            // ajustar desconto e frete depois em AtualizarPedido, que é um caminho
+            // autenticado e auditado — o que não pode é o preço nascer do formulário.
+            var cotacao = await _precificacao.CotarAsync(new RequisicaoCotacao
             {
-                var atendimento = await _context.AtendimentoLeads.FindAsync(dto.AtendimentoId.Value);
-                if (atendimento != null)
+                Itens = dto.Itens
+                    .Select(i => new ItemCotacao { ProdutoId = i.ProdutoId, Quantidade = i.Quantidade })
+                    .ToList(),
+                TipoEntrega = dto.TipoEntrega,
+                TipoRota = dto.TipoRota,
+                Cep = cliente.Cep,
+                ClienteId = dto.ClienteId
+            });
+
+            if (!cotacao.Ok)
+                return BadRequest(new { message = string.Join(" ", cotacao.Erros), erros = cotacao.Erros });
+
+            // No atendimento não há CEP digitado pelo cliente: o frete é fechado pelo
+            // vendedor, então o valor informado é respeitado, e o calculado fica
+            // registrado para conferência.
+            var acrescimo = dto.Acrescimo > 0 ? dto.Acrescimo : cotacao.ValorFrete;
+
+            var statusInicial = cliente.BloqueadoFinanceiro ? "BloqueadoFinanceiro" : "Pendente";
+
+            await using var transacao = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                var erroBaixa = await BaixarEstoque(cotacao.Itens);
+                if (erroBaixa != null)
                 {
-                    atendimento.PedidoId = pedido.Id;
-                    atendimento.VendaFechada = true;
-                    await _context.SaveChangesAsync();
+                    await transacao.RollbackAsync();
+                    return BadRequest(new { message = erroBaixa });
                 }
+
+                var pedido = await CriarPedido(
+                    dto.ClienteId,
+                    null,
+                    null,
+                    cotacao.Subtotal + cotacao.TaxaEmbalagem,
+                    cotacao.Itens.Select(i => new CriarItemPedidoDto
+                    {
+                        ProdutoId = i.ProdutoId,
+                        Quantidade = i.Quantidade,
+                        PrecoUnitario = i.PrecoUnitario,
+                        PesoUnitario = i.PesoUnitario
+                    }).ToList(),
+                    dto.TipoEntrega,
+                    dto.Pagamento,
+                    dto.PrazoPagamentoDias,
+                    desconto: dto.Desconto,
+                    acrescimo: acrescimo,
+                    status: statusInicial,
+                    observacao: dto.Observacao,
+                    tipoRota: cotacao.TipoRota,
+                    valorFrete: cotacao.ValorFreteBruto);
+
+                await transacao.CommitAsync();
+
+                if (dto.AtendimentoId.HasValue)
+                {
+                    var atendimento = await _context.AtendimentoLeads.FindAsync(dto.AtendimentoId.Value);
+                    if (atendimento != null)
+                    {
+                        atendimento.PedidoId = pedido.Id;
+                        atendimento.VendaFechada = true;
+                        await _context.SaveChangesAsync();
+                    }
+                }
+
+                if (cliente.BloqueadoFinanceiro)
+                    await Notificar("Pedido Bloqueado", $"Pedido #{pedido.Id} criado para cliente bloqueado — aguardando liberação do financeiro.", "pedido", "Financeiro");
+                else
+                    await Notificar("Novo Pedido", $"Pedido #{pedido.Id} criado no valor de R$ {pedido.ValorFinal:F2}.", "pedido", "Comercial");
+
+                return CreatedAtAction(nameof(GetPedido), new { id = pedido.Id }, pedido);
             }
-            
-            if (cliente.BloqueadoFinanceiro)
-                await Notificar("Pedido Bloqueado", $"Pedido #{pedido.Id} criado para cliente bloqueado — aguardando liberação do financeiro.", "pedido", "Financeiro");
-            else
-                await Notificar("Novo Pedido", $"Pedido #{pedido.Id} criado no valor de R$ {pedido.ValorTotal:F2}.", "pedido", "Comercial");
-            
-            return CreatedAtAction(nameof(GetPedido), new { id = pedido.Id }, pedido);
+            catch
+            {
+                await transacao.RollbackAsync();
+                throw;
+            }
         }
 
         [HttpPost("solicitacao-catalogo")]
+        [AllowAnonymous]
         public async Task<IActionResult> SolicitacaoCatalogo([FromBody] SolicitacaoCatalogoDto dto)
         {
             if (string.IsNullOrWhiteSpace(dto.SolicitanteNome))
@@ -240,48 +345,90 @@ namespace FocusEshop.Api.Controllers
                     (cliente.Estado ?? "") == (dto.Estado ?? "");
             }
 
-            // Processar cupom
-            int? cupomId = null;
-            decimal descontoCupom = 0;
-            if (!string.IsNullOrWhiteSpace(dto.CodigoCupom))
+            // Preço, promoção, embalagem, frete e cupom saem todos do banco. O que o
+            // navegador enviou (ValorTotal, Desconto, Acrescimo, PrecoUnitario) é
+            // ignorado de propósito: são apenas exibição, e a vitrine pode ser
+            // adulterada por qualquer pessoa.
+            var cotacao = await _precificacao.CotarAsync(new RequisicaoCotacao
             {
-                var resultadoCupom = await ProcessarCupom(dto.CodigoCupom, dto.ValorTotal, 0, dto.CpfCnpj, dto.Itens);
-                if (resultadoCupom.Erro != null)
-                    return BadRequest(new { message = resultadoCupom.Erro });
-                cupomId = resultadoCupom.CupomId;
-                descontoCupom = resultadoCupom.Desconto;
-            }
+                Itens = dto.Itens
+                    .Select(i => new ItemCotacao { ProdutoId = i.ProdutoId, Quantidade = i.Quantidade })
+                    .ToList(),
+                TipoEntrega = dto.TipoEntrega,
+                TipoRota = dto.TipoRota,
+                Cep = dto.Cep,
+                CodigoCupom = dto.CodigoCupom,
+                CpfCnpj = dto.CpfCnpj,
+                ClienteId = clienteId,
+                RegistrarUsoCupom = true
+            });
+
+            if (!cotacao.Ok)
+                return BadRequest(new { message = string.Join(" ", cotacao.Erros), erros = cotacao.Erros });
 
             var statusInicial = clienteBloqueado ? "BloqueadoFinanceiro" : "AguardandoConfirmacao";
-            var pedido = await CriarPedido(
-                clienteId,
-                dto.SolicitanteNome,
-                dto.SolicitanteTelefone,
-                dto.ValorTotal,
-                dto.Itens,
-                dto.TipoEntrega,
-                dto.Pagamento,
-                dto.PrazoPagamentoDias,
-                dto.Desconto + descontoCupom,
-                dto.Acrescimo,
-                dto.CpfCnpj,
-                dto.Cep,
-                dto.Logradouro,
-                dto.Numero,
-                dto.Complemento,
-                dto.Bairro,
-                dto.Cidade,
-                dto.Estado,
-                enderecoConfere,
-                status: statusInicial,
-                cupomId: cupomId,
-                descontoCupom: descontoCupom
-            );
-            if (clienteBloqueado)
-                await Notificar("Solicitação Bloqueada", $"{dto.SolicitanteNome} solicitou pedido via catálogo (R$ {pedido.ValorTotal:F2}), mas o cliente está bloqueado — aguardando liberação do financeiro.", "pedido", "Financeiro");
-            else
-                await Notificar("Solicitação de Catálogo", $"{dto.SolicitanteNome} solicitou pedido via catálogo (R$ {pedido.ValorTotal:F2}).", "pedido", "Compras");
-            return CreatedAtAction(nameof(GetPedido), new { id = pedido.Id }, pedido);
+
+            // Do começo ao fim em uma transação: se a baixa de estoque ou o consumo do
+            // uso do cupom falhar, o pedido não pode ficar gravado pela metade.
+            await using var transacao = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                var erroBaixa = await BaixarEstoque(cotacao.Itens);
+                if (erroBaixa != null)
+                {
+                    await transacao.RollbackAsync();
+                    return BadRequest(new { message = erroBaixa });
+                }
+
+                var pedido = await CriarPedido(
+                    clienteId,
+                    dto.SolicitanteNome,
+                    dto.SolicitanteTelefone,
+                    cotacao.Subtotal + cotacao.TaxaEmbalagem,
+                    cotacao.Itens.Select(i => new CriarItemPedidoDto
+                    {
+                        ProdutoId = i.ProdutoId,
+                        Quantidade = i.Quantidade,
+                        PrecoUnitario = i.PrecoUnitario,
+                        PesoUnitario = i.PesoUnitario
+                    }).ToList(),
+                    dto.TipoEntrega,
+                    dto.Pagamento,
+                    dto.PrazoPagamentoDias,
+                    desconto: cotacao.Desconto,
+                    acrescimo: cotacao.ValorFrete,
+                    cpfCnpj: dto.CpfCnpj,
+                    cep: dto.Cep,
+                    logradouro: dto.Logradouro,
+                    numero: dto.Numero,
+                    complemento: dto.Complemento,
+                    bairro: dto.Bairro,
+                    cidade: dto.Cidade,
+                    estado: dto.Estado,
+                    enderecoConfere: enderecoConfere,
+                    status: statusInicial,
+                    tipoRota: cotacao.TipoRota,
+                    valorFrete: cotacao.ValorFreteBruto,
+                    cupomId: cotacao.CupomId,
+                    descontoCupom: cotacao.CupomId.HasValue ? cotacao.Desconto : 0m);
+
+                await transacao.CommitAsync();
+
+                await Notificar(
+                    clienteBloqueado ? "Solicitação Bloqueada" : "Solicitação de Catálogo",
+                    clienteBloqueado
+                        ? $"{dto.SolicitanteNome} solicitou pedido via catálogo (R$ {pedido.ValorFinal:F2}), mas o cliente está bloqueado — aguardando liberação do financeiro."
+                        : $"{dto.SolicitanteNome} solicitou pedido via catálogo (R$ {pedido.ValorFinal:F2}).",
+                    "pedido",
+                    clienteBloqueado ? "Financeiro" : "Compras");
+
+                return CreatedAtAction(nameof(GetPedido), new { id = pedido.Id }, pedido);
+            }
+            catch
+            {
+                await transacao.RollbackAsync();
+                throw;
+            }
         }
 
         [HttpPut("{id}")]
@@ -289,10 +436,12 @@ namespace FocusEshop.Api.Controllers
         {
             var pedido = await _context.Pedidos
                 .Include(p => p.Itens)
+                    .ThenInclude(i => i.Produto)
                 .FirstOrDefaultAsync(p => p.Id == id);
             if (pedido == null) return NotFound();
 
             if (dto.TipoEntrega != null) pedido.TipoEntrega = dto.TipoEntrega;
+            if (dto.TipoRota != null) pedido.TipoRota = TipoRota.Normalizar(dto.TipoRota);
             if (dto.Pagamento != null) pedido.Pagamento = dto.Pagamento;
             if (dto.Pagamento != null && dto.Pagamento != "Boleto") pedido.PrazoPagamentoDias = null;
             if (dto.PrazoPagamentoDias.HasValue) pedido.PrazoPagamentoDias = dto.PrazoPagamentoDias.Value;
@@ -303,6 +452,26 @@ namespace FocusEshop.Api.Controllers
             if (dto.Bairro != null) pedido.Bairro = dto.Bairro;
             if (dto.Cidade != null) pedido.Cidade = dto.Cidade;
             if (dto.Estado != null) pedido.Estado = dto.Estado;
+
+            // Mudou a rota (ou o CEP) num pedido em entrega: refaz a parte da faixa do
+            // frete, preservando o acréscimo por produto, que não depende da distância.
+            if ((dto.TipoRota != null || dto.Cep != null)
+                && pedido.TipoEntrega == "Entrega"
+                && !string.IsNullOrWhiteSpace(pedido.Cep))
+            {
+                var freteFaixa = await CalcularFreteFaixaAsync(pedido.Cep, pedido.TipoRota);
+                if (freteFaixa.HasValue)
+                {
+                    var acrescimoProdutos = pedido.Itens.Sum(i =>
+                    {
+                        var valorFrete = i.Produto?.ValorFrete ?? 0;
+                        return valorFrete * i.Quantidade;
+                    });
+
+                    pedido.ValorFrete = freteFaixa.Value;
+                    pedido.Acrescimo = freteFaixa.Value + acrescimoProdutos;
+                }
+            }
 
             if (pedido.Status == "ProntoRetirada" && pedido.TipoEntrega == "Entrega")
             {
@@ -337,7 +506,11 @@ namespace FocusEshop.Api.Controllers
                 pedido.PesoTotal = pedido.Itens.Sum(i => i.PesoUnitario * i.Quantidade);
             }
 
-            pedido.ValorFinal = pedido.ValorTotal + pedido.Acrescimo - pedido.Desconto;
+            // Normaliza antes de fechar a conta, para que uma edição nunca gere
+            // valor final negativo nem acréscimo negativo.
+            pedido.Acrescimo = Math.Max(0, pedido.Acrescimo);
+            pedido.Desconto = Math.Max(0, pedido.Desconto);
+            pedido.ValorFinal = Math.Max(0, pedido.ValorTotal + pedido.Acrescimo - pedido.Desconto);
 
             await _context.SaveChangesAsync();
             return Ok(pedido);
@@ -360,77 +533,109 @@ namespace FocusEshop.Api.Controllers
             return NoContent();
         }
 
+        /// <summary>
+        /// Recalcula apenas a parte da faixa do frete, sem o acréscimo por produto.
+        /// Retorna null quando o frete não está ativo ou o destino está fora da área,
+        /// para que a edição não apague um valor que a equipe pode ter negociado.
+        /// </summary>
+        private async Task<decimal?> CalcularFreteFaixaAsync(string cep, string? tipoRota)
+        {
+            var config = await _context.ConfiguracoesSistema.FirstOrDefaultAsync();
+            if (config == null || !config.FreteAtivo) return null;
+
+            if (!config.Latitude.HasValue || !config.Longitude.HasValue)
+            {
+                var coords = await _frete.BuscarCoordenadas(_frete.LimparCep(config.Cep));
+                if (coords is null) return null;
+                config.Latitude = coords.Value.Lat;
+                config.Longitude = coords.Value.Lng;
+                await _context.SaveChangesAsync();
+            }
+
+            var faixas = await _context.FaixasFrete.OrderBy(f => f.AteKm).ToListAsync();
+
+            var resultado = await _frete.CalcularAsync(
+                config.FreteAtivo, config.Cep, config.Latitude, config.Longitude, cep, faixas, tipoRota);
+
+            return resultado.Disponivel ? resultado.ValorFrete : null;
+        }
+
+        /// <summary>
+        /// Confere estoque antes de aceitar o pedido. Antes só verificava se o
+        /// produto tinha alguma unidade disponível, o que permitia pedir 999
+        /// unidades de um item com 3 em estoque e ainda assim "concluir" a venda.
+        /// As quantidades são somadas por produto para que a checagem não seja
+        /// contornada dividindo o pedido em várias linhas do mesmo item.
+        /// </summary>
         private async Task<string?> ValidarEstoque(List<CriarItemPedidoDto> itensDto)
         {
+            var consolidado = new Dictionary<int, decimal>();
+
             foreach (var item in itensDto)
             {
-                var produto = await _context.Produtos.FindAsync(item.ProdutoId);
+                if (item.ProdutoId <= 0)
+                    return "Item inválido no pedido.";
+
+                if (item.Quantidade <= 0)
+                    return "Quantidade inválida no pedido.";
+
+                consolidado[item.ProdutoId] = consolidado.TryGetValue(item.ProdutoId, out var atual)
+                    ? atual + item.Quantidade
+                    : item.Quantidade;
+            }
+
+            if (consolidado.Count == 0) return null;
+
+            var produtos = await _context.Produtos
+                .Where(p => consolidado.Keys.Contains(p.Id))
+                .Select(p => new { p.Id, p.Nome, p.Estoque, p.Ativo })
+                .ToListAsync();
+
+            foreach (var (produtoId, quantidade) in consolidado)
+            {
+                var produto = produtos.FirstOrDefault(p => p.Id == produtoId);
                 if (produto == null)
-                    return $"Produto #{item.ProdutoId} não encontrado.";
+                    return $"Produto #{produtoId} não encontrado.";
+                if (!produto.Ativo)
+                    return $"O produto '{produto.Nome}' não está disponível para venda.";
                 if (produto.Estoque <= 0)
                     return $"O produto '{produto.Nome}' está sem estoque para venda.";
+                if (produto.Estoque < quantidade)
+                    return $"O produto '{produto.Nome}' tem apenas {produto.Estoque:0.##} em estoque (solicitado: {quantidade:0.##}).";
             }
+
             return null;
         }
 
-        private async Task<(int? CupomId, decimal Desconto, string? Erro)> ProcessarCupom(
-            string codigo, decimal valorPedido, decimal valorFrete, string? cpfCnpj, List<CriarItemPedidoDto> itens)
+        /// <summary>
+        /// Baixa o estoque dos itens já cotados. Roda dentro da mesma transação da
+        /// criação do pedido, e nunca deixa o saldo negativo.
+        /// </summary>
+        private async Task<string?> BaixarEstoque(IEnumerable<ItemCotado> itens)
         {
-            var codigoLimpo = codigo.Trim().ToUpper();
-            var cupom = await _context.Cupons
-                .Include(c => c.Produtos)
-                .Include(c => c.Clientes)
-                .FirstOrDefaultAsync(c => c.Codigo == codigoLimpo);
+            var produtoIds = itens.Select(i => i.ProdutoId).Distinct().ToList();
+            if (produtoIds.Count == 0) return null;
 
-            if (cupom == null) return (null, 0, "Cupom não encontrado.");
-            if (!cupom.Ativo) return (null, 0, "Este cupom está inativo.");
+            var produtos = await _context.Produtos
+                .Where(p => produtoIds.Contains(p.Id))
+                .ToListAsync();
 
-            var agora = DateTime.UtcNow;
-            if (cupom.DataInicio.HasValue && agora < cupom.DataInicio.Value)
-                return (null, 0, "Este cupom ainda não está ativo.");
-            if (cupom.DataFim.HasValue && agora > cupom.DataFim.Value)
-                return (null, 0, "Este cupom expirou.");
-            if (cupom.UsosMaximos.HasValue && cupom.UsosRealizados >= cupom.UsosMaximos.Value)
-                return (null, 0, "Este cupom atingiu o limite de uso.");
-            if (cupom.ValorMinimoPedido.HasValue && valorPedido < cupom.ValorMinimoPedido.Value)
-                return (null, 0, $"Valor mínimo do pedido: R$ {cupom.ValorMinimoPedido.Value:F2}.");
-
-            decimal desconto = 0;
-
-            if (cupom.Tipo == "frete_gratis")
+            foreach (var item in itens)
             {
-                desconto = valorFrete;
-            }
-            else if (cupom.AplicavelEm == "produtos" && cupom.Produtos.Any())
-            {
-                var produtosPermitidos = cupom.Produtos.Select(cp => cp.ProdutoId).ToList();
-                var produtosIds = itens.Select(i => i.ProdutoId).ToList();
-                var elegiveis = produtosIds.Where(pid => produtosPermitidos.Contains(pid)).ToList();
-                if (!elegiveis.Any()) return (null, 0, "Nenhum produto do pedido é elegível para este cupom.");
+                var produto = produtos.FirstOrDefault(p => p.Id == item.ProdutoId);
+                if (produto == null)
+                    return $"Produto #{item.ProdutoId} não encontrado.";
 
-                var valorElegivel = valorPedido;
-                if (cupom.Tipo == "percentual")
-                    desconto = valorElegivel * cupom.Valor / 100;
-                else
-                    desconto = cupom.Valor * elegiveis.Count;
-            }
-            else
-            {
-                if (cupom.Tipo == "percentual")
-                    desconto = valorPedido * cupom.Valor / 100;
-                else
-                    desconto = cupom.Valor;
+                // Saldo insuficiente neste instante significa que outra venda foi
+                // concluída entre a cotação e agora.
+                if (produto.Estoque < item.Quantidade)
+                    return $"O produto '{produto.Nome}' ficou sem estoque durante o pedido (restam {produto.Estoque:0.##}). Tente novamente.";
+
+                produto.Estoque -= item.Quantidade;
             }
 
-            if (cupom.ValorMaximoDesconto.HasValue && desconto > cupom.ValorMaximoDesconto.Value)
-                desconto = cupom.ValorMaximoDesconto.Value;
-
-            desconto = Math.Min(desconto, valorPedido + valorFrete);
-
-            cupom.UsosRealizados++;
             await _context.SaveChangesAsync();
-
-            return (cupom.Id, desconto, null);
+            return null;
         }
 
         private async Task<Pedido> CriarPedido(
@@ -456,7 +661,9 @@ namespace FocusEshop.Api.Controllers
             string status = "Pendente",
             string? observacao = null,
             int? cupomId = null,
-            decimal descontoCupom = 0
+            decimal descontoCupom = 0,
+            string? tipoRota = null,
+            decimal valorFrete = 0
         )
         {
             var itens = new List<ItemPedido>();
@@ -464,8 +671,11 @@ namespace FocusEshop.Api.Controllers
 
             foreach (var item in itensDto)
             {
+                // O peso é sempre o do cadastro do produto. Aceitar o peso do cliente
+                // permitiria declarar peso zero e escapar de qualquer cobrança futura
+                // baseada em peso.
                 var produto = await _context.Produtos.FindAsync(item.ProdutoId);
-                var pesoUnitario = item.PesoUnitario > 0 ? item.PesoUnitario : (produto?.PesoUnidade ?? 0);
+                var pesoUnitario = produto?.PesoUnidade ?? 0;
                 var itemPedido = new ItemPedido
                 {
                     ProdutoId = item.ProdutoId,
@@ -475,14 +685,21 @@ namespace FocusEshop.Api.Controllers
                     Status = "Pendente"
                 };
 
-                if (produto != null)
-                    produto.Estoque -= item.Quantidade;
-
                 pesoTotal += pesoUnitario * item.Quantidade;
                 itens.Add(itemPedido);
             }
 
-            var valorFinal = valorTotal + acrescimo - desconto;
+            // ValorTotal é o subtotal dos itens e o frete entra como acréscimo. Somar
+            // o frete nos dois campos foi o que produziu o valor final dobrado.
+            var acrescimoEfetivo = Math.Max(0, acrescimo);
+            var descontoEfetivo = Math.Max(0, desconto);
+            var valorFinal = valorTotal + acrescimoEfetivo - descontoEfetivo;
+
+            if (valorFinal < 0)
+            {
+                descontoEfetivo = valorTotal + acrescimoEfetivo;
+                valorFinal = 0;
+            }
 
             var pedido = new Pedido
             {
@@ -500,10 +717,12 @@ namespace FocusEshop.Api.Controllers
                 EnderecoConfere = enderecoConfere,
                 Status = status,
                 TipoEntrega = tipoEntrega,
+                TipoRota = TipoRota.Normalizar(tipoRota),
+                ValorFrete = Math.Max(0, valorFrete),
                 Pagamento = pagamento,
                 PrazoPagamentoDias = prazoPagamentoDias,
-                Desconto = desconto,
-                Acrescimo = acrescimo,
+                Desconto = descontoEfetivo,
+                Acrescimo = acrescimoEfetivo,
                 ValorFinal = valorFinal,
                 ValorTotal = valorTotal,
                 PesoTotal = pesoTotal,

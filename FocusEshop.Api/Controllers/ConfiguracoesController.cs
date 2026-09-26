@@ -20,26 +20,32 @@ namespace FocusEshop.Api.Controllers
         private readonly ITenantContext _tenant;
         private readonly IAuthService _authService;
         private readonly IHttpClientFactory _httpClientFactory;
+        private readonly IFreteService _frete;
 
-        public ConfiguracoesController(AppDbContext context, ITenantContext tenant, IAuthService authService, IHttpClientFactory httpClientFactory)
+        public ConfiguracoesController(AppDbContext context, ITenantContext tenant, IAuthService authService, IHttpClientFactory httpClientFactory, IFreteService frete)
         {
             _context = context;
             _tenant = tenant;
             _authService = authService;
             _httpClientFactory = httpClientFactory;
+            _frete = frete;
         }
 
+        // Rota pública: a vitrine chama no boot para aplicar o tema. Segredos de
+        // integração (SMTP, Evolution API, Google Maps) só saem para sessão autenticada.
         [HttpGet]
+        [AllowAnonymous]
         public async Task<IActionResult> GetConfiguracao()
         {
             var config = await _context.ConfiguracoesSistema.FirstOrDefaultAsync();
             if (config == null)
                 return NotFound(new { message = "Empresa não encontrada." });
 
-            return Ok(await ConfigDto(config));
+            return Ok(await ConfigDto(config, User.Identity?.IsAuthenticated == true));
         }
 
         [HttpGet("seo/{slug}")]
+        [AllowAnonymous]
         public async Task<IActionResult> GetSeo(string slug)
         {
             var config = await _context.ConfiguracoesSistema
@@ -63,6 +69,7 @@ namespace FocusEshop.Api.Controllers
         }
 
         [HttpGet("seo/sitemap")]
+        [AllowAnonymous]
         public async Task<IActionResult> GetSitemap()
         {
             var lojas = await _context.ConfiguracoesSistema
@@ -663,6 +670,7 @@ namespace FocusEshop.Api.Controllers
                 {
                     AteKm = ordenadas[i].AteKm,
                     Valor = ordenadas[i].Valor,
+                    ValorIdaVolta = ordenadas[i].ValorIdaVolta,
                     Ordem = i
                 });
             }
@@ -671,108 +679,69 @@ namespace FocusEshop.Api.Controllers
 
             return Ok(await _context.FaixasFrete
                 .OrderBy(f => f.AteKm)
-                .Select(f => new { id = f.Id, ateKm = f.AteKm, valor = f.Valor })
+                .Select(f => new { id = f.Id, ateKm = f.AteKm, valor = f.Valor, valorIdaVolta = f.ValorIdaVolta })
                 .ToListAsync());
         }
 
         [HttpPost("simular-frete")]
+        [AllowAnonymous]
         public async Task<IActionResult> SimularFrete([FromBody] SimularFreteDto dto)
         {
             var config = await _context.ConfiguracoesSistema.FirstOrDefaultAsync();
             if (config == null)
                 return NotFound(new { message = "Empresa não encontrada." });
 
-            if (!config.FreteAtivo)
-                return Ok(new { disponivel = false, mensagem = "A entrega com taxa de frete não está habilitada." });
-
-            var cepOrigem = LimparCep(config.Cep);
-            var cepDestino = LimparCep(dto.Cep);
-
-            if (cepOrigem.Length != 8)
-                return Ok(new { disponivel = false, mensagem = "Cadastre o CEP da empresa na configuração para calcular o frete." });
-
-            if (cepDestino.Length != 8)
-                return Ok(new { disponivel = false, mensagem = "Informe um CEP de destino válido." });
-
-            double? origemLat = config.Latitude;
-            double? origemLng = config.Longitude;
-
-            if (!origemLat.HasValue || !origemLng.HasValue)
+            // As coordenadas da origem são resolvidas uma única vez e reaproveitadas
+            // nas próximas consultas.
+            if (config.FreteAtivo && (!config.Latitude.HasValue || !config.Longitude.HasValue))
             {
-                var coordsOrigem = await BuscarCoordenadas(cepOrigem);
-                if (coordsOrigem is null)
-                    return Ok(new { disponivel = false, mensagem = "Não foi possível localizar o CEP da empresa. Confira o CEP cadastrado." });
-
-                config.Latitude = origemLat = coordsOrigem.Lat;
-                config.Longitude = origemLng = coordsOrigem.Lng;
-                await _context.SaveChangesAsync();
+                var coords = await _frete.BuscarCoordenadas(_frete.LimparCep(config.Cep));
+                if (coords is not null)
+                {
+                    config.Latitude = coords.Value.Lat;
+                    config.Longitude = coords.Value.Lng;
+                    await _context.SaveChangesAsync();
+                }
             }
 
-            var coordsDestino = await BuscarCoordenadas(cepDestino);
-            if (coordsDestino is null)
-                return Ok(new { disponivel = false, mensagem = "CEP de destino não encontrado. Confira e tente novamente." });
-
-            var distanciaKm = DistanciaKm(origemLat.Value, origemLng.Value, coordsDestino.Lat, coordsDestino.Lng);
-
             var faixas = await _context.FaixasFrete.OrderBy(f => f.AteKm).ToListAsync();
-            var faixa = faixas.FirstOrDefault(f => distanciaKm <= (double)f.AteKm);
 
-            if (faixa == null)
-                return Ok(new { disponivel = false, distanciaKm = Math.Round(distanciaKm, 1), mensagem = "O endereço informado está fora da área de entrega." });
+            var resultado = await _frete.CalcularAsync(
+                config.FreteAtivo,
+                config.Cep,
+                config.Latitude,
+                config.Longitude,
+                dto.Cep,
+                faixas,
+                dto.TipoRota);
+
+            var tipoRota = TipoRota.Normalizar(dto.TipoRota);
+
+            if (!resultado.Disponivel)
+                return Ok(new
+                {
+                    disponivel = false,
+                    tipoRota,
+                    distanciaKm = Math.Round(resultado.DistanciaKm, 1),
+                    mensagem = resultado.Mensagem
+                });
 
             return Ok(new
             {
                 disponivel = true,
-                distanciaKm = Math.Round(distanciaKm, 1),
-                valorFrete = faixa.Valor,
-                mensagem = $"Frete de R$ {faixa.Valor.ToString("0.##", CultureInfo.InvariantCulture)} para até {faixa.AteKm.ToString("0.#", CultureInfo.InvariantCulture)} km."
+                tipoRota,
+                distanciaKm = Math.Round(resultado.DistanciaKm, 1),
+                valorFrete = resultado.ValorFrete,
+                valorIdaVolta = resultado.ValorIdaVolta,
+                mensagem = resultado.Mensagem
             });
         }
 
-        private static string LimparCep(string? cep) => new((cep ?? "").Where(char.IsDigit).Take(8).ToArray());
-
-        private record Coordenadas(double Lat, double Lng);
-
-        private async Task<Coordenadas?> BuscarCoordenadas(string cep)
-        {
-            try
-            {
-                var http = _httpClientFactory.CreateClient();
-                using var resp = await http.GetAsync($"https://brasilapi.com.br/api/cep/v2/{cep}");
-                if (!resp.IsSuccessStatusCode)
-                    return null;
-
-                using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
-                if (!doc.RootElement.TryGetProperty("location", out var location))
-                    return null;
-                var coords = location.GetProperty("coordinates");
-                var lng = double.Parse(coords.GetProperty("longitude").GetString()!, CultureInfo.InvariantCulture);
-                var lat = double.Parse(coords.GetProperty("latitude").GetString()!, CultureInfo.InvariantCulture);
-                return new Coordenadas(lat, lng);
-            }
-            catch (Exception ex)
-            {
-                Console.Error.WriteLine($"[BuscarCoordenadas] CEP={cep} ERRO: {ex}");
-                return null;
-            }
-        }
-
-        private static double DistanciaKm(double lat1, double lng1, double lat2, double lng2)
-        {
-            const double raioTerra = 6371;
-            double dLat = (lat2 - lat1) * Math.PI / 180;
-            double dLng = (lng2 - lng1) * Math.PI / 180;
-            double a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +
-                       Math.Cos(lat1 * Math.PI / 180) * Math.Cos(lat2 * Math.PI / 180) *
-                       Math.Sin(dLng / 2) * Math.Sin(dLng / 2);
-            return raioTerra * 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
-        }
-
-        private async Task<object> ConfigDto(ConfiguracaoSistema config)
+        private async Task<object> ConfigDto(ConfiguracaoSistema config, bool incluirSegredos = true)
         {
             var faixas = await _context.FaixasFrete
                 .OrderBy(f => f.AteKm)
-                .Select(f => new { id = f.Id, ateKm = f.AteKm, valor = f.Valor })
+                .Select(f => new { id = f.Id, ateKm = f.AteKm, valor = f.Valor, valorIdaVolta = f.ValorIdaVolta })
                 .ToListAsync();
 
             return new
@@ -811,10 +780,10 @@ namespace FocusEshop.Api.Controllers
                 linksBio = config.LinksBio,
                 redirecionamentos = config.Redirecionamentos,
                 linktreeAparencia = config.LinktreeAparencia,
-                smtpHost = config.SmtpHost,
+                smtpHost = incluirSegredos ? config.SmtpHost : null,
                 smtpPort = config.SmtpPort,
-                smtpUsuario = config.SmtpUsuario,
-                smtpSenha = config.SmtpSenha,
+                smtpUsuario = incluirSegredos ? config.SmtpUsuario : null,
+                smtpSenha = incluirSegredos ? config.SmtpSenha : null,
                 smtpNomeRemetente = config.SmtpNomeRemetente,
                 smtpEmailRemetente = config.SmtpEmailRemetente,
                 smtpUsarSsl = config.SmtpUsarSsl,
@@ -824,10 +793,10 @@ namespace FocusEshop.Api.Controllers
                 carrinhoLembreteRepetir = config.CarrinhoLembreteRepetir,
                 carrinhoLembreteIntervaloRepeticao = config.CarrinhoLembreteIntervaloRepeticao,
                 carrinhoLembreteCanal = config.CarrinhoLembreteCanal,
-                evolutionApiUrl = config.EvolutionApiUrl,
-                evolutionApiInstance = config.EvolutionApiInstance,
+                evolutionApiUrl = incluirSegredos ? config.EvolutionApiUrl : null,
+                evolutionApiInstance = incluirSegredos ? config.EvolutionApiInstance : null,
                 evolutionApiSsl = config.EvolutionApiSsl,
-                googleMapsApiKey = config.GoogleMapsApiKey,
+                googleMapsApiKey = incluirSegredos ? config.GoogleMapsApiKey : null,
                 tipoEmpresa = config.TipoEmpresa,
                 separacaoAtiva = config.SeparacaoAtiva,
                 conferenciaAtiva = config.ConferenciaAtiva,

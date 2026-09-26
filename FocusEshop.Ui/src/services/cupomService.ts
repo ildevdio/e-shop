@@ -60,6 +60,7 @@ export interface ResultadoAplicarCupom {
   aplicavelEm: string;
   desconto: number;
   descontoFormatado: string;
+  valorFinal?: number;
 }
 
 export const cupomService = {
@@ -103,12 +104,17 @@ export const cupomService = {
     }
   },
 
+  /**
+   * Prévia do desconto. Manda os itens com quantidade e deixa o servidor calcular:
+   * o preço de cada produto, o frete e o desconto saem do catálogo, não do navegador.
+   */
   aplicarCupom: async (dto: {
     codigo: string;
-    valorPedido: number;
-    valorFrete: number;
+    itens: { produtoId: number; quantidade: number }[];
+    tipoEntrega?: string;
+    tipoRota?: string;
+    cep?: string;
     cpfCnpj?: string;
-    produtosIds?: number[];
   }): Promise<ResultadoAplicarCupom | null> => {
     try {
       const response = await axios.post(`${API_URL}/aplicar`, dto);

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using FocusEshop.Api.Data;
@@ -45,6 +46,8 @@ builder.Services.AddScoped<FocusEshop.Api.Services.EmailService>();
 builder.Services.AddScoped<FocusEshop.Api.Services.WhatsAppService>();
 builder.Services.AddScoped<FocusEshop.Api.Services.ChatbotService>();
 builder.Services.AddScoped<FocusEshop.Api.Services.GoogleMapsService>();
+builder.Services.AddScoped<FocusEshop.Api.Services.IFreteService, FocusEshop.Api.Services.FreteService>();
+builder.Services.AddScoped<FocusEshop.Api.Services.IPrecificacaoService, FocusEshop.Api.Services.PrecificacaoService>();
 builder.Services.AddHostedService<FocusEshop.Api.Services.CarrinhoAbandonadoService>();
 builder.Services.AddHttpClient();
 
@@ -115,6 +118,16 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
         };
     });
+
+// Deny-by-default: toda rota exige usuário autenticado, a menos que declare
+// explicitamente [AllowAnonymous]. A vitrine pública é liberada ponto a ponto
+// nos controllers, de modo que qualquer endpoint novo nasce protegido.
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
 
 builder.Services.AddResponseCompression(options =>
 {
@@ -232,6 +245,12 @@ app.UseMiddleware<FocusEshop.Api.Middlewares.TenantMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers().RequireRateLimiting("fixed-ip");
-app.MapHub<FocusEshop.Api.Hubs.AppHub>("/hubs/app").RequireRateLimiting("fixed-ip");
+
+// O hub é interno (avisos/chat), nunca vitrine pública: exige sessão. O cliente
+// SignalR envia o JWT via accessTokenFactory, que o dispatcher converte no
+// cabeçalho Authorization antes de a autorização ser avaliada.
+app.MapHub<FocusEshop.Api.Hubs.AppHub>("/hubs/app")
+    .RequireAuthorization()
+    .RequireRateLimiting("fixed-ip");
 
 app.Run();

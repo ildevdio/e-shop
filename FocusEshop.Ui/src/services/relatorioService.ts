@@ -5,11 +5,14 @@ const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:5050') + '/ap
 export interface VendasPeriodo {
   agrupamento: string;
   totalPedidos: number;
+  /** Faturamento: soma de Pedido.ValorFinal (itens + frete − descontos). */
   valorTotalGeral: number;
+  /** Ticket médio: média de Pedido.ValorFinal. */
   ticketMedioGeral: number;
   dados: {
     periodo: string;
     totalPedidos: number;
+    /** Igual a valorFinal — nome preservado por compatibilidade de contrato. */
     valorTotal: number;
     valorFinal: number;
     ticketMedio: number;

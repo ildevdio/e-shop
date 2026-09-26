@@ -400,7 +400,7 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
 
   const carregarUsuarios = async () => {
     try {
-      const resp = await fetch(`${API_URL}/Usuarios`, { headers: tenantHeaders() });
+      const resp = await fetch(`${API_URL}/Usuarios`, { headers: { ...tenantHeaders(), ...authHeaders() } });
       if (resp.ok) {
         const data = await resp.json();
         setUsuarios(data);
@@ -412,7 +412,7 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
 
   const toggleAtivo = async (id: number) => {
     try {
-      const resp = await fetch(`${API_URL}/Usuarios/${id}/toggle-ativo`, { method: 'PUT', headers: tenantHeaders() });
+      const resp = await fetch(`${API_URL}/Usuarios/${id}/toggle-ativo`, { method: 'PUT', headers: { ...tenantHeaders(), ...authHeaders() } });
       if (resp.ok) {
         setUsuarios(usuarios.map(u => u.id === id ? { ...u, ativo: !u.ativo } : u));
       }
@@ -422,7 +422,7 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
   const excluirUsuario = async (id: number) => {
     if (!confirm('Tem certeza que deseja excluir este usuário?')) return;
     try {
-      const resp = await fetch(`${API_URL}/Usuarios/${id}`, { method: 'DELETE', headers: tenantHeaders() });
+      const resp = await fetch(`${API_URL}/Usuarios/${id}`, { method: 'DELETE', headers: { ...tenantHeaders(), ...authHeaders() } });
       if (resp.ok) {
         setUsuarios(usuarios.filter(u => u.id !== id));
       }
@@ -472,7 +472,7 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
       if (usuarioEditando) {
         const resp = await fetch(`${API_URL}/Usuarios/${usuarioEditando.id}`, {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json', ...tenantHeaders() },
+        headers: { 'Content-Type': 'application/json', ...tenantHeaders(), ...authHeaders() },
           body: JSON.stringify({
             nome: formNovoUsuario.nome,
             usuarioLogin: formNovoUsuario.usuarioLogin,
@@ -489,7 +489,7 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
       } else {
         const resp = await fetch(`${API_URL}/Usuarios`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...tenantHeaders() },
+        headers: { 'Content-Type': 'application/json', ...tenantHeaders(), ...authHeaders() },
           body: JSON.stringify({
             nome: formNovoUsuario.nome,
             usuarioLogin: formNovoUsuario.usuarioLogin,
@@ -567,7 +567,7 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
       formData.append('file', file);
       const resp = await fetch(`${API_URL}/Upload/imagem`, {
         method: 'POST',
-        headers: tenantHeaders(),
+        headers: { ...tenantHeaders(), ...authHeaders() },
         body: formData,
       });
       if (resp.ok) {
@@ -586,7 +586,7 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
       formData.append('file', file);
       const resp = await fetch(`${API_URL}/Upload/imagem`, {
         method: 'POST',
-        headers: tenantHeaders(),
+        headers: { ...tenantHeaders(), ...authHeaders() },
         body: formData,
       });
       if (resp.ok) {
@@ -605,7 +605,7 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
       formData.append('file', file);
       const resp = await fetch(`${API_URL}/Upload/arquivo`, {
         method: 'POST',
-        headers: tenantHeaders(),
+        headers: { ...tenantHeaders(), ...authHeaders() },
         body: formData,
       });
       if (resp.ok) {
@@ -1128,23 +1128,48 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
                   <div className="mt-4 space-y-2">
                     <div className="flex items-center justify-between mb-1">
                       <div className="text-xs font-medium text-gray-500">FAIXAS DE QUILOMETRAGEM</div>
-                      <button type="button" onClick={() => setFaixasFrete(f => [...f, { id: 0, ateKm: 0, valor: 0 }])} className="text-xs font-bold text-black hover:underline flex items-center gap-1"><Plus size={14} /> Adicionar faixa</button>
+                      <button type="button" onClick={() => setFaixasFrete(f => [...f, { id: 0, ateKm: 0, valor: 0, valorIdaVolta: null }])} className="text-xs font-bold text-black hover:underline flex items-center gap-1"><Plus size={14} /> Adicionar faixa</button>
                     </div>
                     {faixasFrete.length === 0 && (
                       <div className="text-xs text-gray-400 bg-white border border-dashed border-gray-300 rounded-xl p-3 text-center">Nenhuma faixa cadastrada. Adicione a primeira faixa (ex.: até 5 km — R$ 10,00).</div>
                     )}
                     {faixasFrete.map((f, i) => (
-                      <div key={i} className="flex items-center gap-2 bg-white border border-gray-200 rounded-xl p-2">
-                        <div className="flex-1 flex items-center gap-2">
-                          <span className="text-xs text-gray-500">até</span>
-                          <input type="number" min={0.1} step={0.5} value={f.ateKm || ''} onChange={e => { const v = parseFloat(e.target.value) || 0; setFaixasFrete(faixas => faixas.map((x, xi) => xi === i ? { ...x, ateKm: v } : x)); }} className="w-20 border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" />
-                          <span className="text-xs text-gray-500">km</span>
-                        </div>
+                      <div key={i} className="bg-white border border-gray-200 rounded-xl p-2 space-y-2">
                         <div className="flex items-center gap-2">
-                          <span className="text-xs text-gray-500">R$</span>
-                          <input type="number" min={0} step={0.5} value={f.valor || ''} onChange={e => { const v = parseFloat(e.target.value) || 0; setFaixasFrete(faixas => faixas.map((x, xi) => xi === i ? { ...x, valor: v } : x)); }} className="w-24 border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" />
+                          <div className="flex-1 flex items-center gap-2">
+                            <span className="text-xs text-gray-500">até</span>
+                            <input type="number" min={0.1} step={0.5} value={f.ateKm || ''} onChange={e => { const v = parseFloat(e.target.value) || 0; setFaixasFrete(faixas => faixas.map((x, xi) => xi === i ? { ...x, ateKm: v } : x)); }} className="w-20 border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" />
+                            <span className="text-xs text-gray-500">km</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-gray-500">R$</span>
+                            <input type="number" min={0} step={0.5} value={f.valor || ''} onChange={e => { const v = parseFloat(e.target.value) || 0; setFaixasFrete(faixas => faixas.map((x, xi) => xi === i ? { ...x, valor: v } : x)); }} className="w-24 border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" />
+                            <span className="text-xs text-gray-500 whitespace-nowrap">só ida</span>
+                          </div>
+                          <button type="button" onClick={() => setFaixasFrete(faixas => faixas.filter((_, xi) => xi !== i))} className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"><Trash2 size={16} /></button>
                         </div>
-                        <button type="button" onClick={() => setFaixasFrete(faixas => faixas.filter((_, xi) => xi !== i))} className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"><Trash2 size={16} /></button>
+                        {/* Ida e volta: campo opcional. Vazio significa "o dobro do valor da ida". */}
+                        <div className="flex items-center gap-2 pl-1">
+                          <span className="text-xs text-gray-400">R$</span>
+                          <input
+                            type="number"
+                            min={0}
+                            step={0.5}
+                            placeholder={((f.valor || 0) * 2).toFixed(2)}
+                            value={f.valorIdaVolta ?? ''}
+                            onChange={e => {
+                              const bruto = e.target.value;
+                              // Texto vazio precisa virar null, não 0: null é o que
+                              // diz ao servidor "use o dobro da ida".
+                              const v = bruto === '' ? null : parseFloat(bruto);
+                              setFaixasFrete(faixas => faixas.map((x, xi) => xi === i ? { ...x, valorIdaVolta: v !== null && Number.isNaN(v) ? null : v } : x));
+                            }}
+                            className="w-24 border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                          />
+                          <span className="text-xs text-gray-400">
+                            ida e volta — em branco usa {(f.valor || 0).toFixed(2).replace('.', ',')} × 2
+                          </span>
+                        </div>
                       </div>
                     ))}
                     {faixasFrete.length > 1 && (

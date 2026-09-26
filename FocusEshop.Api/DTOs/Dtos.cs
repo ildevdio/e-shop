@@ -78,6 +78,7 @@ namespace FocusEshop.Api.DTOs
         public decimal PesoTotal { get; set; }
         public string? Observacao { get; set; }
         public string TipoEntrega { get; set; } = "Entrega";
+        public string? TipoRota { get; set; }
         public string? Pagamento { get; set; }
         public int? PrazoPagamentoDias { get; set; }
         public decimal Desconto { get; set; }
@@ -98,12 +99,10 @@ namespace FocusEshop.Api.DTOs
         public string Bairro { get; set; } = string.Empty;
         public string Cidade { get; set; } = string.Empty;
         public string Estado { get; set; } = string.Empty;
-        public decimal ValorTotal { get; set; }
         public string TipoEntrega { get; set; } = "Entrega";
+        public string? TipoRota { get; set; }
         public string? Pagamento { get; set; }
         public int? PrazoPagamentoDias { get; set; }
-        public decimal Desconto { get; set; }
-        public decimal Acrescimo { get; set; }
         public List<CriarItemPedidoDto> Itens { get; set; } = new();
         public string? CodigoCupom { get; set; }
     }
@@ -119,6 +118,10 @@ namespace FocusEshop.Api.DTOs
     public class AtualizarPedidoDto
     {
         public string? TipoEntrega { get; set; }
+
+        /// <summary>Ao mudar a rota, o frete por faixa é recalculado automaticamente.</summary>
+        public string? TipoRota { get; set; }
+
         public string? Pagamento { get; set; }
         public int? PrazoPagamentoDias { get; set; }
         public string? Cep { get; set; }
@@ -401,11 +404,38 @@ namespace FocusEshop.Api.DTOs
     {
         public decimal AteKm { get; set; }
         public decimal Valor { get; set; }
+
+        /// <summary>Preço da rota ida-e-volta. Nulo = o dobro de <see cref="Valor"/>.</summary>
+        public decimal? ValorIdaVolta { get; set; }
     }
 
     public class SimularFreteDto
     {
         public string? Cep { get; set; }
+
+        /// <summary>"Ida" (padrão) ou "IdaEVolta".</summary>
+        public string? TipoRota { get; set; }
+    }
+
+    /// <summary>
+    /// Itens e contexto para o cálculo de um pedido. O servidor ignora qualquer
+    /// valor informado aqui e recalcula tudo a partir do banco.
+    /// </summary>
+    public class CotacaoDto
+    {
+        public List<ItemCotacaoDto> Itens { get; set; } = new();
+        public string? TipoEntrega { get; set; } = "Entrega";
+        public string? TipoRota { get; set; }
+        public string? Cep { get; set; }
+        public string? CodigoCupom { get; set; }
+        public string? CpfCnpj { get; set; }
+        public int? ClienteId { get; set; }
+    }
+
+    public class ItemCotacaoDto
+    {
+        public int ProdutoId { get; set; }
+        public decimal Quantidade { get; set; }
     }
 
     // Promoções (Comercial)
@@ -424,7 +454,28 @@ namespace FocusEshop.Api.DTOs
         public DateTime? DataInicio { get; set; }
         public DateTime? DataFim { get; set; }
         public bool Ativa { get; set; } = true;
+
+        /// <summary>"produto" (padrão) ou "frete".</summary>
+        public string? Aplicacao { get; set; }
+
+        /// <summary>
+        /// Regras de desconto. Vazio = usar <see cref="Tipo"/>/<see cref="Valor"/>
+        /// como uma única regra, que é o que o formulário atual envia.
+        /// </summary>
+        public List<PromocaoRegraDto>? Regras { get; set; }
+
         public List<PromocaoProdutoDto> Produtos { get; set; } = new();
+    }
+
+    public class PromocaoRegraDto
+    {
+        /// <summary>percentual | valor | frete_gratis | valor_minimo</summary>
+        public string Tipo { get; set; } = "percentual";
+
+        /// <summary>subtrai (padrão) | sobreposicao</summary>
+        public string? Operador { get; set; }
+
+        public decimal Valor { get; set; }
     }
 
     // Banners de venda (loja pública)
@@ -571,10 +622,27 @@ namespace FocusEshop.Api.DTOs
     public class AplicarCupomDto
     {
         public string Codigo { get; set; } = string.Empty;
+
+        /// <summary>
+        /// Mantido por compatibilidade com o contrato anterior. O cálculo agora é
+        /// feito no servidor a partir dos produtos cadastrados, então este valor
+        /// não é mais usado para calcular o desconto.
+        /// </summary>
         public decimal ValorPedido { get; set; }
+
+        /// <summary>Idem <see cref="ValorPedido"/>: ignorado no cálculo.</summary>
         public decimal ValorFrete { get; set; }
+
         public string? CpfCnpj { get; set; }
+        public int? ClienteId { get; set; }
         public List<int>? ProdutosIds { get; set; }
+
+        /// <summary>Itens com quantidade. Tem precedência sobre <see cref="ProdutosIds"/>.</summary>
+        public List<ItemCotacaoDto>? Itens { get; set; }
+
+        public string? TipoEntrega { get; set; }
+        public string? TipoRota { get; set; }
+        public string? Cep { get; set; }
     }
 
     // Bots

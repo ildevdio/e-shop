@@ -1409,6 +1409,9 @@ namespace FocusEshop.Api.Migrations
                     b.Property<decimal>("Valor")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal?>("ValorIdaVolta")
+                        .HasColumnType("numeric");
+
                     b.HasKey("Id");
 
                     b.ToTable("FaixasFrete");
@@ -1746,7 +1749,15 @@ namespace FocusEshop.Api.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<string>("TipoRota")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<decimal>("ValorFinal")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("ValorFrete")
                         .HasColumnType("numeric");
 
                     b.Property<decimal>("ValorTotal")
@@ -1991,6 +2002,11 @@ namespace FocusEshop.Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Aplicacao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<bool>("Ativa")
                         .HasColumnType("boolean");
 
@@ -2052,6 +2068,43 @@ namespace FocusEshop.Api.Migrations
                     b.HasIndex("PromocaoId");
 
                     b.ToTable("PromocoesProduto");
+                });
+
+            modelBuilder.Entity("FocusEshop.Api.Models.PromocaoRegra", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Operador")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PromocaoId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<decimal>("Valor")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PromocaoId");
+
+                    b.ToTable("PromocoesRegra");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Prospect", b =>
@@ -2847,6 +2900,17 @@ namespace FocusEshop.Api.Migrations
                     b.Navigation("Promocao");
                 });
 
+            modelBuilder.Entity("FocusEshop.Api.Models.PromocaoRegra", b =>
+                {
+                    b.HasOne("FocusEshop.Api.Models.Promocao", "Promocao")
+                        .WithMany("Regras")
+                        .HasForeignKey("PromocaoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Promocao");
+                });
+
             modelBuilder.Entity("FocusEshop.Api.Models.Rota", b =>
                 {
                     b.HasOne("FocusEshop.Api.Models.Usuario", "Motorista")
@@ -3007,6 +3071,8 @@ namespace FocusEshop.Api.Migrations
             modelBuilder.Entity("FocusEshop.Api.Models.Promocao", b =>
                 {
                     b.Navigation("Produtos");
+
+                    b.Navigation("Regras");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Rota", b =>

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using FocusEshop.Api.Data;
@@ -11,10 +12,12 @@ namespace FocusEshop.Api.Controllers
     public class CuponsController : ControllerBase
     {
         private readonly AppDbContext _context;
+        private readonly FocusEshop.Api.Services.IPrecificacaoService _precificacao;
 
-        public CuponsController(AppDbContext context)
+        public CuponsController(AppDbContext context, FocusEshop.Api.Services.IPrecificacaoService precificacao)
         {
             _context = context;
+            _precificacao = precificacao;
         }
 
         private static IQueryable<Cupom> ComProdutosClientes(IQueryable<Cupom> query)
@@ -234,73 +237,67 @@ namespace FocusEshop.Api.Controllers
             });
         }
 
+        /// <summary>
+        /// Prévia do desconto. Não consome uso do cupom, mas calcula tudo no servidor:
+        /// o antigo caminho devolvia como desconto o valor que o próprio cliente
+        /// declarava no pedido, o que permitia exibir um desconto que nunca seria
+        /// concedido na hora de fechar.
+        /// </summary>
         [HttpPost("aplicar")]
+        [AllowAnonymous]
         public async Task<IActionResult> AplicarCupom([FromBody] AplicarCupomDto dto)
         {
             if (string.IsNullOrWhiteSpace(dto.Codigo))
                 return BadRequest(new { message = "Informe o código do cupom." });
 
-            var codigo = dto.Codigo.Trim().ToUpper();
+            // Preferência pelos itens com quantidade; os ProdutosIds antigos entram
+            // como quantidade 1 para o contrato antigo continuar funcionando.
+            var itens = dto.Itens is { Count: > 0 }
+                ? dto.Itens.Select(i => new FocusEshop.Api.Services.ItemCotacao
+                {
+                    ProdutoId = i.ProdutoId,
+                    Quantidade = i.Quantidade
+                }).ToList()
+                : (dto.ProdutosIds ?? new List<int>())
+                    .Where(id => id > 0)
+                    .GroupBy(id => id)
+                    .Select(g => new FocusEshop.Api.Services.ItemCotacao
+                    {
+                        ProdutoId = g.Key,
+                        Quantidade = 1
+                    })
+                    .ToList();
+
+            if (itens.Count == 0)
+                return BadRequest(new { message = "Informe os produtos do pedido para calcular o cupom." });
+
+            var cotacao = await _precificacao.CotarAsync(new FocusEshop.Api.Services.RequisicaoCotacao
+            {
+                Itens = itens,
+                TipoEntrega = dto.TipoEntrega ?? "Entrega",
+                TipoRota = dto.TipoRota,
+                Cep = dto.Cep,
+                CodigoCupom = dto.Codigo,
+                CpfCnpj = dto.CpfCnpj,
+                ClienteId = dto.ClienteId
+            });
+
+            if (!cotacao.Ok)
+                return BadRequest(new { message = string.Join(" ", cotacao.Erros) });
+
+            var desconto = cotacao.Desconto;
+
             var cupom = await ComProdutosClientes(_context.Cupons)
-                .FirstOrDefaultAsync(c => c.Codigo == codigo);
-
-            if (cupom == null)
-                return BadRequest(new { message = "Cupom não encontrado." });
-
-            if (!cupom.Ativo)
-                return BadRequest(new { message = "Este cupom está inativo." });
-
-            var agora = DateTime.UtcNow;
-            if (cupom.DataInicio.HasValue && agora < cupom.DataInicio.Value)
-                return BadRequest(new { message = "Este cupom ainda não está ativo." });
-
-            if (cupom.DataFim.HasValue && agora > cupom.DataFim.Value)
-                return BadRequest(new { message = "Este cupom expirou." });
-
-            if (cupom.UsosMaximos.HasValue && cupom.UsosRealizados >= cupom.UsosMaximos.Value)
-                return BadRequest(new { message = "Este cupom atingiu o limite de uso." });
-
-            if (cupom.ValorMinimoPedido.HasValue && dto.ValorPedido < cupom.ValorMinimoPedido.Value)
-                return BadRequest(new { message = $"Valor mínimo do pedido: R$ {cupom.ValorMinimoPedido.Value:F2}." });
-
-            decimal desconto = 0;
-
-            if (cupom.Tipo == "frete_gratis")
-            {
-                desconto = dto.ValorFrete;
-            }
-            else if (cupom.AplicavelEm == "produtos" && cupom.Produtos.Any())
-            {
-                var produtosPermitidos = cupom.Produtos.Select(cp => cp.ProdutoId).ToList();
-                desconto = dto.ProdutosIds != null
-                    ? dto.ProdutosIds.Where(pid => produtosPermitidos.Contains(pid)).Sum(_ => dto.ValorPedido / Math.Max(dto.ProdutosIds.Count, 1))
-                    : 0;
-
-                if (cupom.Tipo == "percentual")
-                    desconto = desconto * cupom.Valor / 100;
-                else
-                    desconto = Math.Min(desconto, cupom.Valor * (dto.ProdutosIds?.Count ?? 1));
-            }
-            else
-            {
-                if (cupom.Tipo == "percentual")
-                    desconto = dto.ValorPedido * cupom.Valor / 100;
-                else
-                    desconto = cupom.Valor;
-            }
-
-            if (cupom.ValorMaximoDesconto.HasValue && desconto > cupom.ValorMaximoDesconto.Value)
-                desconto = cupom.ValorMaximoDesconto.Value;
-
-            desconto = Math.Min(desconto, dto.ValorPedido + dto.ValorFrete);
+                .FirstOrDefaultAsync(c => c.Codigo == dto.Codigo.Trim().ToUpper());
 
             return Ok(new
             {
-                cupom.Codigo,
-                cupom.Tipo,
-                cupom.AplicavelEm,
+                codigo = cupom?.Codigo ?? dto.Codigo.Trim().ToUpper(),
+                tipo = cupom?.Tipo,
+                aplicavelEm = cupom?.AplicavelEm,
                 desconto,
-                descontoFormatado = $"R$ {desconto:F2}"
+                descontoFormatado = $"R$ {desconto:F2}",
+                valorFinal = cotacao.ValorFinal
             });
         }
     }

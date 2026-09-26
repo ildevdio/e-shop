@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { tenantHeaders, getSlug } from '../services/tenantSetup';
+import { tenantHeaders, authHeaders, getSlug } from '../services/tenantSetup';
 
 export interface ConfiguracaoSistema {
   slug: string;
@@ -96,7 +96,13 @@ export const PRESET_TIPO_EMPRESA: Record<string, {
 export interface FaixaFrete {
   id: number;
   ateKm: number;
+  /** Preço da rota somente-ida. */
   valor: number;
+  /**
+   * Preço da rota ida-e-volta. Vazio = usar o dobro de `valor`.
+   * Guardar null (e não 0) é o que distingue "não cadastrado" de "grátis".
+   */
+  valorIdaVolta?: number | null;
 }
 
 const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:5050') + '/api';
@@ -430,7 +436,9 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
     if (get().carregando) return;
     set({ carregando: true });
     try {
-      const resp = await fetch(`${API_URL}/Configuracoes`, { headers: tenantHeaders() });
+      // authHeaders() devolve {} sem token: a vitrine continua lendo o tema
+      // anonymously, e só a sessão autenticada recebe os segredos de integração.
+      const resp = await fetch(`${API_URL}/Configuracoes`, { headers: { ...tenantHeaders(), ...authHeaders() } });
       if (resp.ok) {
         const data = await resp.json();
         const config = {
@@ -515,7 +523,7 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
     try {
       const resp = await fetch(`${API_URL}/Configuracoes`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...tenantHeaders() },
+        headers: { 'Content-Type': 'application/json', ...tenantHeaders(), ...authHeaders() },
         body: JSON.stringify({
           nomeEmpresa: config.nomeEmpresa,
           cnpj: config.cnpj,
@@ -646,9 +654,15 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
     try {
       const resp = await fetch(`${API_URL}/Configuracoes/faixas-frete`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...tenantHeaders() },
+        headers: { 'Content-Type': 'application/json', ...tenantHeaders(), ...authHeaders() },
         body: JSON.stringify(
-          faixas.map(f => ({ ateKm: f.ateKm, valor: f.valor }))
+          // null (não 0) quando o campo ficou em branco: o servidor usa null para
+          // cair no dobro do valor da ida. Enviar 0 zeraria a ida e volta.
+          faixas.map(f => ({
+            ateKm: f.ateKm,
+            valor: f.valor,
+            valorIdaVolta: f.valorIdaVolta ?? null,
+          }))
         ),
       });
       if (!resp.ok) return false;

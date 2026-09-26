@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using FocusEshop.Api.Data;
@@ -45,6 +46,7 @@ namespace FocusEshop.Api.Controllers
         }
 
         [HttpGet("ativos")]
+        [AllowAnonymous]
         public async Task<IActionResult> GetBannersAtivos()
         {
             var agora = DateTime.UtcNow;

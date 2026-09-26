@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using FocusEshop.Api.Data;
@@ -31,6 +32,7 @@ namespace FocusEshop.Api.Controllers
         }
 
         [HttpGet("busca")]
+        [AllowAnonymous]
         public async Task<IActionResult> GetClientePorCpfCnpj([FromQuery] string cpfCnpj)
         {
             if (string.IsNullOrWhiteSpace(cpfCnpj))

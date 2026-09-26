@@ -52,6 +52,7 @@ namespace FocusEshop.Api.Data
 
         public DbSet<Promocao> Promocoes { get; set; }
         public DbSet<PromocaoProduto> PromocoesProduto { get; set; }
+        public DbSet<PromocaoRegra> PromocoesRegra { get; set; }
         public DbSet<FaixaFrete> FaixasFrete { get; set; }
 
         public DbSet<Cupom> Cupons { get; set; }
@@ -126,6 +127,7 @@ namespace FocusEshop.Api.Data
             modelBuilder.Entity<ArquivoUpload>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<Promocao>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<PromocaoProduto>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
+            modelBuilder.Entity<PromocaoRegra>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<FaixaFrete>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<Cupom>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<CupomProduto>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
@@ -277,6 +279,12 @@ namespace FocusEshop.Api.Data
                 .HasOne(pp => pp.Promocao)
                 .WithMany(p => p.Produtos)
                 .HasForeignKey(pp => pp.PromocaoId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<PromocaoRegra>()
+                .HasOne(r => r.Promocao)
+                .WithMany(p => p.Regras)
+                .HasForeignKey(r => r.PromocaoId)
                 .OnDelete(DeleteBehavior.Cascade);
 
             modelBuilder.Entity<PromocaoProduto>()

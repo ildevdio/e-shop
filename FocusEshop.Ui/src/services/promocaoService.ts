@@ -11,6 +11,19 @@ export interface PromocaoProduto {
   produto?: Produto | null;
 }
 
+export type AplicacaoPromocao = 'produto' | 'frete';
+export type TipoRegra = 'percentual' | 'valor' | 'frete_gratis' | 'valor_minimo';
+export type OperadorRegra = 'subtrai' | 'sobreposicao';
+
+export interface PromocaoRegra {
+  id?: number;
+  promocaoId?: number;
+  tipo: TipoRegra;
+  operador: OperadorRegra;
+  valor: number;
+  ordem?: number;
+}
+
 export interface Promocao {
   id: number;
   empresaId: number;
@@ -21,7 +34,9 @@ export interface Promocao {
   dataInicio: string | null;
   dataFim: string | null;
   ativa: boolean;
+  aplicacao: AplicacaoPromocao;
   produtos?: PromocaoProduto[];
+  regras?: PromocaoRegra[];
 }
 
 export interface PromocaoProdutoAtiva {
@@ -37,6 +52,7 @@ export interface PromocaoAtiva {
   valor: number;
   dataInicio: string | null;
   dataFim: string | null;
+  aplicacao: AplicacaoPromocao;
   produtos: PromocaoProdutoAtiva[];
 }
 
@@ -53,15 +69,27 @@ export interface CriarPromocaoDto {
   dataInicio?: string | null;
   dataFim?: string | null;
   ativa: boolean;
+  aplicacao?: AplicacaoPromocao;
+  regras?: PromocaoRegra[];
   produtos: PromocaoProdutoDto[];
 }
 
+/**
+ * Preço indicativo de um produto sob uma promoção.
+ *
+ * Apenas para exibição no catálogo. Quem cobra é o servidor, e o valor efetivo
+ * vem em `POST /api/Pedidos/cotacao` — a vitrine usa a cotação no carrinho e no
+ * fechamento, justamente para não divergir do que será cobrado.
+ */
 export function precoPromocional(
   preco: number,
   promo: PromocaoAtiva | undefined,
   precoPorProduto?: number | null
 ): number | null {
   if (!promo) return null;
+  // Promoção de frete não muda o preço do produto; mexer aqui mostraria um
+  // desconto que o cliente não recebe.
+  if (promo.aplicacao && promo.aplicacao !== 'produto') return null;
   if (precoPorProduto != null) return Math.max(0, Math.min(precoPorProduto, preco));
   if (promo.tipo === 'percentual') return Math.max(0, preco * (1 - promo.valor / 100));
   return Math.max(0, preco - promo.valor);

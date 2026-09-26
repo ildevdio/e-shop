@@ -7,14 +7,14 @@ import { promocaoService, precoPromocional, pctDesconto, type PromocaoAtiva } fr
 import { bannerService, type Banner } from '../services/bannerService';
 import { categoriaService } from '../services/categoriaService';
 import { departamentoService, type Departamento } from '../services/departamentoService';
-import { pedidoService, type Pedido } from '../services/pedidoService';
+import { pedidoService, type Pedido, type Cotacao, type TipoRota } from '../services/pedidoService';
 import { clienteService, type Cliente } from '../services/clienteService';
 import { carrinhoService } from '../services/carrinhoService';
-import { cupomService } from '../services/cupomService';
 import { imageUrl, produtoImagemUrl, midiaUrl } from '../utils/imageUrl';
 import { marcaService } from '../services/marcaService';
 import { buscarCEP } from '../utils/buscarCEP';
 import { formatEstoque } from '../utils/formatEstoque';
+import { calcularTotais } from '../utils/totaisCarrinho';
 import { useSistemaStore, DESIGNS_ECOMMERCE, CONFIG_PADRAO } from '../store/sistemaStore';
 import { tenantHeaders } from '../services/tenantSetup';
 
@@ -751,13 +751,14 @@ export default function Tabela() {
   const [abrirExclusao, setAbrirExclusao] = useState<number | null>(null);
   const [solicitante, setSolicitante] = useState({ nome: '', telefone: '', cpfCnpj: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', estado: '' });
   const [tipoEntrega, setTipoEntrega] = useState<'Entrega' | 'Retirada'>('Entrega');
+  const [tipoRota, setTipoRota] = useState<TipoRota>('Ida');
   const [pagamento, setPagamento] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [pedidoCriado, setPedidoCriado] = useState(false);
   const [buscandoCEP, setBuscandoCEP] = useState(false);
   const [freteCep, setFreteCep] = useState('');
   const [simulandoFrete, setSimulandoFrete] = useState(false);
-  const [freteSimulado, setFreteSimulado] = useState<{ disponivel: boolean; distanciaKm?: number; valorFrete?: number; mensagem: string } | null>(null);
+  const [freteSimulado, setFreteSimulado] = useState<{ disponivel: boolean; distanciaKm?: number; valorFrete?: number; valorIdaVolta?: number; mensagem: string } | null>(null);
   const [produtoDetalhe, setProdutoDetalhe] = useState<Produto | null>(null);
   const [qtdDetalhe, setQtdDetalhe] = useState(1);
   const [vista, setVista] = useState<'catalogo' | 'produto' | 'carrinho'>('catalogo');
@@ -779,8 +780,18 @@ const [erroAcesso, setErroAcesso] = useState('');
 const [pedidoAberto, setPedidoAberto] = useState<number | null>(null);
 const [cpfAcessado, setCpfAcessado] = useState('');
 const [codigoCupom, setCodigoCupom] = useState('');
-const [descontoCupom, setDescontoCupom] = useState<number>(0);
+/** Cupom confirmado pelo botão. Só este entra na cotação, para não recalcular a cada tecla digitada. */
+const [cupomAplicado, setCupomAplicado] = useState('');
 const [aplicandoCupom, setAplicandoCupom] = useState(false);
+const [erroCupom, setErroCupom] = useState('');
+/**
+ * Totais calculados pelo servidor. Enquanto `carregandoCotacao` for verdadeiro, a
+ * soma local aparece como valor provisório, para o total nunca "travar" sem
+ * explicação. A cobrança, essa, é sempre a do servidor.
+ */
+const [cotacao, setCotacao] = useState<Cotacao | null>(null);
+const [carregandoCotacao, setCarregandoCotacao] = useState(false);
+const [erroCotacao, setErroCotacao] = useState('');
 const salvarCarrinhoRef = useRef<number | null>(null);
   const tickerRef = useRef<HTMLDivElement | null>(null);
 
@@ -813,7 +824,9 @@ const salvarCarrinhoRef = useRef<number | null>(null);
     setBuscandoCEP(false);
   };
 
-  const chamarSimularFrete = async (cepRaw: string) => {
+  // Envolvida em useCallback porque depende de tipoRota: sem isso, trocar entre
+  // "só ida" e "ida e volta" manteria o valor antigo do frete na tela.
+  const chamarSimularFrete = useCallback(async (cepRaw: string) => {
     const cep = cepRaw.replace(/\D/g, '');
     if (cep.length !== 8) {
       setFreteSimulado({ disponivel: false, mensagem: 'Informe um CEP de 8 dígitos.' });
@@ -825,7 +838,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
       const resp = await fetch(`${API_URL}/Configuracoes/simular-frete`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...tenantHeaders() },
-        body: JSON.stringify({ cep }),
+        body: JSON.stringify({ cep, tipoRota }),
       });
       const data = await resp.json();
       setFreteSimulado(data);
@@ -833,7 +846,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
       setFreteSimulado({ disponivel: false, mensagem: 'Não foi possível calcular o frete agora.' });
     }
     setSimulandoFrete(false);
-  };
+  }, [tipoRota]);
 
   useEffect(() => {
     if (!config.freteAtivo || tipoEntrega !== 'Entrega') {
@@ -844,7 +857,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
     const cep = (solicitante.cep || '').replace(/\D/g, '');
     if (cep.length === 8) chamarSimularFrete(solicitante.cep);
     else setFreteSimulado(null);
-  }, [solicitante.cep, tipoEntrega, config.freteAtivo, vista]);
+  }, [solicitante.cep, tipoEntrega, config.freteAtivo, vista, chamarSimularFrete]);
 
   const carregar = async () => {
     setCarregando(true);
@@ -1040,7 +1053,24 @@ const salvarCarrinhoRef = useRef<number | null>(null);
     return (freteSimulado.valorFrete ?? 0) + valorFreteProdutos;
   }, [config.freteAtivo, tipoEntrega, freteSimulado, valorFreteProdutos]);
 
-  const valorTotalComFrete = valorTotalCarrinho + freteTotal;
+  /**
+   * Totais da tela. Enquanto a cotação não chega (ou se falhou), vale a soma local
+   * como provisório. Assim que o servidor responde, os números passam a ser
+   * exatamente os que serão cobrados — inclusive preço, promoção e frete.
+   */
+  const totais = useMemo(
+    () =>
+      calcularTotais({
+        cotacao,
+        valorTotalCarrinho,
+        totalTaxaEmbalagem,
+        freteTotal,
+        carregandoCotacao,
+      }),
+    [cotacao, valorTotalCarrinho, totalTaxaEmbalagem, freteTotal, carregandoCotacao]
+  );
+
+  const valorTotalComFrete = totais.total;
 
   const marcasSugestao: Sugestao[] = marcas.map(m => ({ rotulo: m.nome, subRotulo: 'Marca' }));
 
@@ -1264,12 +1294,11 @@ const salvarCarrinhoRef = useRef<number | null>(null);
     if (!solicitante.nome.trim() || !solicitante.cpfCnpj.replace(/\D/g, '') || carrinho.size === 0) return;
     if (tipoEntrega === 'Entrega' && !solicitante.logradouro.trim()) return;
     setEnviando(true);
-    const itens = [...carrinho.entries()].map(([produtoId, quantidade]) => {
-      const produto = categorias.flatMap(c => c.grupos.flatMap(g => g.produtos)).find(p => p.id === produtoId);
-      return { produtoId, quantidade, precoUnitario: produto ? precoComPromoProduto(produto, quantidade) : 0, pesoUnitario: produto?.pesoUnidade ?? 0 };
-    });
-    const valorTotal = itens.reduce((acc, i) => acc + i.precoUnitario * i.quantidade, 0) + totalTaxaEmbalagem;
-    await pedidoService.solicitarCatalogo({
+    // Só produto e quantidade vão no pedido. Preço, frete, desconto e total são
+    // recalculados pelo servidor — mandar esses campos aqui permitiria enviar
+    // qualquer valor.
+    const itens = [...carrinho.entries()].map(([produtoId, quantidade]) => ({ produtoId, quantidade }));
+    const pedido = await pedidoService.solicitarCatalogo({
       solicitanteNome: solicitante.nome.trim(),
       solicitanteTelefone: solicitante.telefone.trim(),
       cpfCnpj: solicitante.cpfCnpj.trim(),
@@ -1280,43 +1309,83 @@ const salvarCarrinhoRef = useRef<number | null>(null);
       bairro: solicitante.bairro.trim(),
       cidade: solicitante.cidade.trim(),
       estado: solicitante.estado.trim(),
-      valorTotal: valorTotal + freteTotal,
       tipoEntrega,
+      tipoRota,
       pagamento: pagamento || undefined,
-      desconto: descontoCupom,
-      acrescimo: freteTotal,
       itens,
-      codigoCupom: codigoCupom.trim() || undefined,
+      codigoCupom: cupomAplicado || undefined,
     });
     setEnviando(false);
+    if (!pedido) return;
     setPedidoCriado(true);
     setSolicitante(solicitanteDeCliente(clienteAcesso));
     setTipoEntrega('Entrega');
+    setTipoRota('Ida');
     setPagamento('');
     setCodigoCupom('');
-    setDescontoCupom(0);
+    setCupomAplicado('');
+    setErroCupom('');
+    setCotacao(null);
     limparCarrinho();
     if (cpfAcessado) carrinhoService.limparCarrinho(cpfAcessado);
   };
 
-  const aplicarCupom = async () => {
-    if (!codigoCupom.trim()) return;
-    setAplicandoCupom(true);
-    const produtoIds = [...carrinho.keys()];
-    const resultado = await cupomService.aplicarCupom({
-      codigo: codigoCupom.trim(),
-      valorPedido: valorTotalCarrinho,
-      valorFrete: freteTotal,
-      cpfCnpj: solicitante.cpfCnpj || undefined,
-      produtosIds: produtoIds,
-    });
-    if (resultado) {
-      setDescontoCupom(resultado.desconto);
-    } else {
-      setDescontoCupom(0);
+  /**
+   * Pede os totais ao servidor sempre que o pedido muda. É esta resposta que a
+   * tela usa para mostrar valores e que o servidor usa para cobrar — por isso não
+   * pode haver dois cálculos diferentes.
+   */
+  const recotar = useCallback(async () => {
+    if (carrinho.size === 0) {
+      setCotacao(null);
+      return;
     }
+    setCarregandoCotacao(true);
+    setErroCotacao('');
+    const resultado = await pedidoService.cotar({
+      itens: [...carrinho.entries()].map(([produtoId, quantidade]) => ({ produtoId, quantidade })),
+      tipoEntrega,
+      tipoRota,
+      cep: solicitante.cep,
+      codigoCupom: cupomAplicado || undefined,
+      cpfCnpj: solicitante.cpfCnpj || undefined,
+    });
+    setCarregandoCotacao(false);
+    if (resultado.ok) setCotacao(resultado.cotacao);
+    else {
+      setErroCotacao(resultado.mensagem);
+      setCotacao(null);
+    }
+  }, [carrinho, tipoEntrega, tipoRota, solicitante.cep, solicitante.cpfCnpj, cupomAplicado]);
+
+  // Recalcula sempre que o pedido muda. É o que garante que a tela e a cobrança
+  // nunca divirjam.
+  useEffect(() => {
+    if (vista !== 'carrinho' && !carrinhoDrawer) return;
+    const timer = setTimeout(() => { void recotar(); }, 250);
+    return () => clearTimeout(timer);
+  }, [recotar, vista, carrinhoDrawer]);
+
+  const aplicarCupom = async () => {
+    const codigo = codigoCupom.trim();
+    if (!codigo) return;
+    setAplicandoCupom(true);
+    setErroCupom('');
+    setCupomAplicado(codigo);
     setAplicandoCupom(false);
   };
+
+  const removerCupom = () => {
+    setCodigoCupom('');
+    setCupomAplicado('');
+    setErroCupom('');
+  };
+
+  // Quando o servidor recusa o cupom, a cotação volta sem desconto. A mensagem de
+  // erro da cotação é exatamente o motivo da recusa.
+  useEffect(() => {
+    if (cupomAplicado && erroCotacao) setErroCupom(erroCotacao);
+  }, [erroCotacao, cupomAplicado]);
 
   const solicitanteDeCliente = (c: Cliente | null) => ({
     nome: c?.razaoSocialNome || c?.nomeFantasia || '',
@@ -2014,54 +2083,72 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                     })}
                     </div>
                     <div className="p-4 mt-3 space-y-3 text-base shrink-0 bg-ecom-surface rounded-2xl border border-ecom-border">
-                    {totalTaxaEmbalagem > 0 && (
+                    {totais.embalagem > 0 && (
                       <>
                         <div className="pt-3 mt-3 flex justify-between text-sm border-t border-ecom-strong text-ecom-muted font-medium">
                           <span>Subtotal</span>
-                          <span>{formatPreco([...carrinho.entries()].reduce((acc, [id, qtd]) => {
-                            const p = categorias.flatMap(c => c.grupos.flatMap(g => g.produtos)).find(x => x.id === id);
-                            return acc + (p ? precoComPromoProduto(p, qtd) * qtd : 0);
-                          }, 0))}</span>
+                          <span>{formatPreco(totais.subtotal)}</span>
                         </div>
                         <div className="flex justify-between text-sm text-ecom-muted font-medium">
                           <span>Taxa de embalagem</span>
-                          <span>{formatPreco(totalTaxaEmbalagem)}</span>
+                          <span>{formatPreco(totais.embalagem)}</span>
                         </div>
                       </>
                     )}
-                    {freteTotal > 0 && (
+                    {totais.frete > 0 && (
                       <div className="pt-2 flex justify-between text-sm text-ecom-muted font-medium">
-                        <span>Frete</span>
-                        <span>{formatPreco(freteTotal)}</span>
+                        <span>Frete{tipoRota === 'IdaEVolta' ? ' (ida e volta)' : ''}</span>
+                        <span>{formatPreco(totais.frete)}</span>
+                      </div>
+                    )}
+                    {totais.desconto > 0 && (
+                      <div className="pt-2 flex justify-between text-sm text-emerald-600 font-medium">
+                        <span>Cupom ({cupomAplicado.toUpperCase()})</span>
+                        <span>-{formatPreco(totais.desconto)}</span>
                       </div>
                     )}
                     <div className="pt-3 mt-3 flex justify-between font-bold text-lg border-t border-ecom-strong text-ecom-text">
                       <span>Total</span>
-                      <span>{formatPreco(valorTotalComFrete - descontoCupom)}</span>
+                      <span className="flex items-center gap-2">
+                        {carregandoCotacao && (
+                          <span className="text-[10px] font-medium text-ecom-muted uppercase tracking-wide">
+                            calculando…
+                          </span>
+                        )}
+                        {formatPreco(valorTotalComFrete)}
+                      </span>
                     </div>
-                    {descontoCupom > 0 && (
-                      <div className="flex justify-between text-sm text-emerald-600 font-medium">
-                        <span>Cupom ({codigoCupom.toUpperCase()})</span>
-                        <span>-{formatPreco(descontoCupom)}</span>
-                      </div>
+                    {erroCotacao && !carregandoCotacao && (
+                      <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                        {erroCotacao}
+                      </p>
                     )}
+                    {cotacao?.avisos?.map((aviso, i) => (
+                      <p key={i} className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                        {aviso}
+                      </p>
+                    ))}
                     <div className="pt-2">
                       <div className="flex gap-2">
                         <input
                           type="text"
                           value={codigoCupom}
-                          onChange={e => { setCodigoCupom(e.target.value.toUpperCase()); if (!e.target.value) setDescontoCupom(0); }}
+                          onChange={e => { setCodigoCupom(e.target.value.toUpperCase()); if (!e.target.value) removerCupom(); }}
                           placeholder="Código do cupom"
+                          aria-label="Código do cupom"
                           className="flex-1 bg-ecom-card p-2.5 outline-none text-sm border border-ecom-border rounded-xl focus:border-ecom-text font-mono uppercase"
                         />
                         <button
                           onClick={aplicarCupom}
-                          disabled={!codigoCupom.trim() || aplicandoCupom}
-                          className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors ${codigoCupom.trim() && !aplicandoCupom ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-ecom-fill text-ecom-muted cursor-not-allowed'}`}
+                          disabled={!codigoCupom.trim() || aplicandoCupom || carrinho.size === 0}
+                          className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors ${codigoCupom.trim() && !aplicandoCupom && carrinho.size > 0 ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-ecom-fill text-ecom-muted cursor-not-allowed'}`}
                         >
                           {aplicandoCupom ? '...' : 'Aplicar'}
                         </button>
                       </div>
+                      {erroCupom && (
+                        <p className="mt-1.5 text-xs text-red-600">{erroCupom}</p>
+                      )}
                     </div>
                     {pesoTotalCarrinho > 0 && (
                       <div className="pt-2 flex justify-between text-sm text-ecom-muted font-medium">
@@ -2110,6 +2197,39 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                       </button>
                     </div>
                   </div>
+
+                  {/* Ida e volta: só faz sentido quando há deslocamento até o cliente. */}
+                  {tipoEntrega === 'Entrega' && config.freteAtivo && (
+                    <div>
+                      <label className="text-sm font-bold block mb-2 text-ecom-text uppercase text-[11px] tracking-[0.15em]">
+                        Rota
+                      </label>
+                      <div className="flex gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setTipoRota('Ida')}
+                          aria-pressed={tipoRota === 'Ida'}
+                          className={`flex-1 py-3 text-sm font-bold transition-all border rounded-full ${tipoRota === 'Ida' ? primaryBorderActive : 'bg-ecom-card text-ecom-muted border-ecom-border hover:border-ecom-text'}`}
+                        >
+                          Só ida
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setTipoRota('IdaEVolta')}
+                          aria-pressed={tipoRota === 'IdaEVolta'}
+                          className={`flex-1 py-3 text-sm font-bold transition-all border rounded-full ${tipoRota === 'IdaEVolta' ? primaryBorderActive : 'bg-ecom-card text-ecom-muted border-ecom-border hover:border-ecom-text'}`}
+                        >
+                          Ida e volta
+                        </button>
+                      </div>
+                      {tipoRota === 'IdaEVolta' && (
+                        <p className="text-xs text-ecom-muted mt-2">
+                          Use &quot;ida e volta&quot; quando houver entrega e depois coleta (troca, devolução ou retorno).
+                          O preço da volta é o da faixa configurada ou, se não houver, o dobro do valor da ida.
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   <div>
                     <label className="text-sm font-bold block mb-1 text-ecom-text uppercase text-[11px] tracking-[0.15em]">Forma de Pagamento</label>
@@ -2162,16 +2282,36 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                           <input value={solicitante.estado} onChange={e => setSolicitante({ ...solicitante, estado: e.target.value })} className="w-full bg-ecom-card p-3 outline-none text-base transition-colors border border-ecom-border rounded-xl focus:border-ecom-text bg-ecom-card" placeholder="UF" maxLength={2} />
                         </div>
                       </div>
-                      {config.freteAtivo && freteSimulado && (
-                        <div className={`mt-3 flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-semibold ${freteSimulado.disponivel ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-amber-50 border border-amber-200 text-amber-800'}`}>
+                      {config.freteAtivo && (cotacao || freteSimulado) && (
+                        <div className={`mt-3 flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-semibold ${(cotacao?.freteAplicado ?? freteSimulado?.disponivel) ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-amber-50 border border-amber-200 text-amber-800'}`}>
                           <div className="min-w-0">
-                            <p>{freteSimulado.disponivel ? 'Frete para o seu endereço' : 'Frete indisponível para este CEP'}</p>
-                            {freteSimulado.distanciaKm !== undefined && (
+                            <p>
+                              {cotacao
+                                ? (cotacao.freteAplicado ? 'Frete para o seu endereço' : 'Frete indisponível para este CEP')
+                                : (freteSimulado?.disponivel ? 'Frete para o seu endereço' : 'Frete indisponível para este CEP')}
+                            </p>
+                            {freteSimulado?.distanciaKm !== undefined && (
                               <p className="text-xs opacity-80 mt-0.5">Aproximadamente {freteSimulado.distanciaKm.toLocaleString('pt-BR')} km</p>
                             )}
-                            <p className="text-xs opacity-80 mt-0.5">{freteSimulado.mensagem}</p>
+                            {/* Sem o título da promoção, um "R$ 0,00" de frete parece
+                                bug de cálculo — e a dúvida chega no WhatsApp. */}
+                            {cotacao?.promocaoFreteId ? (
+                              <p className="text-xs opacity-80 mt-0.5">
+                                Frete reduzido por "{cotacao.promocaoFreteTitulo}"
+                              </p>
+                            ) : (
+                              <p className="text-xs opacity-80 mt-0.5">
+                                {cotacao?.mensagemFrete ?? freteSimulado?.mensagem}
+                              </p>
+                            )}
                           </div>
-                          {freteSimulado.disponivel && <span className="shrink-0 font-black text-base">{formatPreco(freteTotal)}</span>}
+                          {carregandoCotacao ? (
+                            <Loader2 size={18} className="shrink-0 animate-spin" />
+                          ) : (
+                            <span className="shrink-0 font-black text-base">
+                              {formatPreco(cotacao ? cotacao.valorFrete : freteTotal)}
+                            </span>
+                          )}
                         </div>
                       )}
                     </div>
