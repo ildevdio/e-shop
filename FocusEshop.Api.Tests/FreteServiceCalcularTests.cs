@@ -113,7 +113,7 @@ namespace FocusEshop.Api.Tests
             var frete = CriarServico(out _);
 
             var r = await frete.CalcularAsync(
-                true, CepsConhecidos.CepInexistente, null, null, CepsConhecidos.Campinas, FaixasPadrao());
+                true, CepsConhecidos.CepSemResposta, null, null, CepsConhecidos.Campinas, FaixasPadrao());
 
             Assert.False(r.Disponivel);
             Assert.Equal("Não foi possível localizar o CEP da empresa. Confira o CEP cadastrado.", r.Mensagem);
@@ -125,7 +125,7 @@ namespace FocusEshop.Api.Tests
             var frete = CriarServico(out _);
 
             var r = await frete.CalcularAsync(
-                true, CepsConhecidos.SaoPaulo, -23.5505, -46.6333, CepsConhecidos.CepInexistente, FaixasPadrao());
+                true, CepsConhecidos.SaoPaulo, -23.5505, -46.6333, CepsConhecidos.CepSemResposta, FaixasPadrao());
 
             Assert.False(r.Disponivel);
             Assert.Equal("CEP de destino não encontrado. Confira e tente novamente.", r.Mensagem);

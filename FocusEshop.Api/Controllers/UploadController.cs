@@ -44,6 +44,17 @@ namespace FocusEshop.Api.Controllers
             return Ok(new { url });
         }
 
+        /// <summary>
+        /// Vídeo da página de vendas (banner em vídeo).
+        ///
+        /// A lista é fechada de propósito. Este endpoint não valida autorização
+        /// por arquivo: o que entra aqui é lido por qualquer pessoa que tenha a
+        /// URL, sem sessão e sem checar a loja. Aceitar "qualquer arquivo" faria
+        /// dele um caminho para publicar documento por link — e documento vaza
+        /// justamente por link. Cada novo tipo de arquivo que precise ser aceito
+        /// ganha um endpoint com a sua própria lista, e aí sim com checagem de
+        /// sessão e de tenant na leitura.
+        /// </summary>
         [HttpPost("arquivo")]
         public async Task<IActionResult> UploadArquivo(IFormFile file)
         {
@@ -51,10 +62,11 @@ namespace FocusEshop.Api.Controllers
                 return BadRequest(new { message = "Arquivo não enviado." });
 
             var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+            if (ext != ".mp4" && ext != ".webm" && ext != ".mov")
+                return BadRequest(new { message = "Apenas vídeos MP4, WEBM ou MOV são permitidos aqui." });
+
             var contentType = ext switch
             {
-                ".jpg" or ".jpeg" => "image/jpeg",
-                ".png" => "image/png",
                 ".mp4" => "video/mp4",
                 ".webm" => "video/webm",
                 ".mov" => "video/quicktime",
@@ -108,12 +120,29 @@ namespace FocusEshop.Api.Controllers
 
             // Fallback: arquivos legados gravados em disco antes do armazenamento em banco
             var uploadsDir = GetUploadsDir();
-            var caminho = Path.Combine(uploadsDir, fileName);
+            var caminho = Path.GetFullPath(Path.Combine(uploadsDir, fileName));
 
-            if (!System.IO.File.Exists(caminho))
+            // O nome vem da rota — ou seja, do cliente. Sem esta checagem, um ".."
+            // no nome faz o Path.Combine escapar de wwwroot/uploads e o File
+            // servir qualquer arquivo do container, incluindo appsettings.json
+            // (JWT_KEY, connection string, MASTER_PASSWORD).
+            if (!EstaDentroDe(uploadsDir, caminho) || !System.IO.File.Exists(caminho))
                 return NotFound();
 
             return PhysicalFile(caminho, ContentTypePorExtensao(fileName));
+        }
+
+        /// <summary>
+        /// Confere que o caminho resolvido continua dentro de <paramref name="raiz"/>.
+        /// <see cref="Path.GetFullPath(string)"/> já resolve ".." e segmentos
+        /// redundantes, então comparar os prefixos absolutos basta.
+        /// </summary>
+        private static bool EstaDentroDe(string raiz, string caminho)
+        {
+            var baseAbsoluta = Path.GetFullPath(raiz);
+            return caminho.StartsWith(
+                baseAbsoluta.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase);
         }
 
         private string GetUploadsDir()

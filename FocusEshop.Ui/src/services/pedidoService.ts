@@ -97,6 +97,18 @@ export interface Cotacao {
    */
   promocaoFreteId: number | null;
   promocaoFreteTitulo: string | null;
+  /**
+   * UF do destino, quando a consulta de CEP conseguiu determiná-la. Vem junto do
+   * preço por região, que é definido por UF e não por distância.
+   */
+  ufDestino: string | null;
+  /**
+   * Região que definiu o frete. Exibir o motivo importa: "R$ 25,00 para todo o
+   * estado de SP" e "R$ 25,00 até 200 km" são promessas diferentes, e o cliente
+   * que entendeu a primeira não deve concluir a segunda.
+   */
+  regiaoFreteId: number | null;
+  regiaoFreteNome: string | null;
   desconto: number;
   cupomId: number | null;
   mensagemCupom: string | null;
@@ -114,10 +126,18 @@ export interface CotacaoDto {
   cpfCnpj?: string;
 }
 
-/** Sucesso ou erro com mensagem legível, para a tela poder reagir a cada caso. */
+/**
+ * Sucesso ou erro com mensagem legível, para a tela poder reagir a cada caso.
+ *
+ * Na falha, `freteBloqueado` diz se a recusa veio do frete. A distinção importa
+ * porque um cupom inválido se resolve tirando o cupom, enquanto frete bloqueado
+ * não tem contorno pelo cliente: o botão de finalizar precisa ficar desabilitado
+ * num caso e continuar ativo no outro. Ler isso do texto da mensagem seria frágil
+ * — bastaria o servidor trocar uma palavra e o carrinho perderia a saída.
+ */
 export type ResultadoCotacao =
   | { ok: true; cotacao: Cotacao }
-  | { ok: false; mensagem: string };
+  | { ok: false; mensagem: string; freteBloqueado: boolean };
 
 export interface CriarPedidoDto {
   clienteId: number;
@@ -223,7 +243,7 @@ export const pedidoService = {
     } catch (error: any) {
       const mensagem = error?.response?.data?.message || 'Não foi possível calcular o total do pedido.';
       console.error('Erro ao cotar pedido', error);
-      return { ok: false, mensagem };
+      return { ok: false, mensagem, freteBloqueado: error?.response?.data?.freteBloqueado === true };
     }
   },
 

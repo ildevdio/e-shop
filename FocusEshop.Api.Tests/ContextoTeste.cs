@@ -74,13 +74,25 @@ namespace FocusEshop.Api.Tests
         public IFreteService Frete { get; }
         public IPrecificacaoService Precificacao { get; }
 
-        /// <summary>CEP consultado no BrasilAPI, para conferir se houve lookup.</summary>
+        /// <summary>Os provedores de CEP falsos, para conferir cache e cadeia.</summary>
         public FakeCepHandler Cep { get; }
 
-        public Cenario(Dictionary<string, (double Lat, double Lng)>? ceps = null)
+        public Cenario(
+            Dictionary<string, (double Lat, double Lng)>? ceps = null,
+            Dictionary<string, (string Uf, string CodigoIbge)>? municipios = null,
+            Dictionary<string, (double Lat, double Lng)>? centroidesIbge = null,
+            string[]? provedoresForaDoAr = null)
         {
-            Cep = new FakeCepHandler(ceps ?? CepsConhecidos.MapaPadrao());
-            Frete = new FreteService(new FakeHttpClientFactory(Cep));
+            Cep = new FakeCepHandler(
+                ceps ?? CepsConhecidos.MapaPadrao(),
+                municipios ?? CepsConhecidos.MunicipiosPadrao(),
+                centroidesIbge ?? CepsConhecidos.CentroidesPadrao(),
+                provedoresForaDoAr);
+
+            // O contexto entra no serviço de propósito: sem ele o cache de
+            // geocodificação ficaria desligado e os testes passariam sem exercitar
+            // justamente o mecanismo que evita a chamada externa por cotação.
+            Frete = new FreteService(new FakeHttpClientFactory(Cep), Ctx.Db);
             Precificacao = new PrecificacaoService(Ctx.Db, Frete);
         }
 
@@ -120,7 +132,9 @@ namespace FocusEshop.Api.Tests
 
         public Task<Cotacao> Cotar(RequisicaoCotacao req) => Precificacao.CotarAsync(req);
 
-        /// <summary>Cotação padrão: entrega, rota só-ida, saindo de São Paulo.</summary>
+        /// <summary>
+        /// Cotação padrão: entrega, rota só-ida, saindo de São Paulo.
+        /// </summary>
         public RequisicaoCotacao Entrega(
             string? tipoRota = null,
             string cep = CepsConhecidos.Campinas) => new()
@@ -283,5 +297,20 @@ namespace FocusEshop.Api.Tests
 
         public static FaixaFrete Faixa(decimal ateKm, decimal valor, decimal? valorIdaVolta = null)
             => new() { AteKm = ateKm, Valor = valor, ValorIdaVolta = valorIdaVolta };
+
+        public static RegiaoFrete Regiao(
+            string uf,
+            decimal valor,
+            decimal? valorIdaVolta = null,
+            int ordem = 0,
+            int empresaId = 1)
+            => new()
+            {
+                Uf = uf,
+                Valor = valor,
+                ValorIdaVolta = valorIdaVolta,
+                Ordem = ordem,
+                EmpresaId = empresaId
+            };
     }
 }

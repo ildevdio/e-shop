@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Settings, Users, Shield, Palette, Plus, Edit3, Trash2, X, Check, Save, Bell, Bot, Clock, Lock, Building2, Store, LayoutGrid, ShoppingCart, UploadCloud, Loader2, ImageIcon, Eye, Menu, SlidersHorizontal, User, ChevronLeft, Search, Link, ExternalLink, Route, Truck, Mail, MessageSquare, Package, CheckSquare, Scale, MapPin } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useUiStore } from '../store/uiStore';
-import { useSistemaStore, FONTES_ECOMMERCE, DESIGNS_ECOMMERCE, coresWild, TIPOS_EMPRESA, PRESET_TIPO_EMPRESA, type FaixaFrete } from '../store/sistemaStore';
+import { useSistemaStore, FONTES_ECOMMERCE, DESIGNS_ECOMMERCE, coresWild, TIPOS_EMPRESA, PRESET_TIPO_EMPRESA, UFS, type FaixaFrete, type RegiaoFrete } from '../store/sistemaStore';
 import { tenantHeaders, authHeaders, getSlug } from '../services/tenantSetup';
 import { mascaraCep, buscarCep } from '../services/cep';
 import { CORES_GRADE } from '../services/cores';
@@ -245,11 +245,14 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
   const atualizarConfig = useSistemaStore((state) => state.atualizar);
   const salvarConfig = useSistemaStore((state) => state.salvar);
   const salvarFaixasFrete = useSistemaStore((state) => state.salvarFaixasFrete);
+  const salvarRegioesFrete = useSistemaStore((state) => state.salvarRegioesFrete);
   const [formEmpresa, setFormEmpresa] = useState({ nomeEmpresa: '', cnpj: '', slogan: '', endereco: '', cep: '', logradouro: '', numero: '', bairro: '', cidade: '', estado: '', logoUrl: '', telefone: '', videoUrl: '', tituloHero: '', subtextoHero: '', exibirNomeAbaixoLogo: true, logoEhLogotipo: false, tipoMenu: 'dock', tipoCarrinho: 'pagina', linksBio: '', redirecionamentos: '', heroImagemTipo: 'produto', mascoteUrl: '', freteAtivo: false });
   const [linktreeAparencia, setLinktreeAparencia] = useState<LinktreeAparencia>(LINKTREE_APARENCIA_PADRAO);
   const [faixasFrete, setFaixasFrete] = useState<FaixaFrete[]>([]);
+  const [regioesFrete, setRegioesFrete] = useState<RegiaoFrete[]>([]);
   const [enviandoLogo, setEnviandoLogo] = useState(false);
   const [enviandoVideo, setEnviandoVideo] = useState(false);
+  const [erroMidia, setErroMidia] = useState('');
   const [enviandoMascote, setEnviandoMascote] = useState(false);
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [salvandoConfig, setSalvandoConfig] = useState(false);
@@ -293,6 +296,7 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
         freteAtivo: configSistema.freteAtivo ?? false,
       });
       setFaixasFrete(configSistema.faixasFrete ?? []);
+      setRegioesFrete(configSistema.regioesFrete ?? []);
       setSmtpForm({
         smtpHost: configSistema.smtpHost ?? '',
         smtpPort: configSistema.smtpPort ?? 587,
@@ -551,6 +555,9 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
     });
     if (ok) {
       await salvarFaixasFrete(faixasFrete.filter(f => f.ateKm > 0));
+      // Só linhas completas vão ao servidor: uma região sem UF não é um estado,
+      // e ela ficaria no cadastro sem nunca casar com um destino.
+      await salvarRegioesFrete(regioesFrete.filter(r => r.uf.trim().length === 2));
     }
     setSalvandoConfig(false);
     if (ok) {
@@ -597,23 +604,34 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
     setEnviandoMascote(false);
   };
 
-  const uploadVideo = async (file: File | undefined) => {
+  const uploadFundo = async (file: File | undefined) => {
     if (!file) return;
+    // Foto e vídeo têm listas de extensões distintas no servidor: cada endpoint
+    // aceita só o que é público por link. Mandar a foto para o endpoint de vídeo
+    // tomaria uma recusa — e sem isto a recusa seria silenciosa.
+    const ehVideo = file.type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(file.name);
+    setErroMidia('');
     setEnviandoVideo(true);
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const resp = await fetch(`${API_URL}/Upload/arquivo`, {
+      const resp = await fetch(`${API_URL}/Upload/${ehVideo ? 'arquivo' : 'imagem'}`, {
         method: 'POST',
         headers: { ...tenantHeaders(), ...authHeaders() },
         body: formData,
       });
-      if (resp.ok) {
-        const data = await resp.json();
-        setFormEmpresa(f => ({ ...f, videoUrl: data.url }));
+      if (!resp.ok) {
+        const corpo = await resp.json().catch(() => null);
+        setErroMidia(corpo?.message ?? 'Não foi possível enviar o arquivo.');
+        return;
       }
-    } catch { /* ignora */ }
-    setEnviandoVideo(false);
+      const data = await resp.json();
+      setFormEmpresa(f => ({ ...f, videoUrl: data.url }));
+    } catch {
+      setErroMidia('Falha de conexão ao enviar o arquivo.');
+    } finally {
+      setEnviandoVideo(false);
+    }
   };
 
   const buscarCepConfig = async () => {
@@ -975,8 +993,9 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
                   <div className="flex flex-col gap-2">
                     <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-medium hover:bg-primary transition-colors cursor-pointer shadow-sm w-fit">
                       <UploadCloud size={16} /> {enviandoVideo ? 'Enviando...' : 'Enviar Vídeo/Foto'}
-                      <input type="file" accept="video/mp4,video/webm,video/quicktime,image/png,image/jpeg" className="hidden" onChange={e => uploadVideo(e.target.files?.[0])} disabled={enviandoVideo} />
+                      <input type="file" accept="video/mp4,video/webm,video/quicktime,image/png,image/jpeg" className="hidden" onChange={e => uploadFundo(e.target.files?.[0])} disabled={enviandoVideo} />
                     </label>
+                    {erroMidia && <p className="text-xs text-red-600">{erroMidia}</p>}
                     {formEmpresa.videoUrl && (
                       <button onClick={() => setFormEmpresa({ ...formEmpresa, videoUrl: '' })} className="text-sm text-gray-600 hover:underline flex items-center gap-1 w-fit">
                         <Trash2 size={14} /> Remover fundo
@@ -1175,6 +1194,88 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
                     {faixasFrete.length > 1 && (
                       <p className="text-[11px] text-gray-400">As faixas são ordenadas automaticamente por quilometragem. O valor de frete cadastrado no produto é somado ao valor da faixa.</p>
                     )}
+                  </div>
+                )}
+
+                {formEmpresa.freteAtivo && (
+                  <div className="mt-4 space-y-2">
+                    <div className="flex items-center justify-between mb-1">
+                      <div className="text-xs font-medium text-gray-500">PREÇO POR ESTADO</div>
+                      <button type="button" onClick={() => setRegioesFrete(r => [...r, { id: 0, uf: '', valor: 0, valorIdaVolta: null }])} className="text-xs font-bold text-black hover:underline flex items-center gap-1"><Plus size={14} /> Adicionar estado</button>
+                    </div>
+
+                    <p className="text-[11px] text-gray-500">
+                      Quando o estado do destino tem preço aqui, ele substitui a faixa por quilometragem.
+                      Isso corrige o caso em que duas capitais do mesmo estado ficam mais distantes entre si
+                      do que capitais de estados vizinhos. Sem preço cadastrado, vale a faixa por distância — como sempre.
+                    </p>
+
+                    {regioesFrete.length === 0 && (
+                      <div className="text-xs text-gray-400 bg-white border border-dashed border-gray-300 rounded-xl p-3 text-center">
+                        Nenhum estado cadastrado. O frete segue pelas faixas de quilometragem.
+                      </div>
+                    )}
+
+                    {regioesFrete.map((r, i) => {
+                      const repetida = regioesFrete.some(
+                        (x, xi) => xi !== i && x.uf.trim().toUpperCase() === r.uf.trim().toUpperCase() && r.uf.trim().length > 0
+                      );
+                      return (
+                      <div key={i} className={`bg-white border rounded-xl p-2 space-y-2 ${repetida ? 'border-red-300' : 'border-gray-200'}`}>
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 flex items-center gap-2">
+                            <span className="text-xs text-gray-500">UF</span>
+                            <input
+                              list="ufs-brasil"
+                              maxLength={2}
+                              value={r.uf}
+                              onChange={e => {
+                                const v = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2);
+                                setRegioesFrete(regioes => regioes.map((x, xi) => xi === i ? { ...x, uf: v } : x));
+                              }}
+                              placeholder="SP"
+                              className="w-16 border border-gray-200 rounded-lg px-2 py-1.5 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                            />
+                            {/* Sugestão das 27 siglas: evita cadastro com "são paulo"
+                                ou "S", que nunca casariam com a UF do destino. */}
+                            <datalist id="ufs-brasil">
+                              {UFS.map(uf => <option key={uf} value={uf} />)}
+                            </datalist>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-gray-500">R$</span>
+                            <input type="number" min={0} step={0.5} value={r.valor || ''} onChange={e => { const v = parseFloat(e.target.value) || 0; setRegioesFrete(regioes => regioes.map((x, xi) => xi === i ? { ...x, valor: v } : x)); }} className="w-24 border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" />
+                            <span className="text-xs text-gray-500 whitespace-nowrap">só ida</span>
+                          </div>
+                          <button type="button" onClick={() => setRegioesFrete(regioes => regioes.filter((_, xi) => xi !== i))} className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"><Trash2 size={16} /></button>
+                        </div>
+                        <div className="flex items-center gap-2 pl-1">
+                          <span className="text-xs text-gray-400">R$</span>
+                          <input
+                            type="number"
+                            min={0}
+                            step={0.5}
+                            placeholder={((r.valor || 0) * 2).toFixed(2)}
+                            value={r.valorIdaVolta ?? ''}
+                            onChange={e => {
+                              const bruto = e.target.value;
+                              // Vazio precisa virar null, não 0: null é o que diz ao
+                              // servidor "use o dobro da ida".
+                              const v = bruto === '' ? null : parseFloat(bruto);
+                              setRegioesFrete(regioes => regioes.map((x, xi) => xi === i ? { ...x, valorIdaVolta: v !== null && Number.isNaN(v) ? null : v } : x));
+                            }}
+                            className="w-24 border border-gray-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                          />
+                          <span className="text-xs text-gray-400">
+                            ida e volta — em branco usa {(r.valor || 0).toFixed(2).replace('.', ',')} × 2
+                          </span>
+                        </div>
+                        {repetida && (
+                          <p className="text-[11px] text-red-600 pl-1">Este estado já está na lista. Cada estado pode ter um preço só.</p>
+                        )}
+                      </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -1397,8 +1498,9 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
                     <div className="flex flex-col gap-2">
                       <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-medium hover:bg-primary transition-colors cursor-pointer shadow-sm w-fit">
                         <UploadCloud size={16} /> {enviandoVideo ? 'Enviando...' : 'Enviar Vídeo/Foto'}
-                        <input type="file" accept="video/mp4,video/webm,video/quicktime,image/png,image/jpeg" className="hidden" onChange={e => uploadVideo(e.target.files?.[0])} disabled={enviandoVideo} />
+                        <input type="file" accept="video/mp4,video/webm,video/quicktime,image/png,image/jpeg" className="hidden" onChange={e => uploadFundo(e.target.files?.[0])} disabled={enviandoVideo} />
                       </label>
+                      {erroMidia && <p className="text-xs text-red-600">{erroMidia}</p>}
                       {formEmpresa.videoUrl && (
                         <button onClick={() => setFormEmpresa({ ...formEmpresa, videoUrl: '' })} className="text-sm text-gray-600 hover:underline flex items-center gap-1 w-fit">
                           <Trash2 size={14} /> Remover fundo

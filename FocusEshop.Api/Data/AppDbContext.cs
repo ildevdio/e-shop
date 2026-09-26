@@ -54,6 +54,16 @@ namespace FocusEshop.Api.Data
         public DbSet<PromocaoProduto> PromocoesProduto { get; set; }
         public DbSet<PromocaoRegra> PromocoesRegra { get; set; }
         public DbSet<FaixaFrete> FaixasFrete { get; set; }
+        public DbSet<RegiaoFrete> RegioesFrete { get; set; }
+
+        /// <summary>
+        /// Cache de geocodificação. Não recebe filtro por empresa de propósito:
+        /// coordenada de CEP é dado de referência, compartilhado por todas as lojas
+        /// do banco. Filtrar por tenant aqui faria cada loja manter a mesma tabela
+        /// em duplicado e, pior, deixaria um tenant sem cache mesmo com o dado já
+        /// resolvido por outro.
+        /// </summary>
+        public DbSet<CepGeocodificado> CepsGeocodificados { get; set; }
 
         public DbSet<Cupom> Cupons { get; set; }
         public DbSet<CupomProduto> CupomProdutos { get; set; }
@@ -129,6 +139,7 @@ namespace FocusEshop.Api.Data
             modelBuilder.Entity<PromocaoProduto>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<PromocaoRegra>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<FaixaFrete>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
+            modelBuilder.Entity<RegiaoFrete>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<Cupom>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<CupomProduto>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<CupomCliente>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
@@ -295,6 +306,16 @@ namespace FocusEshop.Api.Data
 
             modelBuilder.Entity<Cupom>()
                 .HasIndex(c => new { c.EmpresaId, c.Codigo })
+                .IsUnique();
+
+            modelBuilder.Entity<CepGeocodificado>()
+                .HasKey(c => c.Cep);
+
+            // Uma linha por UF por loja. Sem esta restrição, duas linhas para a
+            // mesma UF dariam um resultado que dependeria da ordem de leitura — e o
+            // frete é justamente o valor que não pode ser ambíguo.
+            modelBuilder.Entity<RegiaoFrete>()
+                .HasIndex(r => new { r.EmpresaId, r.Uf })
                 .IsUnique();
 
             modelBuilder.Entity<CupomProduto>()

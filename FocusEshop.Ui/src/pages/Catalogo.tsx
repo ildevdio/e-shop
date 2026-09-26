@@ -532,8 +532,17 @@ export default function Catalogo() {
 
                     <div className="flex justify-between text-gray-600">
                       <span>Frete</span>
-                      <span>{formatPreco(cotacao.valorFrete)}</span>
+                      <span>{cotacao.freteAplicado ? formatPreco(cotacao.valorFrete) : 'a confirmar'}</span>
                     </div>
+
+                    {/* Preço por região e escada por distância são promessas
+                        diferentes. Deixar a região explícita evita que quem leu
+                        "R$ 25,00 até 200 km" conclua "R$ 25,00 para todo o SP". */}
+                    {cotacao.regiaoFreteNome && (
+                      <p className="text-[11px] text-gray-500">
+                        Preço da região {cotacao.regiaoFreteNome}
+                      </p>
+                    )}
 
                     {cotacao.promocaoFreteId && (
                       <p className="text-[11px] text-emerald-700">
@@ -541,6 +550,10 @@ export default function Catalogo() {
                       </p>
                     )}
 
+                    {/* Aqui o frete não calculado não trava o pedido: a própria
+                        página promete que a equipe comercial analisa e confirma.
+                        Mas "a confirmar" sem motivo vira cobrança de frete depois,
+                        então o motivo segue visível para o cliente e para a equipe. */}
                     {cotacao.freteAplicado === false && cotacao.mensagemFrete && (
                       <p className="text-[11px] text-amber-700">{cotacao.mensagemFrete}</p>
                     )}

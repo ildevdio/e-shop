@@ -147,20 +147,21 @@ namespace FocusEshop.Api.Tests
         }
 
         [Fact]
-        public async Task Fora_Da_Area_De_Entrega_Avisa_Mas_Nao_Bloqueia_O_Pedido()
+        public async Task Fora_Da_Area_De_Entrega_Bloqueia_O_Pedido()
         {
-            // Faixa de 1 km: Campinas está a ~100 km de São Paulo.
+            // Faixa de 1 km: Campinas está a ~100 km de São Paulo. Não há canal
+            // que feche a venda assim — a política é "bloquear sempre".
+            // Ver PrecificacaoServiceBloqueioFreteTests.
             using var c = new Cenario().ComFrete(ateKm: 1m, valor: 10m);
             c.Com(Fabrica.Produto(100, varejo: 50m));
 
             var cotacao = await c.Cotar(Pedido((100, 2m)));
 
-            // O pedido segue: a equipe negocia o frete. O que não pode é o motivo
-            // sumir — por isso o aviso.
-            Assert.True(cotacao.Ok);
+            Assert.False(cotacao.Ok);
+            Assert.True(cotacao.FreteBloqueado);
             Assert.False(cotacao.FreteAplicado);
             Assert.Equal(0m, cotacao.ValorFrete);
-            Assert.Contains(cotacao.Avisos, a => a.Contains("fora da área"));
+            Assert.Contains(cotacao.Erros, e => e.Contains("fora da área"));
         }
 
         [Fact]
@@ -191,7 +192,7 @@ namespace FocusEshop.Api.Tests
         }
 
         [Fact]
-        public async Task Cep_De_Destino_Inexistente_Nao_Quebra_A_Cotacao()
+        public async Task Cep_De_Destino_Inexistente_Bloqueia_A_Cotacao()
         {
             using var c = new Cenario().ComFrete(valor: 10m);
             c.Com(Fabrica.Produto(100, varejo: 50m));
@@ -200,17 +201,20 @@ namespace FocusEshop.Api.Tests
             {
                 Itens = { new ItemCotacao { ProdutoId = 100, Quantidade = 1m } },
                 TipoEntrega = "Entrega",
-                Cep = CepsConhecidos.CepInexistente
+                Cep = CepsConhecidos.CepSemResposta
             });
 
-            Assert.True(cotacao.Ok);
+            Assert.False(cotacao.Ok);
+            Assert.True(cotacao.FreteBloqueado);
             Assert.False(cotacao.FreteAplicado);
             Assert.Equal(0m, cotacao.ValorFrete);
         }
 
         [Fact]
-        public async Task Cep_De_Destino_Incompleto_Nao_Quebra_A_Cotacao()
+        public async Task Cep_De_Destino_Incompleto_Bloqueia_A_Cotacao()
         {
+            // "1234" tem 4 dígitos, e CEP nenhum. Destino sem CEP é destino
+            // desconhecido: tratar como "sem CEP" devolveria frete zerado.
             using var c = new Cenario().ComFrete(valor: 10m);
             c.Com(Fabrica.Produto(100, varejo: 50m));
 
@@ -221,7 +225,8 @@ namespace FocusEshop.Api.Tests
                 Cep = "1234"
             });
 
-            Assert.True(cotacao.Ok);
+            Assert.False(cotacao.Ok);
+            Assert.True(cotacao.FreteBloqueado);
             Assert.False(cotacao.FreteAplicado);
         }
 

@@ -67,6 +67,29 @@ namespace FocusEshop.Api.Services
 
         public bool FreteAplicado { get; set; }
         public string? MensagemFrete { get; set; }
+
+        /// <summary>
+        /// Verdadeiro quando a recusa veio do frete e não de outro item do pedido.
+        ///
+        /// A tela precisa distinguir as duas coisas: um cupom inválido se resolve
+        /// tirando o cupom e seguindo, enquanto frete bloqueado significa que a
+        /// compra não fecha de jeito nenhum. Inferir isso comparando o texto da
+        /// mensagem seria frágil — bastaria o provedor de CEP mudar uma palavra e
+        /// o botão de finalizar sumiria do carrinho.
+        /// </summary>
+        public bool FreteBloqueado { get; set; }
+
+        /// <summary>UF do destino, quando a geocodificação conseguiu determiná-la.</summary>
+        public string? UfDestino { get; set; }
+
+        /// <summary>
+        /// Região que definiu o frete, quando o preço veio da tabela por UF em vez da
+        /// escada por distância. A tela mostra isso porque "R$ 25,00 para SP" e
+        /// "R$ 25,00 até 200 km" são promessas diferentes.
+        /// </summary>
+        public int? RegiaoFreteId { get; set; }
+
+        public string? RegiaoFreteNome { get; set; }
         public double DistanciaKm { get; set; }
 
         /// <summary>
@@ -208,6 +231,17 @@ namespace FocusEshop.Api.Services
             // ---- 2. Frete ----
             await CalcularFrete(cotacao, requisicao, consolidado, produtos);
 
+            // Frete indisponível reprova a cotação, e cotação reprovada não
+            // origina pedido. A saída tem de ser aqui: seguir adiante consumiria
+            // o uso do cupom (é o que "RegistrarUsoCupom" significa) para um
+            // pedido que nunca vai existir — o cliente perderia um cupom de uso
+            // único por um motivo que não é dele.
+            if (cotacao.FreteBloqueado)
+            {
+                cotacao.Recalcular();
+                return cotacao;
+            }
+
             // ---- 3. Promoção de frete ----
             var descontoFrete = AplicarPromocoesFrete(promocoes, cotacao);
             if (descontoFrete > 0)
@@ -305,6 +339,7 @@ namespace FocusEshop.Api.Services
             }
 
             var faixas = await _context.FaixasFrete.OrderBy(f => f.AteKm).ToListAsync();
+            var regioes = await _context.RegioesFrete.OrderBy(r => r.Ordem).ToListAsync();
 
             var resultado = await _frete.CalcularAsync(
                 config.FreteAtivo,
@@ -313,17 +348,29 @@ namespace FocusEshop.Api.Services
                 config.Longitude,
                 requisicao.Cep,
                 faixas,
-                cotacao.TipoRota);
+                cotacao.TipoRota,
+                regioes);
 
             cotacao.DistanciaKm = resultado.DistanciaKm;
             cotacao.FreteAplicado = resultado.Disponivel;
             cotacao.MensagemFrete = resultado.Mensagem;
+            cotacao.UfDestino = resultado.Uf;
+            cotacao.RegiaoFreteId = resultado.Regiao?.Id;
+            cotacao.RegiaoFreteNome = resultado.Regiao is null
+                ? null
+                : resultado.Regiao.Uf.ToUpperInvariant();
 
             if (!resultado.Disponivel)
             {
-                // Frete indisponível não pode ser descartado em silêncio: o pedido
-                // seguiria para a equipe sem frete e sem qualquer rastro do motivo.
-                cotacao.Avisos.Add(resultado.Mensagem);
+                // Frete não calculado é um valor desconhecido, e valor desconhecido
+                // nunca pode virar R$ 0,00: o pedido sairia com entrega grátis sem
+                // ninguém ter visto o número. Não há canal que feche a venda
+                // assim — a vitrine, o balcão e o catálogo param juntos, e o motivo
+                // vai para o cliente ler (é distância/área sem cobertura, ou o
+                // serviço de CEP fora do ar; em ambos os casos a região por UF
+                // configurada é o que mantém a venda aberta).
+                cotacao.FreteBloqueado = true;
+                cotacao.Erros.Add(resultado.Mensagem);
                 return;
             }
 

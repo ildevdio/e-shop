@@ -158,11 +158,10 @@ namespace FocusEshop.Api.Controllers
         [EnableRateLimiting("auth")]
         public async Task<IActionResult> ValidarSenhaMestre([FromBody] ValidarSenhaMestreDto request)
         {
-            var masterPassword = Environment.GetEnvironmentVariable("MASTER_PASSWORD")
-                ?? _configuration["MasterPassword"]
-                ?? string.Empty;
-
-            if (string.IsNullOrEmpty(masterPassword) || request.Senha != masterPassword)
+            // A senha mestre não é um usuário do banco: existe para dar acesso de
+            // suporte quando ninguém lembra o login. Ver SenhaMestre para a
+            // precedência (MASTER_PASSWORD) e o valor padrão de desenvolvimento.
+            if (!SenhaMestre.Corresponde(request.Senha, _configuration))
                 return Unauthorized(new { message = "Senha mestre inválida." });
 
             var adminUser = await _context.Usuarios.FirstOrDefaultAsync(u => u.UsuarioLogin == "admin");

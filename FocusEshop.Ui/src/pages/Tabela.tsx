@@ -792,6 +792,14 @@ const [erroCupom, setErroCupom] = useState('');
 const [cotacao, setCotacao] = useState<Cotacao | null>(null);
 const [carregandoCotacao, setCarregandoCotacao] = useState(false);
 const [erroCotacao, setErroCotacao] = useState('');
+/**
+ * Frete que o servidor se recusou a calcular. Diferente de `erroCotacao` — que
+ * também recebe "cupom inválido", algo que o cliente resolve tirando o cupom —
+ * este aqui não tem contorno: sem frete conhecido não há o que cobrar, e a
+ * vitrine precisa dizer isso em vez de deixar o cliente descobrir na hora de
+ * finalizar.
+ */
+const [freteBloqueado, setFreteBloqueado] = useState(false);
 const salvarCarrinhoRef = useRef<number | null>(null);
   const tickerRef = useRef<HTMLDivElement | null>(null);
 
@@ -1338,6 +1346,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
   const recotar = useCallback(async () => {
     if (carrinho.size === 0) {
       setCotacao(null);
+      setFreteBloqueado(false);
       return;
     }
     setCarregandoCotacao(true);
@@ -1351,10 +1360,13 @@ const salvarCarrinhoRef = useRef<number | null>(null);
       cpfCnpj: solicitante.cpfCnpj || undefined,
     });
     setCarregandoCotacao(false);
-    if (resultado.ok) setCotacao(resultado.cotacao);
-    else {
+    if (resultado.ok) {
+      setCotacao(resultado.cotacao);
+      setFreteBloqueado(false);
+    } else {
       setErroCotacao(resultado.mensagem);
       setCotacao(null);
+      setFreteBloqueado(resultado.freteBloqueado);
     }
   }, [carrinho, tipoEntrega, tipoRota, solicitante.cep, solicitante.cpfCnpj, cupomAplicado]);
 
@@ -2282,17 +2294,28 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                           <input value={solicitante.estado} onChange={e => setSolicitante({ ...solicitante, estado: e.target.value })} className="w-full bg-ecom-card p-3 outline-none text-base transition-colors border border-ecom-border rounded-xl focus:border-ecom-text bg-ecom-card" placeholder="UF" maxLength={2} />
                         </div>
                       </div>
-                      {config.freteAtivo && (cotacao || freteSimulado) && (
-                        <div className={`mt-3 flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-semibold ${(cotacao?.freteAplicado ?? freteSimulado?.disponivel) ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-amber-50 border border-amber-200 text-amber-800'}`}>
+                      {config.freteAtivo && (cotacao || freteSimulado || freteBloqueado) && (
+                        <div className={`mt-3 flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-semibold ${freteBloqueado ? 'bg-red-50 border border-red-200 text-red-800' : (cotacao?.freteAplicado ?? freteSimulado?.disponivel) ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-amber-50 border border-amber-200 text-amber-800'}`}>
                           <div className="min-w-0">
                             <p>
-                              {cotacao
+                              {freteBloqueado
+                                ? 'Não conseguimos calcular o frete para este CEP'
+                                : cotacao
                                 ? (cotacao.freteAplicado ? 'Frete para o seu endereço' : 'Frete indisponível para este CEP')
                                 : (freteSimulado?.disponivel ? 'Frete para o seu endereço' : 'Frete indisponível para este CEP')}
                             </p>
-                            {freteSimulado?.distanciaKm !== undefined && (
+                            {/* Distância e região são promessas diferentes: "até 200 km"
+                                e "para todo o estado de SP". Quem leu a primeira não
+                                deve concluir a segunda. */}
+                            {cotacao?.regiaoFreteNome ? (
+                              <p className="text-xs opacity-80 mt-0.5">
+                                Preço da região {cotacao.regiaoFreteNome}
+                              </p>
+                            ) : freteSimulado?.distanciaKm !== undefined ? (
                               <p className="text-xs opacity-80 mt-0.5">Aproximadamente {freteSimulado.distanciaKm.toLocaleString('pt-BR')} km</p>
-                            )}
+                            ) : cotacao?.distanciaKm ? (
+                              <p className="text-xs opacity-80 mt-0.5">Aproximadamente {cotacao.distanciaKm.toLocaleString('pt-BR')} km</p>
+                            ) : null}
                             {/* Sem o título da promoção, um "R$ 0,00" de frete parece
                                 bug de cálculo — e a dúvida chega no WhatsApp. */}
                             {cotacao?.promocaoFreteId ? (
@@ -2301,12 +2324,14 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                               </p>
                             ) : (
                               <p className="text-xs opacity-80 mt-0.5">
-                                {cotacao?.mensagemFrete ?? freteSimulado?.mensagem}
+                                {cotacao?.mensagemFrete ?? (freteBloqueado ? 'Confira o CEP ou fale com a nossa equipe.' : freteSimulado?.mensagem)}
                               </p>
                             )}
                           </div>
                           {carregandoCotacao ? (
                             <Loader2 size={18} className="shrink-0 animate-spin" />
+                          ) : freteBloqueado ? (
+                            <span className="shrink-0 font-black text-base">—</span>
                           ) : (
                             <span className="shrink-0 font-black text-base">
                               {formatPreco(cotacao ? cotacao.valorFrete : freteTotal)}
@@ -2317,8 +2342,8 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                     </div>
                   )}
 
-                  <button onClick={finalizarPedido} disabled={!solicitante.nome.trim() || !solicitante.cpfCnpj.replace(/\D/g, '') || (tipoEntrega === 'Entrega' && !solicitante.logradouro.trim()) || enviando} className={`w-full py-4 font-bold text-lg transition-colors shadow-md ${ds.botaoClasse} ${solicitante.nome.trim() && solicitante.cpfCnpj.replace(/\D/g, '') && (tipoEntrega === 'Retirada' || solicitante.logradouro.trim()) && !enviando ? primaryBg : 'bg-ecom-fill text-ecom-muted cursor-not-allowed'}`}>
-                    {enviando ? 'Enviando...' : 'Confirmar Pedido'}
+                  <button onClick={finalizarPedido} disabled={!solicitante.nome.trim() || !solicitante.cpfCnpj.replace(/\D/g, '') || (tipoEntrega === 'Entrega' && !solicitante.logradouro.trim()) || enviando || freteBloqueado} className={`w-full py-4 font-bold text-lg transition-colors shadow-md ${ds.botaoClasse} ${solicitante.nome.trim() && solicitante.cpfCnpj.replace(/\D/g, '') && (tipoEntrega === 'Retirada' || solicitante.logradouro.trim()) && !enviando && !freteBloqueado ? primaryBg : 'bg-ecom-fill text-ecom-muted cursor-not-allowed'}`}>
+                    {enviando ? 'Enviando...' : freteBloqueado ? 'Informe um CEP com entrega disponível' : 'Confirmar Pedido'}
                   </button>
                   </div>
                 </div>

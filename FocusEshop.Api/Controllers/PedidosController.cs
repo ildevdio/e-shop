@@ -216,10 +216,28 @@ namespace FocusEshop.Api.Controllers
             });
 
             if (!cotacao.Ok)
-                return BadRequest(new { message = string.Join(" ", cotacao.Erros), erros = cotacao.Erros });
+                return RespostaDeCotacaoInvalida(cotacao);
 
             return Ok(cotacao);
         }
+
+        /// <summary>
+        /// Resposta de recusa da cotação, com o motivo do bloqueio de frete
+        /// separado dos demais erros.
+        ///
+        /// A tela precisa do sinal estruturado porque um cupom inválido se
+        /// resolve tirando o cupom, enquanto frete bloqueado não tem como ser
+        /// contornado pelo cliente — o botão de finalizar precisa ficar
+        /// desabilitado num caso e continuar ativo no outro.
+        /// </summary>
+        private ObjectResult RespostaDeCotacaoInvalida(Cotacao cotacao)
+            => BadRequest(new
+            {
+                message = string.Join(" ", cotacao.Erros),
+                erros = cotacao.Erros,
+                freteBloqueado = cotacao.FreteBloqueado,
+                mensagemFrete = cotacao.MensagemFrete
+            });
 
         [HttpPost]
         public async Task<IActionResult> CreatePedido([FromBody] CriarPedidoDto dto)
@@ -245,7 +263,7 @@ namespace FocusEshop.Api.Controllers
             });
 
             if (!cotacao.Ok)
-                return BadRequest(new { message = string.Join(" ", cotacao.Erros), erros = cotacao.Erros });
+                return RespostaDeCotacaoInvalida(cotacao);
 
             // No atendimento não há CEP digitado pelo cliente: o frete é fechado pelo
             // vendedor, então o valor informado é respeitado, e o calculado fica
@@ -364,7 +382,7 @@ namespace FocusEshop.Api.Controllers
             });
 
             if (!cotacao.Ok)
-                return BadRequest(new { message = string.Join(" ", cotacao.Erros), erros = cotacao.Erros });
+                return RespostaDeCotacaoInvalida(cotacao);
 
             var statusInicial = clienteBloqueado ? "BloqueadoFinanceiro" : "AguardandoConfirmacao";
 
@@ -414,11 +432,17 @@ namespace FocusEshop.Api.Controllers
 
                 await transacao.CommitAsync();
 
+                // A equipe precisa saber por que o total está sem frete, senão
+                // "AguardandoConfirmacao" é só um status sem explicação e o valor
+                // errado passa a parecer o preço certo.
+                var pendenciaFrete = cotacao.FreteAplicado ? "" :
+                    $" ATENÇÃO: frete não calculado — {cotacao.MensagemFrete} O valor acima NÃO inclui frete.";
+
                 await Notificar(
                     clienteBloqueado ? "Solicitação Bloqueada" : "Solicitação de Catálogo",
                     clienteBloqueado
-                        ? $"{dto.SolicitanteNome} solicitou pedido via catálogo (R$ {pedido.ValorFinal:F2}), mas o cliente está bloqueado — aguardando liberação do financeiro."
-                        : $"{dto.SolicitanteNome} solicitou pedido via catálogo (R$ {pedido.ValorFinal:F2}).",
+                        ? $"{dto.SolicitanteNome} solicitou pedido via catálogo (R$ {pedido.ValorFinal:F2}), mas o cliente está bloqueado — aguardando liberação do financeiro.{pendenciaFrete}"
+                        : $"{dto.SolicitanteNome} solicitou pedido via catálogo (R$ {pedido.ValorFinal:F2}).{pendenciaFrete}",
                     "pedido",
                     clienteBloqueado ? "Financeiro" : "Compras");
 

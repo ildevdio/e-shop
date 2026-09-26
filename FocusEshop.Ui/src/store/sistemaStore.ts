@@ -36,6 +36,7 @@ export interface ConfiguracaoSistema {
   latitude?: number | null;
   longitude?: number | null;
   faixasFrete: FaixaFrete[];
+  regioesFrete: RegiaoFrete[];
   smtpHost: string;
   smtpPort: number;
   smtpUsuario: string;
@@ -104,6 +105,34 @@ export interface FaixaFrete {
    */
   valorIdaVolta?: number | null;
 }
+
+/**
+ * Preço de frete por estado, que tem precedência sobre a faixa por distância.
+ *
+ * É o que resolve o caso em que a escada erra: a distância entre duas capitais do
+ * mesmo estado pode custar mais que entre estados vizinhos, e o cliente não tem
+ * por que pagar por isso. Também é o único dos dois que não depende de
+ * coordenada, então é o que mantém o frete calculável quando os provedores de CEP
+ * estão fora do ar.
+ */
+export interface RegiaoFrete {
+  id: number;
+  /** Sigla em maiúsculas: "SP". */
+  uf: string;
+  /** Preço da rota somente-ida. */
+  valor: number;
+  /**
+   * Preço da rota ida-e-volta. Vazio = usar o dobro de `valor`. Guardar null (e
+   * não 0) é o que distingue "não cadastrado" de "grátis", como na faixa.
+   */
+  valorIdaVolta?: number | null;
+}
+
+/** Siglas das 27 unidades federativas, para o seletor não aceitar texto solto. */
+export const UFS = [
+  'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG',
+  'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
+] as const;
 
 const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:5050') + '/api';
 
@@ -312,6 +341,7 @@ export const CONFIG_PADRAO: ConfiguracaoSistema = {
   latitude: null,
   longitude: null,
   faixasFrete: [],
+  regioesFrete: [],
   smtpHost: '',
   smtpPort: 587,
   smtpUsuario: '',
@@ -424,6 +454,7 @@ interface SistemaStore {
   atualizar: (dados: Partial<ConfiguracaoSistema>) => void;
   salvar: (dados?: Partial<ConfiguracaoSistema>) => Promise<boolean>;
   salvarFaixasFrete: (faixas: FaixaFrete[]) => Promise<boolean>;
+  salvarRegioesFrete: (regioes: RegiaoFrete[]) => Promise<boolean>;
   aplicarTema: () => void;
 }
 
@@ -476,6 +507,7 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
           latitude: data.latitude ?? null,
           longitude: data.longitude ?? null,
           faixasFrete: data.faixasFrete ?? [],
+          regioesFrete: data.regioesFrete ?? [],
           smtpHost: data.smtpHost ?? '',
           smtpPort: data.smtpPort ?? 587,
           smtpUsuario: data.smtpUsuario ?? '',
@@ -617,6 +649,7 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
         latitude: data.latitude ?? config.latitude ?? null,
         longitude: data.longitude ?? config.longitude ?? null,
         faixasFrete: data.faixasFrete ?? config.faixasFrete,
+        regioesFrete: data.regioesFrete ?? config.regioesFrete,
         smtpHost: data.smtpHost ?? config.smtpHost,
         smtpPort: data.smtpPort ?? config.smtpPort,
         smtpUsuario: data.smtpUsuario ?? config.smtpUsuario,
@@ -668,6 +701,30 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
       if (!resp.ok) return false;
       const data = await resp.json();
       get().atualizar({ faixasFrete: data });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  salvarRegioesFrete: async (regioes) => {
+    try {
+      const resp = await fetch(`${API_URL}/Configuracoes/regioes-frete`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...tenantHeaders(), ...authHeaders() },
+        body: JSON.stringify(
+          // null (não 0) quando o campo ficou em branco: o servidor usa null para
+          // cair no dobro do valor da ida. Enviar 0 zeraria a ida e volta.
+          regioes.map(r => ({
+            uf: r.uf,
+            valor: r.valor,
+            valorIdaVolta: r.valorIdaVolta ?? null,
+          }))
+        ),
+      });
+      if (!resp.ok) return false;
+      const data = await resp.json();
+      get().atualizar({ regioesFrete: data });
       return true;
     } catch {
       return false;

@@ -683,6 +683,55 @@ namespace FocusEshop.Api.Controllers
                 .ToListAsync());
         }
 
+        [HttpPut("regioes-frete")]
+        [Authorize]
+        public async Task<IActionResult> SalvarRegioesFrete([FromBody] List<RegiaoFreteDto> regioes)
+        {
+            // Uma UF por loja: duas linhas para o mesmo estado fariam o frete
+            // depender da ordem de leitura, e o frete é justamente o valor que
+            // não pode ser ambíguo. Rejeitar aqui é melhor do que deixar o banco
+            // recusar na constraint e o usuário receber um erro de banco.
+            var invalidas = regioes
+                .Where(r => string.IsNullOrWhiteSpace(r.Uf) || r.Uf.Trim().Length != 2 || r.Valor < 0)
+                .ToList();
+
+            if (invalidas.Count > 0)
+                return BadRequest(new { message = "Informe a UF com 2 letras e um valor de frete maior ou igual a zero." });
+
+            var repetidas = regioes
+                .GroupBy(r => r.Uf.Trim().ToUpperInvariant())
+                .Where(g => g.Count() > 1)
+                .Select(g => g.Key)
+                .ToList();
+
+            if (repetidas.Count > 0)
+                return BadRequest(new { message = $"UF repetida: {string.Join(", ", repetidas)}. Cada estado pode ter um preço só." });
+
+            await _context.RegioesFrete.ExecuteDeleteAsync();
+
+            var ordenadas = regioes
+                .OrderBy(r => r.Uf.Trim().ToUpperInvariant())
+                .ToList();
+
+            for (int i = 0; i < ordenadas.Count; i++)
+            {
+                _context.RegioesFrete.Add(new RegiaoFrete
+                {
+                    Uf = ordenadas[i].Uf.Trim().ToUpperInvariant(),
+                    Valor = ordenadas[i].Valor,
+                    ValorIdaVolta = ordenadas[i].ValorIdaVolta,
+                    Ordem = i
+                });
+            }
+
+            await _context.SaveChangesAsync();
+
+            return Ok(await _context.RegioesFrete
+                .OrderBy(r => r.Uf)
+                .Select(r => new { id = r.Id, uf = r.Uf, valor = r.Valor, valorIdaVolta = r.ValorIdaVolta })
+                .ToListAsync());
+        }
+
         [HttpPost("simular-frete")]
         [AllowAnonymous]
         public async Task<IActionResult> SimularFrete([FromBody] SimularFreteDto dto)
@@ -705,6 +754,7 @@ namespace FocusEshop.Api.Controllers
             }
 
             var faixas = await _context.FaixasFrete.OrderBy(f => f.AteKm).ToListAsync();
+            var regioes = await _context.RegioesFrete.OrderBy(r => r.Uf).ToListAsync();
 
             var resultado = await _frete.CalcularAsync(
                 config.FreteAtivo,
@@ -713,7 +763,8 @@ namespace FocusEshop.Api.Controllers
                 config.Longitude,
                 dto.Cep,
                 faixas,
-                dto.TipoRota);
+                dto.TipoRota,
+                regioes);
 
             var tipoRota = TipoRota.Normalizar(dto.TipoRota);
 
@@ -723,6 +774,7 @@ namespace FocusEshop.Api.Controllers
                     disponivel = false,
                     tipoRota,
                     distanciaKm = Math.Round(resultado.DistanciaKm, 1),
+                    regiaoFreteNome = resultado.Regiao?.Uf,
                     mensagem = resultado.Mensagem
                 });
 
@@ -731,6 +783,7 @@ namespace FocusEshop.Api.Controllers
                 disponivel = true,
                 tipoRota,
                 distanciaKm = Math.Round(resultado.DistanciaKm, 1),
+                regiaoFreteNome = resultado.Regiao?.Uf,
                 valorFrete = resultado.ValorFrete,
                 valorIdaVolta = resultado.ValorIdaVolta,
                 mensagem = resultado.Mensagem
@@ -777,6 +830,10 @@ namespace FocusEshop.Api.Controllers
                 latitude = config.Latitude,
                 longitude = config.Longitude,
                 faixasFrete = faixas,
+                regioesFrete = await _context.RegioesFrete
+                    .OrderBy(r => r.Uf)
+                    .Select(r => new { id = r.Id, uf = r.Uf, valor = r.Valor, valorIdaVolta = r.ValorIdaVolta })
+                    .ToListAsync(),
                 linksBio = config.LinksBio,
                 redirecionamentos = config.Redirecionamentos,
                 linktreeAparencia = config.LinktreeAparencia,

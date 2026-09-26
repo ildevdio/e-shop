@@ -409,6 +409,21 @@ namespace FocusEshop.Api.DTOs
         public decimal? ValorIdaVolta { get; set; }
     }
 
+    /// <summary>
+    /// Preço de frete por UF. Manda sobre a <see cref="FaixaFreteDto"/> quando a
+    /// região do destino existe, e é o que mantém o frete calculável sem
+    /// coordenada — a distância é indispensável para a escada, mas não para a
+    /// região.
+    /// </summary>
+    public class RegiaoFreteDto
+    {
+        public string Uf { get; set; } = string.Empty;
+        public decimal Valor { get; set; }
+
+        /// <summary>Preço da rota ida-e-volta. Nulo = o dobro de <see cref="Valor"/>.</summary>
+        public decimal? ValorIdaVolta { get; set; }
+    }
+
     public class SimularFreteDto
     {
         public string? Cep { get; set; }

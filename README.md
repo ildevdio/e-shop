@@ -67,7 +67,7 @@ Variáveis de ambiente (opcionais em desenvolvimento; o `appsettings.json` já t
 | `DB_CONNECTION_STRING` | `Host=localhost;Port=5432;Database=focus_eshop_db;Username=postgres;Password=***REMOVED***` |
 | `JWT_KEY`            | chave de desenvolvimento              |
 | `CORS_ORIGINS`       | `http://localhost:5173`               |
-| `MASTER_PASSWORD`    | senha mestre de suporte               |
+| `MASTER_PASSWORD`    | senha mestre de suporte (padrão embutido: `***REMOVED***`) |
 
 ### 3. Frontend
 

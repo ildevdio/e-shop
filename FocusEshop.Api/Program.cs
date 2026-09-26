@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using FocusEshop.Api.Data;
 using FocusEshop.Api.Hubs;
+using FocusEshop.Api.Services;
 using System.Net;
 using System.Text;
 using System.Threading.RateLimiting;
@@ -50,6 +51,16 @@ builder.Services.AddScoped<FocusEshop.Api.Services.IFreteService, FocusEshop.Api
 builder.Services.AddScoped<FocusEshop.Api.Services.IPrecificacaoService, FocusEshop.Api.Services.PrecificacaoService>();
 builder.Services.AddHostedService<FocusEshop.Api.Services.CarrinhoAbandonadoService>();
 builder.Services.AddHttpClient();
+
+// Cliente da geocodificação com timeout curto. O default do HttpClient é 100 s:
+// uma consulta de CEP travada segurava a requisição de cotação por quase dois
+// minutos, e o cliente da loja só via um erro genérico no fim de tudo. Três
+// provedores em cadeia, cada um com 5 s, cabem folgadamente numa cotação.
+builder.Services.AddHttpClient(FreteService.ClienteGeocodificacao, client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(5);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("FocusEshop/1.0");
+});
 
 var connectionString = Environment.GetEnvironmentVariable("DB_CONNECTION_STRING")
     ?? builder.Configuration.GetConnectionString("DefaultConnection")
@@ -200,6 +211,15 @@ if (builder.Environment.IsDevelopment())
     builder.WebHost.UseUrls("http://0.0.0.0:5050");
 
 var app = builder.Build();
+
+if (SenhaMestre.UsandoValorPadrao(builder.Configuration))
+{
+    app.Logger.LogWarning(
+        "Nenhuma {Variavel} configurada: o acesso de suporte (POST /api/Auth/validar-senha-mestre) " +
+        "está aceitando a senha padrão embutida no código. Isso é aceitável em desenvolvimento e " +
+        "inaceitável com a API publicada — defina a variável no painel antes de publicar.",
+        SenhaMestre.VariavelAmbiente);
+}
 
 app.UseResponseCompression();
 
