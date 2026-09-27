@@ -54,7 +54,7 @@ namespace FocusEshop.Api.Migrations
                     b.HasIndex("FileName")
                         .IsUnique();
 
-                    b.ToTable("ArquivosUpload", (string)null);
+                    b.ToTable("ArquivosUpload");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.AtendimentoLead", b =>
@@ -140,7 +140,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("UsuarioAtendenteId");
 
-                    b.ToTable("AtendimentoLeads", (string)null);
+                    b.ToTable("AtendimentoLeads");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Aviso", b =>
@@ -178,7 +178,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("SetorAlvoId");
 
-                    b.ToTable("Avisos", (string)null);
+                    b.ToTable("Avisos");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Banner", b =>
@@ -234,7 +234,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Banners", (string)null);
+                    b.ToTable("Banners");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.BotConfig", b =>
@@ -288,7 +288,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("BotsConfig", (string)null);
+                    b.ToTable("BotsConfig");
 
                     b.HasData(
                         new
@@ -475,7 +475,7 @@ namespace FocusEshop.Api.Migrations
                     b.HasIndex("EmpresaId", "CpfCnpj")
                         .IsUnique();
 
-                    b.ToTable("Carrinhos", (string)null);
+                    b.ToTable("Carrinhos");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.CarrinhoItem", b =>
@@ -504,7 +504,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("ProdutoId");
 
-                    b.ToTable("CarrinhoItens", (string)null);
+                    b.ToTable("CarrinhoItens");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Categoria", b =>
@@ -536,7 +536,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("DepartamentoId");
 
-                    b.ToTable("Categorias", (string)null);
+                    b.ToTable("Categorias");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.CepGeocodificado", b =>
@@ -567,7 +567,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasKey("Cep");
 
-                    b.ToTable("CepsGeocodificados", (string)null);
+                    b.ToTable("CepsGeocodificados");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Cliente", b =>
@@ -677,7 +677,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("VendedorId");
 
-                    b.ToTable("Clientes", (string)null);
+                    b.ToTable("Clientes");
 
                     b.HasData(
                         new
@@ -950,7 +950,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("EmpresaMatrizId");
 
-                    b.ToTable("ConfiguracoesSistema", (string)null);
+                    b.ToTable("ConfiguracoesSistema");
 
                     b.HasData(
                         new
@@ -1069,7 +1069,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("ClienteId");
 
-                    b.ToTable("Contatos", (string)null);
+                    b.ToTable("Contatos");
 
                     b.HasData(
                         new
@@ -1171,7 +1171,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("ClienteId");
 
-                    b.ToTable("Conversas", (string)null);
+                    b.ToTable("Conversas");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Cupom", b =>
@@ -1236,7 +1236,7 @@ namespace FocusEshop.Api.Migrations
                     b.HasIndex("EmpresaId", "Codigo")
                         .IsUnique();
 
-                    b.ToTable("Cupons", (string)null);
+                    b.ToTable("Cupons");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.CupomCliente", b =>
@@ -1262,7 +1262,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("CupomId");
 
-                    b.ToTable("CupomClientes", (string)null);
+                    b.ToTable("CupomClientes");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.CupomProduto", b =>
@@ -1288,7 +1288,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("ProdutoId");
 
-                    b.ToTable("CupomProdutos", (string)null);
+                    b.ToTable("CupomProdutos");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Departamento", b =>
@@ -1330,7 +1330,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Departamentos", (string)null);
+                    b.ToTable("Departamentos");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Enquete", b =>
@@ -1365,7 +1365,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("AutorId");
 
-                    b.ToTable("Enquetes", (string)null);
+                    b.ToTable("Enquetes");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Entrega", b =>
@@ -1402,7 +1402,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("RotaId");
 
-                    b.ToTable("Entregas", (string)null);
+                    b.ToTable("Entregas");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.EntregaPedido", b =>
@@ -1417,7 +1417,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("PedidoId");
 
-                    b.ToTable("EntregasPedidos", (string)null);
+                    b.ToTable("EntregasPedidos");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.FaixaFrete", b =>
@@ -1445,7 +1445,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("FaixasFrete", (string)null);
+                    b.ToTable("FaixasFrete");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.ItemPedido", b =>
@@ -1455,6 +1455,16 @@ namespace FocusEshop.Api.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CodigoBarras")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<bool>("Conferido")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("ConferidoPorUsuarioId")
+                        .HasColumnType("integer");
 
                     b.Property<int>("EmpresaId")
                         .HasColumnType("integer");
@@ -1487,13 +1497,15 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ConferidoPorUsuarioId");
+
                     b.HasIndex("PedidoId");
 
                     b.HasIndex("ProdutoId");
 
                     b.HasIndex("SeparadoPorUsuarioId");
 
-                    b.ToTable("ItensPedido", (string)null);
+                    b.ToTable("ItensPedido");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.LembreteCarrinho", b =>
@@ -1526,7 +1538,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("EmpresaId", "CarrinhoId", "EnviadoEm");
 
-                    b.ToTable("LembretesCarrinho", (string)null);
+                    b.ToTable("LembretesCarrinho");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Marca", b =>
@@ -1562,7 +1574,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Marcas", (string)null);
+                    b.ToTable("Marcas");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Mensagem", b =>
@@ -1602,7 +1614,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("UsuarioRemetenteId");
 
-                    b.ToTable("Mensagens", (string)null);
+                    b.ToTable("Mensagens");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Notificacao", b =>
@@ -1649,7 +1661,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Notificacoes", (string)null);
+                    b.ToTable("Notificacoes");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.OpcaoEnquete", b =>
@@ -1678,7 +1690,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("EnqueteId");
 
-                    b.ToTable("OpcoesEnquete", (string)null);
+                    b.ToTable("OpcoesEnquete");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Pedido", b =>
@@ -1710,6 +1722,12 @@ namespace FocusEshop.Api.Migrations
                     b.Property<string>("Complemento")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("ConferidoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ConferidoPorUsuarioId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("CpfCnpj")
                         .HasMaxLength(20)
@@ -1771,6 +1789,7 @@ namespace FocusEshop.Api.Migrations
                         .HasColumnType("character varying(30)");
 
                     b.Property<string>("Status")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
@@ -1798,9 +1817,11 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("ClienteId");
 
+                    b.HasIndex("ConferidoPorUsuarioId");
+
                     b.HasIndex("CupomId");
 
-                    b.ToTable("Pedidos", (string)null);
+                    b.ToTable("Pedidos");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Produto", b =>
@@ -1892,7 +1913,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("SubCategoriaId");
 
-                    b.ToTable("Produtos", (string)null);
+                    b.ToTable("Produtos");
 
                     b.HasData(
                         new
@@ -2069,7 +2090,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Promocoes", (string)null);
+                    b.ToTable("Promocoes");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.PromocaoProduto", b =>
@@ -2098,7 +2119,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("PromocaoId");
 
-                    b.ToTable("PromocoesProduto", (string)null);
+                    b.ToTable("PromocoesProduto");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.PromocaoRegra", b =>
@@ -2135,7 +2156,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("PromocaoId");
 
-                    b.ToTable("PromocoesRegra", (string)null);
+                    b.ToTable("PromocoesRegra");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Prospect", b =>
@@ -2246,7 +2267,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Prospects", (string)null);
+                    b.ToTable("Prospects");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.RegiaoFrete", b =>
@@ -2278,7 +2299,7 @@ namespace FocusEshop.Api.Migrations
                     b.HasIndex("EmpresaId", "Uf")
                         .IsUnique();
 
-                    b.ToTable("RegioesFrete", (string)null);
+                    b.ToTable("RegioesFrete");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Rota", b =>
@@ -2316,7 +2337,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("VeiculoId");
 
-                    b.ToTable("Rotas", (string)null);
+                    b.ToTable("Rotas");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Setor", b =>
@@ -2334,7 +2355,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Setores", (string)null);
+                    b.ToTable("Setores");
 
                     b.HasData(
                         new
@@ -2408,7 +2429,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("CategoriaId");
 
-                    b.ToTable("SubCategorias", (string)null);
+                    b.ToTable("SubCategorias");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Usuario", b =>
@@ -2446,7 +2467,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Usuarios", (string)null);
+                    b.ToTable("Usuarios");
 
                     b.HasData(
                         new
@@ -2513,7 +2534,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("EmpresaId");
 
-                    b.ToTable("UsuariosEmpresas", (string)null);
+                    b.ToTable("UsuariosEmpresas");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.UsuarioSetor", b =>
@@ -2528,7 +2549,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("SetorId");
 
-                    b.ToTable("UsuarioSetores", (string)null);
+                    b.ToTable("UsuarioSetores");
 
                     b.HasData(
                         new
@@ -2589,7 +2610,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Veiculos", (string)null);
+                    b.ToTable("Veiculos");
 
                     b.HasData(
                         new
@@ -2641,7 +2662,7 @@ namespace FocusEshop.Api.Migrations
 
                     b.HasIndex("UsuarioId");
 
-                    b.ToTable("VotosEnquete", (string)null);
+                    b.ToTable("VotosEnquete");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.AtendimentoLead", b =>
@@ -2834,6 +2855,11 @@ namespace FocusEshop.Api.Migrations
 
             modelBuilder.Entity("FocusEshop.Api.Models.ItemPedido", b =>
                 {
+                    b.HasOne("FocusEshop.Api.Models.Usuario", "ConferidoPorUsuario")
+                        .WithMany()
+                        .HasForeignKey("ConferidoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("FocusEshop.Api.Models.Pedido", "Pedido")
                         .WithMany("Itens")
                         .HasForeignKey("PedidoId")
@@ -2850,6 +2876,8 @@ namespace FocusEshop.Api.Migrations
                         .WithMany()
                         .HasForeignKey("SeparadoPorUsuarioId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ConferidoPorUsuario");
 
                     b.Navigation("Pedido");
 
@@ -2904,11 +2932,18 @@ namespace FocusEshop.Api.Migrations
                         .WithMany("Pedidos")
                         .HasForeignKey("ClienteId");
 
+                    b.HasOne("FocusEshop.Api.Models.Usuario", "ConferidoPorUsuario")
+                        .WithMany()
+                        .HasForeignKey("ConferidoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("FocusEshop.Api.Models.Cupom", "Cupom")
                         .WithMany()
                         .HasForeignKey("CupomId");
 
                     b.Navigation("Cliente");
+
+                    b.Navigation("ConferidoPorUsuario");
 
                     b.Navigation("Cupom");
                 });

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Text.Json;
 
@@ -31,6 +32,25 @@ namespace FocusEshop.Api.Middlewares
 
         private Task HandleExceptionAsync(HttpContext context, Exception exception)
         {
+            // Conflito de concorrência é erro do cliente, não do servidor. Duas
+            // pessoas concluindo a conferência do mesmo pedido é rotina de balcão:
+            // a segunda tem que receber 409 e recarregar, e não um 500 que a tela
+            // mostraria como "erro do sistema". Tratar aqui cobre todos os
+            // endpoints que tocam Pedido, sem try/catch repetido em cada um.
+            if (exception is DbUpdateConcurrencyException)
+            {
+                _logger.LogWarning("Conflito de concorrência em {Path}.", context.Request.Path);
+
+                context.Response.ContentType = "application/json";
+                context.Response.StatusCode = (int)HttpStatusCode.Conflict;
+
+                return context.Response.WriteAsync(JsonSerializer.Serialize(new
+                {
+                    statusCode = (int)HttpStatusCode.Conflict,
+                    message = "Outro usuário alterou este registro agora. Recarregue e tente de novo."
+                }));
+            }
+
             context.Response.ContentType = "application/json";
             context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
 

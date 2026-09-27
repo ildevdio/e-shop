@@ -19,8 +19,14 @@ export interface ItemPedido {
   separado: boolean;
   separadoPorUsuarioId: number | null;
   status: string;
+  /** Conferência: independente de `separado`, porque são etapas distintas. */
+  conferido: boolean;
+  conferidoPorUsuarioId: number | null;
+  /** Snapshot do código de barras no momento do pedido. */
+  codigoBarras: string | null;
   produto?: Produto;
   separadoPorUsuario?: { id: number; nome: string } | null;
+  conferidoPorUsuario?: { id: number; nome: string } | null;
 }
 
 export interface Pedido {
@@ -51,6 +57,11 @@ export interface Pedido {
   valorTotal: number;
   dataCriacao: string;
   observacao?: string;
+  liberadoFinanceiro?: boolean;
+  /** Preenchido quando a conferência terminou: data e quem confers. */
+  conferidoEm?: string | null;
+  conferidoPorUsuarioId?: number | null;
+  conferidoPorUsuario?: { id: number; nome: string } | null;
   itens: ItemPedido[];
 }
 
@@ -277,15 +288,9 @@ export const pedidoService = {
     }
   },
 
-  concluirConferencia: async (id: number): Promise<boolean> => {
-    try {
-      await axios.put(`${API_URL}/${id}/concluir-conferencia`);
-      return true;
-    } catch (error) {
-      console.error('Erro ao concluir conferência', error);
-      return false;
-    }
-  },
+  //(concluir-conferencia fica em conferenciaService: devolve a lista do que
+  // falta conferido, e esta cópia só dizia "false" para o operador ficar sem
+  // saber o porquê.)
 
   atualizarPedido: async (id: number, dto: {
     tipoEntrega?: string;

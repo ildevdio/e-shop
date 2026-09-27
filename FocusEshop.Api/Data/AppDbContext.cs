@@ -194,7 +194,28 @@ namespace FocusEshop.Api.Data
                 .WithMany()
                 .HasForeignKey(ip => ip.SeparadoPorUsuarioId)
                 .OnDelete(DeleteBehavior.Restrict);
-                
+
+            modelBuilder.Entity<ItemPedido>()
+                .HasOne(ip => ip.ConferidoPorUsuario)
+                .WithMany()
+                .HasForeignKey(ip => ip.ConferidoPorUsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Pedido>()
+                .HasOne(p => p.ConferidoPorUsuario)
+                .WithMany()
+                .HasForeignKey(p => p.ConferidoPorUsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Duas pessoas concluindo a conferência do mesmo pedido ao mesmo tempo é
+            // o caso normal do balcão, não o exótico. Sem token, o segundo
+            // SaveChanges sobrescreve o primeiro em silêncio e os dois saem da tela
+            // achando que concluíram. Com o Status como token, o segundo recebe
+            // DbUpdateConcurrencyException e a API responde 409.
+            modelBuilder.Entity<Pedido>()
+                .Property(p => p.Status)
+                .IsConcurrencyToken();
+
             modelBuilder.Entity<Mensagem>()
                 .HasOne(m => m.UsuarioRemetente)
                 .WithMany()

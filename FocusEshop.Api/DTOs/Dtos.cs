@@ -152,6 +152,17 @@ namespace FocusEshop.Api.DTOs
         public int UsuarioId { get; set; }
     }
 
+    /// <summary>
+    /// Conferência por código de barras. O leitor é um teclado: bip e Enter. Por
+    /// isso o código chega como string e o servidor decide a qual item ele pertence
+    /// — a tela não sabe, e não deve supor.
+    /// </summary>
+    public class ConferirPorCodigoDto
+    {
+        public string Codigo { get; set; } = string.Empty;
+        public int UsuarioId { get; set; }
+    }
+
     // Clientes
     public class CriarClienteDto
     {

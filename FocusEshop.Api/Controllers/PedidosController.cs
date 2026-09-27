@@ -5,6 +5,8 @@ using FocusEshop.Api.Data;
 using FocusEshop.Api.DTOs;
 using FocusEshop.Api.Models;
 using FocusEshop.Api.Services;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 
 namespace FocusEshop.Api.Controllers
 {
@@ -32,15 +34,19 @@ namespace FocusEshop.Api.Controllers
         [HttpGet]
         public async Task<IActionResult> GetPedidos()
         {
+            // Sem ThenInclude(Produto) pelo motivo de PreencherProdutos: item sem
+            // produto cadastrado sumiria da lista, e é esta lista que a tela de
+            // separação usa para mostrar o que separar.
             var pedidos = await _context.Pedidos
+                .AsNoTracking()
                 .Include(p => p.Cliente)
                     .ThenInclude(c => c!.Vendedor)
-                .Include(p => p.Itens)
-                    .ThenInclude(i => i.Produto)
                 .Include(p => p.Itens)
                     .ThenInclude(i => i.SeparadoPorUsuario)
                 .OrderByDescending(p => p.DataCriacao)
                 .ToListAsync();
+
+            await PreencherProdutos(pedidos);
 
             return Ok(pedidos);
         }
@@ -118,14 +124,18 @@ namespace FocusEshop.Api.Controllers
                 : new[] { "EmConferencia", "ProntoRetirada" };
 
             var pedidos = await _context.Pedidos
+                .AsNoTracking()
                 .Where(p => statuses.Contains(p.Status))
                 .Include(p => p.Cliente)
-                .Include(p => p.Itens)
-                    .ThenInclude(i => i.Produto)
+                .Include(p => p.ConferidoPorUsuario)
                 .Include(p => p.Itens)
                     .ThenInclude(i => i.SeparadoPorUsuario)
+                .Include(p => p.Itens)
+                    .ThenInclude(i => i.ConferidoPorUsuario)
                 .OrderByDescending(p => p.DataCriacao)
                 .ToListAsync();
+
+            await PreencherProdutos(pedidos);
 
             return Ok(pedidos);
         }
@@ -162,14 +172,16 @@ namespace FocusEshop.Api.Controllers
         public async Task<IActionResult> GetPedido(int id)
         {
             var pedido = await _context.Pedidos
+                .AsNoTracking()
                 .Include(p => p.Cliente)
-                .Include(p => p.Itens)
-                    .ThenInclude(i => i.Produto)
                 .Include(p => p.Itens)
                     .ThenInclude(i => i.SeparadoPorUsuario)
                 .FirstOrDefaultAsync(p => p.Id == id);
 
             if (pedido == null) return NotFound();
+
+            await PreencherProdutos(new[] { pedido });
+
             return Ok(pedido);
         }
 
@@ -706,6 +718,10 @@ namespace FocusEshop.Api.Controllers
                     Quantidade = item.Quantidade,
                     PrecoUnitario = item.PrecoUnitario,
                     PesoUnitario = pesoUnitario,
+                    // Snapshot do código de barras, como o preço e o peso. Se o
+                    // cadastro do produto mudar amanhã, a conferência deste pedido
+                    // continua resolvendo o que foi pedido hoje.
+                    CodigoBarras = produto?.CodigoERP,
                     Status = "Pendente"
                 };
 
@@ -798,41 +814,313 @@ namespace FocusEshop.Api.Controllers
             }
 
             pedido.Status = "EmConferencia";
-            await _context.SaveChangesAsync();
+            var erroConferencia = await SalvarAsync();
+            if (erroConferencia is not NoContentResult) return erroConferencia;
             await Notificar("Conferência Iniciada", $"Pedido #{id} entrou em conferência.", "pedido", "Conferência");
             return NoContent();
+        }
+
+        /// <summary>
+        /// Preenche <c>ItemPedido.Produto</c> a partir de uma consulta própria.
+        ///
+        /// Existe por um motivo concreto, e não por estilo. Com
+        /// <c>Include(p =&gt; p.Itens).ThenInclude(i =&gt; i.Produto)</c>, um item
+        /// cujo produto não existe é descartado da coleção inteira — e produto
+        /// apagado é situação normal depois que o pedido foi fechado. O efeito
+        /// aqui era o pior possível numa conferência: o pedido aparecia com zero
+        /// itens, a contagem de pendentes dava zero, e o servidor o liberava
+        /// para entrega sem ninguém ter conferido uma única unidade. Trazer os
+        /// itens sem o <c>ThenInclude</c> e os produtos em separado não depende
+        /// desse comportamento do provedor, e produto faltando vira
+        /// <c>Produto = null</c> em vez de sumir com o item.
+        ///
+        /// Só para consultas sem rastreamento: atribuir navegação em entidade
+        /// rastreada faz o EF tentar gravar o produto junto.
+        /// </summary>
+        private async Task PreencherProdutos(IReadOnlyCollection<Pedido> pedidos)
+        {
+            var ids = pedidos.SelectMany(p => p.Itens)
+                .Select(i => i.ProdutoId)
+                .Distinct()
+                .ToList();
+
+            if (ids.Count == 0) return;
+
+            var produtos = await _context.Produtos
+                .AsNoTracking()
+                .Where(p => ids.Contains(p.Id))
+                .ToDictionaryAsync(p => p.Id);
+
+            foreach (var item in pedidos.SelectMany(p => p.Itens))
+                item.Produto = produtos.TryGetValue(item.ProdutoId, out var produto) ? produto : null;
+        }
+
+        /// <summary>
+        /// Mesma consulta de <see cref="PreencherProdutos"/>, devolvendo o
+        /// dicionário em vez de costurar a navegação. Usado nos endpoints que
+        /// alteram o pedido: lá a consulta é rastreada e atribuir navegação faria
+        /// o EF tentar gravar o produto junto do item.
+        /// </summary>
+        private async Task<Dictionary<int, Produto>> ProdutosDosItens(IEnumerable<ItemPedido> itens)
+        {
+            var ids = itens.Select(i => i.ProdutoId).Distinct().ToList();
+            if (ids.Count == 0) return new();
+
+            return await _context.Produtos
+                .AsNoTracking()
+                .Where(p => ids.Contains(p.Id))
+                .ToDictionaryAsync(p => p.Id);
         }
 
         [HttpPut("{id}/concluir-conferencia")]
         public async Task<IActionResult> ConcluirConferencia(int id)
         {
+            var semAutor = ExigirAutor();
+            if (semAutor != null) return semAutor;
+            var usuarioId = UsuarioAutenticadoId();
+
             var pedido = await _context.Pedidos
                 .Include(p => p.Cliente)
+                .Include(p => p.Itens)
                 .FirstOrDefaultAsync(p => p.Id == id);
             if (pedido == null) return NotFound();
 
+            var produtos = await ProdutosDosItens(pedido.Itens);
+
             var config = await ObterConfiguracao();
             if (pedido.Status == "Pendente" && config != null && config.SeparacaoAtiva)
-                return BadRequest("O pedido precisa ser separado antes da conferência.");
+                return BadRequest(new { message = "O pedido precisa ser separado antes da conferência.", itensPendentes = pedido.Itens.Count });
             if (pedido.Status != "EmConferencia" && pedido.Status != "Pendente")
-                return BadRequest("O pedido precisa estar em conferência.");
+                return BadRequest(new { message = "O pedido precisa estar em conferência." });
 
-            if (pedido.TipoEntrega == "Retirada")
+            // Esta é a regra que faltava. A tela marcava cada item e o servidor
+            // acreditava na tela: bastava um clique em "finalizar" para o pedido
+            // seguir para entrega sem nenhum item ter sido olhado. Agora a
+            // verificação mora aqui, e a lista do que falta volta na resposta para
+            // o operador não precisar caçar item por item.
+            var pendentes = pedido.Itens.Where(i => !i.Conferido).ToList();
+            if (pendentes.Count > 0)
             {
-                pedido.Status = "ProntoRetirada";
-                await _context.SaveChangesAsync();
+                return BadRequest(new
+                {
+                    message = $"Faltam {pendentes.Count} item(ns) para conferir.",
+                    situacao = "itensPendentes",
+                    itensPendentes = pendentes.Count,
+                    itens = pendentes.Select(i => new
+                    {
+                        id = i.Id,
+                        nome = produtos.TryGetValue(i.ProdutoId, out var p) && p != null
+                            ? p.Nome
+                            : $"Item #{i.Id} (produto indisponível)",
+                        codigoBarras = i.CodigoBarras,
+                        quantidade = i.Quantidade
+                    }).ToList()
+                });
+            }
+
+            var ehRetirada = pedido.TipoEntrega == "Retirada";
+            pedido.Status = ehRetirada ? "ProntoRetirada" : "ProntoEntrega";
+            pedido.ConferidoEm = DateTime.UtcNow;
+            pedido.ConferidoPorUsuarioId = usuarioId;
+
+            // A gravação vem antes da notificação, e o resultado dela é conferido:
+            // se outro conferente ganhou a corrida, o 409 precisa voltar para a
+            // tela. Notificar antes de saber que o pedido avançou anunciaria uma
+            // conferência que não aconteceu.
+            var gravacao = await SalvarAsync();
+            if (gravacao is not NoContentResult) return gravacao;
+
+            if (ehRetirada)
+            {
                 await Notificar("Conferência Concluída", $"Pedido #{id} conferido — pronto para retirada.", "pedido", "Comercial");
                 _ = _emailService.NotificarProntoParaRetiradaAsync(pedido);
             }
             else
             {
-                pedido.Status = "ProntoEntrega";
-                await _context.SaveChangesAsync();
                 await Notificar("Conferência Concluída", $"Pedido #{id} conferido — pronto para roteirização.", "pedido", "Logística");
                 _ = _emailService.NotificarSaiuParaEntregaAsync(pedido);
             }
 
             return NoContent();
+        }
+
+        /// <summary>
+        /// Usuário autenticado, pelo token. A autoria da conferência vem daqui e
+        /// não do corpo da requisição: um <c>UsuarioId</c> enviado pela tela é
+        /// escolhido por quem chama, e a trilha de quem conferiu é justamente o
+        /// que dá valor à conferência.
+        ///
+        /// Recusa quando o token não traz id, em vez de gravar nulo. A política
+        /// padrão já exige autenticação, então token sem id aqui é token
+        /// inválido — e aceitar deixaria a conferência sem autor, que é
+        /// exatamente o registro que ela precisa ser.
+        /// </summary>
+        /// <returns><c>null</c> quando há autor; a resposta 401 a devolver.</returns>
+        private IActionResult? ExigirAutor()
+        {
+            var raw = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                ?? User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+
+            return int.TryParse(raw, out _)
+                ? null
+                : Unauthorized(new { message = "Não foi possível identificar o usuário do token." });
+        }
+
+        /// <summary>Id do usuário do token. Só faz sentido depois de <see cref="ExigirAutor"/>.</summary>
+        private int? UsuarioAutenticadoId()
+        {
+            var raw = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                ?? User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+            return int.TryParse(raw, out var id) ? id : null;
+        }
+
+        /// <summary>
+        /// Grava o pedido traduzindo a corrida de concorrência. Duas pessoas
+        /// concluindo o mesmo pedido ao mesmo tempo é o caso normal do balcão;
+        /// a segunda tem que receber 409, e não uma sobrescrita silenciosa nem
+        /// um 500.
+        /// </summary>
+        private async Task<IActionResult> SalvarAsync()
+        {
+            try
+            {
+                await _context.SaveChangesAsync();
+                return new NoContentResult();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                _context.ChangeTracker.Clear();
+                return Conflict(new
+                {
+                    message = "Outro usuário alterou este pedido agora. Recarregue e tente de novo."
+                });
+            }
+        }
+
+        /// <summary>
+        /// Conferência manual de um item, espelhando <c>itens/{itemId}/separar</c>.
+        /// É o caminho do clique na tela; o bip é o caminho do código de barras.
+        /// </summary>
+        [HttpPut("{id}/itens/{itemId}/conferir")]
+        public async Task<IActionResult> ConferirItem(int id, int itemId)
+        {
+            var semAutor = ExigirAutor();
+            if (semAutor != null) return semAutor;
+            var usuarioId = UsuarioAutenticadoId();
+
+            var item = await _context.ItensPedido
+                .Include(i => i.Pedido)
+                .FirstOrDefaultAsync(i => i.Id == itemId && i.PedidoId == id);
+            if (item?.Pedido == null) return NotFound();
+
+            if (item.Pedido.Status != "EmConferencia" && item.Pedido.Status != "Pendente")
+                return BadRequest(new { message = "O pedido precisa estar em conferência." });
+
+            item.Conferido = !item.Conferido;
+            item.ConferidoPorUsuarioId = item.Conferido ? usuarioId : null;
+
+            var erro = await SalvarAsync();
+            if (erro is not NoContentResult) return erro;
+
+            return Ok(new { conferido = item.Conferido, conferidoPor = item.ConferidoPorUsuarioId });
+        }
+
+        /// <summary>
+        /// Conferência por código de barras.
+        ///
+        /// A resolução é toda do servidor, e isso é o ponto: um leitor de código de
+        /// barras é só um teclado, mas a decisão de qual item ele representa não
+        /// pode ser da tela. Os quatro desfechos são distintos de propósito —
+        /// código que não é do pedido, código duplicado, item já conferido e
+        /// item conferido — e colapsar os dois primeiros em "não encontrado"
+        /// mandaria o operador procurar o produto errado.
+        /// </summary>
+        [HttpPost("{id}/conferir-codigo")]
+        public async Task<IActionResult> ConferirPorCodigo(int id, [FromBody] ConferirPorCodigoDto dto)
+        {
+            var semAutor = ExigirAutor();
+            if (semAutor != null) return semAutor;
+            var usuarioId = UsuarioAutenticadoId();
+
+            // Leitor de código de barras costuma mandar o código com espaços ou
+            // quebras em volta. Comparar o texto cru rejeitaria o bip válido.
+            var codigo = (dto.Codigo ?? string.Empty).Trim();
+
+            var pedido = await _context.Pedidos
+                .Include(p => p.Itens)
+                .FirstOrDefaultAsync(p => p.Id == id);
+            if (pedido == null) return NotFound();
+
+            if (codigo.Length == 0)
+                return BadRequest(new { message = "Código vazio.", situacao = "codigoVazio", codigo });
+
+            if (pedido.Status != "EmConferencia" && pedido.Status != "Pendente")
+                return BadRequest(new { message = "O pedido precisa estar em conferência.", situacao = "statusInvalido" });
+
+            var produtos = await ProdutosDosItens(pedido.Itens);
+
+            // O snapshot do pedido tem precedência; o cadastro do produto é o
+            // reserva para itens criados antes do campo existir. Comparação em
+            // memória de propósito: ILike não existe no provedor InMemory, e a
+            // lista de itens de um pedido é curta o bastante para não justificar
+            // uma consulta por código.
+            var mesmoCodigo = pedido.Itens
+                .Where(i => string.Equals(
+                    (i.CodigoBarras
+                        ?? (produtos.TryGetValue(i.ProdutoId, out var prod) ? prod.CodigoERP : null)
+                        ?? string.Empty).Trim(),
+                    codigo,
+                    StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (mesmoCodigo.Count == 0)
+                return BadRequest(new { message = "Código não pertence a este pedido.", situacao = "foraDoPedido", codigo });
+
+            // CodigoERP não tem índice único, então o mesmo código pode estar em
+            // dois itens do mesmo pedido. Bipar os dois não é conferido: é uma
+            // pergunta para o operador, não uma resposta.
+            if (mesmoCodigo.Count > 1)
+                return Conflict(new
+                {
+                    message = $"Código ambíguo: {mesmoCodigo.Count} itens deste pedido têm o mesmo código.",
+                    situacao = "ambiguo",
+                    codigo,
+                    itens = mesmoCodigo.Select(i => new
+                    {
+                        id = i.Id,
+                        nome = produtos.TryGetValue(i.ProdutoId, out var pa) && pa != null
+                            ? pa.Nome
+                            : $"Item #{i.Id} (produto indisponível)"
+                    }).ToList()
+                });
+
+            var item = mesmoCodigo[0];
+            if (item.Conferido)
+                return Conflict(new
+                {
+                    message = "Item já conferido.",
+                    situacao = "jaConferido",
+                    codigo,
+                    itemId = item.Id,
+                    conferido = true
+                });
+
+            item.Conferido = true;
+            item.ConferidoPorUsuarioId = usuarioId;
+
+            var erro = await SalvarAsync();
+            if (erro is not NoContentResult) return erro;
+
+            return Ok(new
+            {
+                conferido = true,
+                itemId = item.Id,
+                nome = produtos.TryGetValue(item.ProdutoId, out var pn) && pn != null
+                    ? pn.Nome
+                    : $"Item #{item.Id} (produto indisponível)",
+                quantidade = item.Quantidade,
+                codigoBarras = item.CodigoBarras
+            });
         }
 
         [HttpPut("{id}/confirmar-retirada")]

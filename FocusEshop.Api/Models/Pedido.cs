@@ -89,6 +89,15 @@ namespace FocusEshop.Api.Models
 
         public bool LiberadoFinanceiro { get; set; }
 
+        /// <summary>
+        /// Quando a conferência terminou e quem terminou. Um pedido só chega a
+        /// ProntoEntrega por aqui, então é a única prova de que alguém olhou os
+        /// itens de verdade.
+        /// </summary>
+        public DateTime? ConferidoEm { get; set; }
+        public int? ConferidoPorUsuarioId { get; set; }
+        public Usuario? ConferidoPorUsuario { get; set; }
+
         public ICollection<ItemPedido> Itens { get; set; } = new List<ItemPedido>();
         public ICollection<EntregaPedido> EntregaPedidos { get; set; } = new List<EntregaPedido>();
     }
