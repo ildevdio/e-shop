@@ -212,13 +212,14 @@ if (builder.Environment.IsDevelopment())
 
 var app = builder.Build();
 
-if (SenhaMestre.UsandoValorPadrao(builder.Configuration))
+if (!SenhaMestre.EstaConfigurada(builder.Configuration))
 {
     app.Logger.LogWarning(
-        "Nenhuma {Variavel} configurada: o acesso de suporte (POST /api/Auth/validar-senha-mestre) " +
-        "está aceitando a senha padrão embutida no código. Isso é aceitável em desenvolvimento e " +
-        "inaceitável com a API publicada — defina a variável no painel antes de publicar.",
-        SenhaMestre.VariavelAmbiente);
+        "Nenhuma senha mestre configurada: o acesso de suporte " +
+        "(POST /api/Auth/validar-senha-mestre) vai recusar toda senha. " +
+        "Defina a variável {Variavel} (ou a chave {Chave} em appsettings) para " +
+        "habilitá-lo. Não existe senha padrão no código, de propósito.",
+        SenhaMestre.VariavelAmbiente, SenhaMestre.ChaveConfiguracao);
 }
 
 app.UseResponseCompression();

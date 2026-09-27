@@ -159,8 +159,8 @@ namespace FocusEshop.Api.Controllers
         public async Task<IActionResult> ValidarSenhaMestre([FromBody] ValidarSenhaMestreDto request)
         {
             // A senha mestre não é um usuário do banco: existe para dar acesso de
-            // suporte quando ninguém lembra o login. Ver SenhaMestre para a
-            // precedência (MASTER_PASSWORD) e o valor padrão de desenvolvimento.
+            // suporte quando ninguém lembra o login. Ver SenhaMestre — não há
+            // valor padrão no código, e sem configuração este endpoint recusa.
             if (!SenhaMestre.Corresponde(request.Senha, _configuration))
                 return Unauthorized(new { message = "Senha mestre inválida." });
 

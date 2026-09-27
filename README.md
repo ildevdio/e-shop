@@ -60,14 +60,36 @@ dotnet ef database update   # aplica as migrations
 
 A API sobe em `http://localhost:5050` (Swagger em `/swagger`).
 
-Variáveis de ambiente (opcionais em desenvolvimento; o `appsettings.json` já tem padrões):
+Variáveis de ambiente (as obrigatórias não têm padrão; veja 2.1):
 
-| Variável             | Padrão (dev)                          |
-| -------------------- | ------------------------------------- |
-| `DB_CONNECTION_STRING` | `Host=localhost;Port=5432;Database=focus_eshop_db;Username=postgres;Password=***REMOVED***` |
-| `JWT_KEY`            | chave de desenvolvimento              |
-| `CORS_ORIGINS`       | `http://localhost:5173`               |
-| `MASTER_PASSWORD`    | senha mestre de suporte (padrão embutido: `***REMOVED***`) |
+| Variável             | Origem em desenvolvimento                     |
+| -------------------- | --------------------------------------------- |
+| `DB_CONNECTION_STRING` | `FocusEshop.Api/.env`                       |
+| `JWT_KEY`            | `FocusEshop.Api/.env`                          |
+| `CORS_ORIGINS`       | `FocusEshop.Api/.env`                          |
+| `MASTER_PASSWORD`    | `FocusEshop.Api/.env` (habilita o acesso de suporte) |
+
+### 2.1 Onde ficam os segredos
+
+**`FocusEshop.Api/appsettings.json` é versionado e não pode conter segredo** — só
+padrões sem risco (`Jwt:Issuer`, `Jwt:Audience`, `Cors`, `Logging`). Tudo que é
+chave ou senha vem devariable de ambiente:
+
+| Onde | Secretos | Vai para o git? |
+| ---- | -------- | --------------- |
+| `FocusEshop.Api/.env` | `JWT_KEY`, `DB_CONNECTION_STRING`, `MASTER_PASSWORD`, `CORS_ORIGINS` | não (`.gitignore` + `.dockerignore`) |
+| Painel da Render | `JWT_KEY`, `MASTER_PASSWORD`, `DB_CONNECTION_STRING`, `CORS_ORIGINS` | não |
+| `FocusEshop.Api/appsettings.json` | nada | sim, só padrões |
+
+Sem `JWT_KEY` nem `DB_CONNECTION_STRING` a API **não sobe** (falha na
+inicialização, de propósito). Sem `MASTER_PASSWORD` o acesso de suporte é que
+fica indisponível — **não existe senha padrão no código**, porque o repositório é
+público e esta rota emite sessão `AdminMaster`.
+
+O `.env` do backend é lido por `Program.cs` na inicialização e vale apenas se a
+API for chamada com `FocusEshop.Api` como pasta de trabalho (`cd FocusEshop.Api`
+antes de `dotnet run`, ou o botão de play do IDE). Fora disso, defina as
+variáveis no shell.
 
 ### 3. Frontend
 
@@ -103,7 +125,7 @@ Variáveis de ambiente do frontend (arquivo `FocusEshop.Ui/.env`):
 
 ## Deploy
 
-- **API**: definida em `render.yaml` — serviço web `focus-eshop-api` (Dockerfile em `FocusEshop.Api/Dockerfile`) com banco PostgreSQL gerenciado `focus-eshop-db`. Variáveis `JWT_KEY` e `MASTER_PASSWORD` devem ser definidas no painel da Render.
+- **API**: definida em `render.yaml` — serviço web `focus-eshop-api` (Dockerfile em `FocusEshop.Api/Dockerfile`) com banco PostgreSQL gerenciado `focus-eshop-db`. Variáveis `JWT_KEY` e `MASTER_PASSWORD` devem vir de variável de ambiente (ver 2.1).
 - **Frontend**: hospedado na Vercel (`https://focus-eshop.vercel.app`), origem permitida no CORS da API.
 
 ## Estrutura de pastas

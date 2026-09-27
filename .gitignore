@@ -4,9 +4,15 @@
 .env.development
 .env.production
 
-# Ignorar configurações com segredos
-appsettings.json
-appsettings.*.json
+# Ignorar configurações com segredos.
+#
+# appsettings.json É versionado e NÃO pode conter segredo: só padrões sem
+# risco (Jwt:Issuer, Jwt:Audience, Cors, Logging). Quem precisa de Jwt:Key,
+# MasterPassword ou da connection string usa variável de ambiente ou
+# FocusEshop.Api/.env, que já está no .gitignore e no .dockerignore.
+appsettings.Local.json
+appsettings.*.Local.json
+appsettings.Production.json
 
 # Ignorar docker-compose com credenciais
 docker-compose.yml
@@ -21,6 +27,9 @@ build/
 # Ignorar pastas compiladas do .NET (Backend)
 [Bb]in/
 [Oo]bj/
+out/
+publish/
+artifacts/
 *.user
 *.userosscache
 *.suo
