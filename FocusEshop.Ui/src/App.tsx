@@ -28,6 +28,7 @@ import Separacao from './pages/Separacao';
 import Logistica from './pages/Logistica';
 import Entregas from './pages/Entregas';
 import Conferencia from './pages/Conferencia';
+import Impressao from './pages/Impressao';
 import Financeiro from './pages/Financeiro';
 import Links from './pages/Links';
 import RedirectLink from './pages/RedirectLink';
@@ -146,6 +147,7 @@ function App() {
           <Route path="logistica" element={<Logistica />} />
 
           <Route path="conferencia" element={<Conferencia />} />
+          <Route path="impressao" element={<Impressao />} />
           <Route path="entregas" element={<Entregas />} />
           <Route path="financeiro" element={<Financeiro />} />
         </Route>

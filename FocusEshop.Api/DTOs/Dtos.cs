@@ -773,4 +773,47 @@ namespace FocusEshop.Api.DTOs
         public DateTime DataCriacao { get; set; }
         public DateTime DataAtualizacao { get; set; }
     }
+    // ---------- Impressao / etiquetas ----------
+
+    /// <summary>
+    /// Pedido de emissão de etiquetas.
+    ///
+    /// Sem <c>ModeloId</c> o servidor escolhe o modelo padrão do tipo. Com ele,
+    /// o modelo precisa ser do mesmo tipo - pedir etiqueta de expedição em um
+    /// modelo de produto produziria uma etiqueta sem o endereço do cliente.
+    /// </summary>
+    public class EmitirEtiquetasDto
+    {
+        public int PedidoId { get; set; }
+
+        /// <summary>Expedicao ou Produto.</summary>
+        public string Tipo { get; set; } = "Produto";
+
+        /// <summary>Modelo de etiqueta. Vazio usa o padrão do tipo.</summary>
+        public int? ModeloId { get; set; }
+
+        /// <summary>Restringe a um item específico. Vazio emite para todos.</summary>
+        public List<int>? ItemIds { get; set; }
+    }
+
+    public class ReimprimirEtiquetaDto
+    {
+        /// <summary>
+        /// Por que reimprimir. Obrigatório: as duas etiquetas do mesmo item são
+        /// indistinguíveis no papel, e sem o motivo nobody consegue dizer depois
+        /// qual delas foi colada na caixa.
+        /// </summary>
+        public string Motivo { get; set; } = string.Empty;
+    }
+
+    /// <summary>Agente registrando o retorno da impressora.</summary>
+    public class ConcluirImpressaoDto
+    {
+        public string? Impressora { get; set; }
+    }
+
+    public class FalharImpressaoDto
+    {
+        public string Erro { get; set; } = string.Empty;
+    }
 }

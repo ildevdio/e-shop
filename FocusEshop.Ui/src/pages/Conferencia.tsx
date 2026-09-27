@@ -1,14 +1,21 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  QrCode, CheckCircle2, ArrowLeft, Package, Hand, AlertTriangle, Barcode, XCircle
+  QrCode, CheckCircle2, ArrowLeft, Package, Hand, AlertTriangle, Barcode, XCircle, Printer
 } from 'lucide-react';
 import {
   conferenciaService,
   ErroConferencia,
   type Pedido,
 } from '../services/conferenciaService';
+import {
+  impressaoService,
+  ErroImpressao,
+  type TipoEtiqueta,
+  type TrabalhoImpressao,
+} from '../services/impressaoService';
 import { pedidoService } from '../services/pedidoService';
 import PageHeader from '../components/PageHeader';
+import EtiquetaImpressao from './EtiquetaImpressao';
 
 interface ItemConferencia {
   id: number;
@@ -56,6 +63,14 @@ export default function Conferencia() {
   const [bipando, setBipando] = useState(false);
   const [finalizando, setFinalizando] = useState(false);
   const [erroFinalizar, setErroFinalizar] = useState<string | null>(null);
+
+  // Etiquetas. O pedido conferido é o momento em que a etiqueta sai: depois
+  // disso o produto vai para a caixa, e papel já impresso não se corrige.
+  const [emitindo, setEmitindo] = useState<TipoEtiqueta | null>(null);
+  const [erroEtiqueta, setErroEtiqueta] = useState<string | null>(null);
+  const [itensSemProduto, setItensSemProduto] = useState<number[]>([]);
+  const [emitidos, setEmitidos] = useState<TrabalhoImpressao[]>([]);
+  const [trabalhoAberto, setTrabalhoAberto] = useState<number | null>(null);
 
   // O leitor de código de barras é um teclado que digita e dá Enter. O campo
   // precisa estar sempre focado, senão o operador bipa e nada acontece — e o
@@ -199,9 +214,44 @@ export default function Conferencia() {
     await carregar();
   };
 
+  /**
+   * Emite as etiquetas do pedido conferido.
+   *
+   * O servidor recusa antes de gravar quando algum item está sem produto no
+   * cadastro, e devolve a lista dos itens ofensivos. A tela mostra essa lista em
+   * vez de um "erro ao emitir": sem saber *qual* item, o conferente não tem como
+   * corrigir nada. Emitir assim mesmo produziria etiqueta com código, preço e
+   * peso e sem nome — uma etiqueta que ele não consegue casar com nada.
+   */
+  const emitirEtiquetas = async (tipo: TipoEtiqueta) => {
+    if (!pedidoSelecionado) return;
+    setEmitindo(tipo);
+    setErroEtiqueta(null);
+    setItensSemProduto([]);
+
+    try {
+      const resposta = await impressaoService.emitir(pedidoSelecionado.id, tipo);
+      setEmitidos(resposta.trabalhos);
+      if (resposta.trabalhos.length > 0) setTrabalhoAberto(resposta.trabalhos[0].id);
+    } catch (erro) {
+      if (erro instanceof ErroImpressao) {
+        setErroEtiqueta(erro.message);
+        if (erro.situacao === 'produtoInexistente') {
+          setItensSemProduto(erro.itens.map(i => i.id));
+        }
+      } else {
+        setErroEtiqueta('Não foi possível emitir as etiquetas.');
+      }
+    } finally {
+      setEmitindo(null);
+    }
+  };
+
   const voltarParaLista = () => {
     setTelaAtiva('lista');
     setPedidoSelecionado(null);
+    setTrabalhoAberto(null);
+    setEmitidos([]);
   };
 
   if (telaAtiva === 'lista') {
@@ -325,6 +375,18 @@ export default function Conferencia() {
   }
 
   if (telaAtiva === 'conferencia' && pedidoSelecionado) {
+    // A visualização da etiqueta ocupa a tela inteira: no celular, dividir a
+    // atenção entre o documento de impressão e a lista de itens é como o
+    // operador manda a etiqueta da caixa errada.
+    if (trabalhoAberto !== null) {
+      return (
+        <EtiquetaImpressao
+          trabalhoId={trabalhoAberto}
+          onVoltar={() => setTrabalhoAberto(null)}
+        />
+      );
+    }
+
     const totalItens = itensConferencia.length;
     const itensConferidos = itensConferencia.filter(i => i.conferido).length;
     const progresso = totalItens > 0 ? (itensConferidos / totalItens) * 100 : 0;
@@ -456,6 +518,78 @@ export default function Conferencia() {
             <span>{erroFinalizar}</span>
           </div>
         )}
+
+        {/* PASSO 6 — ETIQUETAS */}
+        <div className="bg-white rounded-2xl p-5 shadow-sm ring-1 ring-gray-100/50 space-y-3">
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 bg-gray-100 px-2.5 py-1 rounded-full">Passo 6 de 6</span>
+            <span className="text-sm font-semibold text-gray-600 flex items-center gap-1.5">
+              <Printer size={14} /> Etiquetas
+            </span>
+          </div>
+          <p className="text-xs text-gray-400">
+            Emitir de novo não duplica — o servidor devolve o mesmo trabalho. Para
+            imprimir outra vez, use a fila de etiquetas, onde a reimpressão pede
+            motivo.
+          </p>
+          {/* O recorte acima descreve o que a tela FAZ, e não uma obrigação da
+              conferência. Estes botões ficam disponíveis mesmo com itens em
+              aberto, e o servidor não recusa emitir etiqueta de item não
+              conferido: a etiqueta é o que vai colado na caixa, e obrigar o
+              operador a esperar a conferência inteira atrasa a separação sem
+              impedir erro nenhum. A pergunta "a etiqueta deve só sair depois
+              de todos os itens conferidos?" é decisão do balcão, e está
+              pendente. Se a resposta for sim, a trava tem de entrar no
+              servidor — travar só na tela não impede ninguém de chamar a API. */}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              onClick={() => emitirEtiquetas('Expedicao')}
+              disabled={emitindo !== null}
+              className="px-4 py-3 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
+              <Package size={16} />
+              {emitindo === 'Expedicao' ? 'Emitindo...' : 'Etiqueta da caixa'}
+            </button>
+            <button
+              onClick={() => emitirEtiquetas('Produto')}
+              disabled={emitindo !== null}
+              className="px-4 py-3 rounded-xl bg-gray-100 text-gray-700 text-sm font-semibold hover:bg-gray-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
+              <Barcode size={16} />
+              {emitindo === 'Produto' ? 'Emitindo...' : `Etiquetas dos itens (${totalItens})`}
+            </button>
+          </div>
+
+          {emitidos.length > 0 && (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {emitidos.map(t => (
+                <button
+                  key={t.id}
+                  onClick={() => setTrabalhoAberto(t.id)}
+                  className="text-[11px] font-medium px-2.5 py-1.5 rounded-full bg-emerald-50 text-emerald-800 hover:bg-emerald-100 transition-colors flex items-center gap-1"
+                >
+                  <Printer size={11} /> etiqueta #{t.id} · item {t.itemPedidoId}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {erroEtiqueta && (
+            <div role="alert" className="flex items-start gap-2 text-sm px-4 py-3 rounded-xl bg-red-50 text-red-800">
+              <XCircle size={16} className="mt-0.5 shrink-0" />
+              <div className="space-y-1">
+                <p>{erroEtiqueta}</p>
+                {itensSemProduto.length > 0 && (
+                  <p className="text-xs">
+                    Itens: {itensSemProduto.join(', ')}. Corrija o cadastro do produto e
+                    emita de novo.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
 
         <button
           onClick={finalizarConferencia}

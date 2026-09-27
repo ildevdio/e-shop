@@ -74,6 +74,19 @@ namespace FocusEshop.Api.Data
 
         public DbSet<Banner> Banners { get; set; }
 
+        /// <summary>
+        /// Geometria das etiquetas. Não recebe filtro global por empresa de
+        /// propósito: os modelos são catálogo de forma, não dado de loja. Um
+        /// filtro aqui faria cada filial manter uma cópia da mesma geometria de
+        /// rolo, e a primeira vez que alguém ajustasse a margem de um rolo na
+        /// matriz as filiais continuariam imprimindo com a margem antiga sem
+        /// nenhum aviso. O registro carrega <c>EmpresaId</c> mesmo assim, para
+        /// que uma loja possa ter um rolo próprio quando precisar.
+        /// </summary>
+        public DbSet<EtiquetaModelo> ModelosEtiqueta { get; set; }
+
+        public DbSet<ImpressaoJob> TrabalhosImpressao { get; set; }
+
         public override int SaveChanges()
         {
             AplicarEmpresa();
@@ -149,6 +162,8 @@ namespace FocusEshop.Api.Data
 
             modelBuilder.Entity<Banner>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
 
+            modelBuilder.Entity<ImpressaoJob>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
+
             modelBuilder.Entity<UsuarioSetor>()
                 .HasKey(us => new { us.UsuarioId, us.SetorId });
 
@@ -215,6 +230,60 @@ namespace FocusEshop.Api.Data
             modelBuilder.Entity<Pedido>()
                 .Property(p => p.Status)
                 .IsConcurrencyToken();
+
+            // A fila de impressão tem o mesmo problema da conferência e a mesma
+            // solução. Um agente de impressão puxando o próximo trabalho e o
+            // operador clicando em "já imprimi" ao mesmo tempo é o caso normal,
+            // não o exótico. Sem token, o segundo SaveChanges sobrescreve o
+            // primeiro e o trabalho reaparece na fila depois de já ter saído -
+            // a fila imprime a mesma etiqueta duas vezes, que é o defeito que o
+            // registro existe para evitar.
+            modelBuilder.Entity<ImpressaoJob>()
+                .Property(j => j.Status)
+                .IsConcurrencyToken();
+
+            modelBuilder.Entity<ImpressaoJob>()
+                .HasOne(j => j.SolicitadoPorUsuario)
+                .WithMany()
+                .HasForeignKey(j => j.SolicitadoPorUsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<ImpressaoJob>()
+                .HasOne(j => j.Pedido)
+                .WithMany()
+                .HasForeignKey(j => j.PedidoId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<ImpressaoJob>()
+                .HasOne(j => j.ItemPedido)
+                .WithMany()
+                .HasForeignKey(j => j.ItemPedidoId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<ImpressaoJob>()
+                .HasOne(j => j.EtiquetaModelo)
+                .WithMany()
+                .HasForeignKey(j => j.EtiquetaModeloId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<ImpressaoJob>()
+                .HasIndex(j => j.Status);
+
+            modelBuilder.Entity<ImpressaoJob>()
+                .HasIndex(j => new { j.EmpresaId, j.PedidoId });
+
+            // Uma emissão normal por item e modelo. O filtro é o que faz a
+            // reimpressão continuar possível: como o índice só cobre as linhas
+            // de emissão normal, pedir a segunda etiqueta é erro de banco de
+            // dados - e pedir a reimpressão, que tem ReimpressaoDeJobId
+            // preenchido, continua valendo.
+            modelBuilder.Entity<ImpressaoJob>()
+                .HasIndex(j => new { j.EmpresaId, j.ItemPedidoId, j.EtiquetaModeloId })
+                .IsUnique()
+                .HasFilter("\"ReimpressaoDeJobId\" IS NULL");
+
+            modelBuilder.Entity<EtiquetaModelo>()
+                .HasIndex(m => new { m.EmpresaId, m.Tipo, m.Padrao });
 
             modelBuilder.Entity<Mensagem>()
                 .HasOne(m => m.UsuarioRemetente)
@@ -486,6 +555,48 @@ namespace FocusEshop.Api.Data
             );
 
             // Seed: Bots padrão (por empresa)
+            // Modelos de etiqueta. EmpresaId 0 significa "catálogo comum":
+            // <c>EtiquetaModelo</c> não tem filtro por tenant de propósito, e a
+            // resolução prefere o modelo da loja quando existe, caindo no comum.
+            // Sem esse caminho, uma loja nova nasceria sem nenhuma geometria e a
+            // conferência não teria como fechar.
+            //
+            // Atenção ao editar esta lista: <c>AplicarEmpresa</c> troca
+            // <c>EmpresaId == 0</c> pelo tenant atual em toda entidade nova. Num
+            // modelo de etiqueta, 0 não é "sem dono" e sim "catálogo comum", e
+            // essa troca transformaria uma geometria compartilhada em cópia
+            // exclusiva da loja que a criou - que é exatamente o que o filtro
+            // ausente acima existe para evitar. Semente não passa por
+            // <c>SaveChanges</c>, então estas quatro linhas não são afetadas; o
+            // que precisa de cuidado é qualquer código que grave um
+            // <c>EtiquetaModelo</c> em tempo de execução.
+            modelBuilder.Entity<EtiquetaModelo>().HasData(
+                new EtiquetaModelo
+                {
+                    Id = 1, EmpresaId = 0, Nome = "Expedição A4", Tipo = "Expedicao",
+                    LarguraMm = 210m, AlturaMm = 297m, MargemMm = 5m, AlturaLinhaMm = 5m,
+                    TamanhoFonteMm = 3m, Dpi = 203, Ativo = true, Padrao = false
+                },
+                new EtiquetaModelo
+                {
+                    Id = 2, EmpresaId = 0, Nome = "Expedição 100×150", Tipo = "Expedicao",
+                    LarguraMm = 100m, AlturaMm = 150m, MargemMm = 2m, AlturaLinhaMm = 4m,
+                    TamanhoFonteMm = 2.5m, Dpi = 203, Ativo = true, Padrao = true
+                },
+                new EtiquetaModelo
+                {
+                    Id = 3, EmpresaId = 0, Nome = "Produto 80mm", Tipo = "Produto",
+                    LarguraMm = 80m, AlturaMm = 40m, MargemMm = 2m, AlturaLinhaMm = 3.5m,
+                    TamanhoFonteMm = 2.5m, Dpi = 203, Ativo = true, Padrao = true
+                },
+                new EtiquetaModelo
+                {
+                    Id = 4, EmpresaId = 0, Nome = "Produto 58mm", Tipo = "Produto",
+                    LarguraMm = 58m, AlturaMm = 40m, MargemMm = 1.5m, AlturaLinhaMm = 3.2m,
+                    TamanhoFonteMm = 2m, Dpi = 203, Ativo = true, Padrao = false
+                }
+            );
+
             modelBuilder.Entity<BotConfig>().HasData(
                 new BotConfig { Id = 1, EmpresaId = 1, Nome = "Saudação", TipoTrigger = "Saudacao", ValorTrigger = "", TipoReacao = "Texto", TextoResposta = "Olá {nome}! 👋 Sou o assistente virtual do {empresa}. Posso te ajudar com preços, produtos, estoque e status de pedidos. 😊", AcaoBot = "Responder", Ordem = 1, Ativo = true },
                 new BotConfig { Id = 2, EmpresaId = 1, Nome = "Menu de opções", TipoTrigger = "Menu", ValorTrigger = "", TipoReacao = "Menu", TextoResposta = "", AcaoBot = "Responder", Ordem = 2, Ativo = true },

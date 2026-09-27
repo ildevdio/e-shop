@@ -49,6 +49,18 @@ builder.Services.AddScoped<FocusEshop.Api.Services.ChatbotService>();
 builder.Services.AddScoped<FocusEshop.Api.Services.GoogleMapsService>();
 builder.Services.AddScoped<FocusEshop.Api.Services.IFreteService, FocusEshop.Api.Services.FreteService>();
 builder.Services.AddScoped<FocusEshop.Api.Services.IPrecificacaoService, FocusEshop.Api.Services.PrecificacaoService>();
+
+// Etiquetas: layout por interface, os tres renderizadores como IEnumerable.
+//
+// Resolver por Formato dentro do controller, e nao por posicao na lista, e
+// deliberado. A ordem de registro no container e detalhe de implementacao: se o
+// controller dependesse dela, acrescentar um quarto renderer no meio da lista
+// trocaria html por zpl silenciosamente - sem erro de compilacao e sem erro em
+// tempo de execucao, apenas etiqueta errada saindo na impressora.
+builder.Services.AddScoped<FocusEshop.Api.Services.Etiquetas.IEtiquetaLayoutService, FocusEshop.Api.Services.Etiquetas.EtiquetaLayoutService>();
+builder.Services.AddScoped<FocusEshop.Api.Services.Etiquetas.IEtiquetaRenderer, FocusEshop.Api.Services.Etiquetas.EtiquetaHtmlRenderer>();
+builder.Services.AddScoped<FocusEshop.Api.Services.Etiquetas.IEtiquetaRenderer, FocusEshop.Api.Services.Etiquetas.EtiquetaEscPosRenderer>();
+builder.Services.AddScoped<FocusEshop.Api.Services.Etiquetas.IEtiquetaRenderer, FocusEshop.Api.Services.Etiquetas.EtiquetaZplRenderer>();
 builder.Services.AddHostedService<FocusEshop.Api.Services.CarrinhoAbandonadoService>();
 builder.Services.AddHttpClient();
 

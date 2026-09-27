@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   Home, Settings, MessageSquare, Package, Map, CheckSquare, Truck,
-  Bell, Users, Contact, ClipboardList, Wheat, BookOpen, ShieldCheck, Building2, X, BadgePercent, Tag, BarChart3, MapPin,
+  Bell, Users, Contact, ClipboardList, Wheat, BookOpen, ShieldCheck, Building2, X, BadgePercent, Tag, BarChart3, MapPin, Printer,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import GrainPattern from './GrainPattern';
@@ -71,6 +71,12 @@ export default function Sidebar({ role, setores, usuarioId, className }: Sidebar
 
   if ((isAdmin || hasSetor('Separação')) && separacaoAtiva) sectorNav.push({ icon: Package, label: 'Separação', path: '/separacao' });
   if ((isAdmin || hasSetor('Conferência')) && conferenciaAtiva) sectorNav.push({ icon: CheckSquare, label: 'Conferência', path: '/conferencia' });
+  // A fila de etiquetas é de quem etiqueta: quem separa e quem confere. Sem ela
+  // o conferente emitiria a etiqueta direto do modal e não haveria onde ver o
+  // que já saiu, o que está pendente e o que precisa de reimpressão.
+  if (isAdmin || hasSetor('Conferência') || hasSetor('Separação')) {
+    sectorNav.push({ icon: Printer, label: 'Etiquetas', path: '/impressao' });
+  }
   if ((isAdmin || hasSetor('Logística')) && usarRotas) {
     sectorNav.push(
       { icon: Map, label: 'Logística', path: '/logistica' },
