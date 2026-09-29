@@ -23,6 +23,8 @@ function cotacao(over: Partial<Cotacao> = {}): Cotacao {
     mensagemCupom: null,
     valorFinal: 110,
     pesoTotal: 1,
+    troco: null,
+    trocoErro: null,
     avisos: [],
     ...over,
   };

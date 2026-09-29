@@ -753,6 +753,29 @@ export default function Tabela() {
   const [tipoEntrega, setTipoEntrega] = useState<'Entrega' | 'Retirada'>('Entrega');
   const [tipoRota, setTipoRota] = useState<TipoRota>('Ida');
   const [pagamento, setPagamento] = useState('');
+
+  /**
+   * O cliente só mexe no valor entregue quando quer troco. O interruptor
+   * existe porque um campo vazio significaria "paga o exato" e "não pensou no
+   * assunto" ao mesmo tempo, e o pedido não teria como registrar qual dos dois
+   * foi.
+   */
+  const [precisaTroco, setPrecisaTroco] = useState(false);
+  const [valorEntregue, setValorEntregue] = useState('');
+
+  /**
+   * O número que vai para a cotação e para o pedido. Vem do texto digitado com
+   * vírgula trocada por ponto, que é como o resto das telas do projeto trata
+   * dinheiro. Vazio vira `undefined`, nunca `0`: zero é um valor declarado -
+   * e recusado, porque é menor que qualquer total - enquanto `undefined` é
+   * "não informado", que é o caso normal de quem paga o exato.
+   */
+  const valorEntregueNumero = useMemo(() => {
+    const limpo = valorEntregue.replace(',', '.').trim();
+    if (!limpo) return undefined;
+    const n = Number(limpo);
+    return Number.isFinite(n) ? n : undefined;
+  }, [valorEntregue]);
   const [enviando, setEnviando] = useState(false);
   const [pedidoCriado, setPedidoCriado] = useState(false);
   const [buscandoCEP, setBuscandoCEP] = useState(false);
@@ -1322,6 +1345,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
       pagamento: pagamento || undefined,
       itens,
       codigoCupom: cupomAplicado || undefined,
+      valorRecebido: precisaTroco ? valorEntregueNumero : undefined,
     });
     setEnviando(false);
     if (!pedido) return;
@@ -1330,6 +1354,8 @@ const salvarCarrinhoRef = useRef<number | null>(null);
     setTipoEntrega('Entrega');
     setTipoRota('Ida');
     setPagamento('');
+    setPrecisaTroco(false);
+    setValorEntregue('');
     setCodigoCupom('');
     setCupomAplicado('');
     setErroCupom('');
@@ -1358,6 +1384,8 @@ const salvarCarrinhoRef = useRef<number | null>(null);
       cep: solicitante.cep,
       codigoCupom: cupomAplicado || undefined,
       cpfCnpj: solicitante.cpfCnpj || undefined,
+      pagamento: pagamento || undefined,
+      valorRecebido: precisaTroco ? valorEntregueNumero : undefined,
     });
     setCarregandoCotacao(false);
     if (resultado.ok) {
@@ -1368,7 +1396,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
       setCotacao(null);
       setFreteBloqueado(resultado.freteBloqueado);
     }
-  }, [carrinho, tipoEntrega, tipoRota, solicitante.cep, solicitante.cpfCnpj, cupomAplicado]);
+  }, [carrinho, tipoEntrega, tipoRota, solicitante.cep, solicitante.cpfCnpj, cupomAplicado, pagamento, precisaTroco, valorEntregueNumero]);
 
   // Recalcula sempre que o pedido muda. É o que garante que a tela e a cobrança
   // nunca divirjam.
@@ -2262,6 +2290,52 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                         O vencimento do boleto será definido após análise e confirmação do pedido pela nossa equipe.
                       </p>
                     )}
+
+                    {pagamento === 'Dinheiro' && (
+                      <div className="mt-3 rounded-xl border border-ecom-border p-3">
+                        <label className="flex items-center gap-2 text-sm text-ecom-text cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={precisaTroco}
+                            onChange={e => { setPrecisaTroco(e.target.checked); if (!e.target.checked) setValorEntregue(''); }}
+                            className="w-4 h-4 accent-ecom-text"
+                          />
+                          Vou pagar com troco
+                        </label>
+
+                        {precisaTroco && (
+                          <div className="mt-3">
+                            <label className="text-xs text-ecom-muted block mb-1">
+                              Com quanto vai pagar?
+                            </label>
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              value={valorEntregue}
+                              onChange={e => setValorEntregue(e.target.value)}
+                              placeholder="Ex.: 50,00"
+                              className="w-full bg-ecom-card p-3 outline-none text-base transition-colors border border-ecom-border rounded-xl focus:border-ecom-text"
+                            />
+
+                            {/*
+                              O troco que aparece aqui é o que o servidor
+                              calculou, e não a subtração feita nesta tela. Se
+                              divergirem, o cliente lê uma nota e o motorista
+                              leva outra - e o motorista é quem está com o
+                              troco na mão.
+                            */}
+                            {cotacao?.troco != null && (
+                              <p className="mt-2 text-sm text-emerald-600 font-semibold">
+                                Levamos R$ {cotacao.troco.toFixed(2)} de troco
+                              </p>
+                            )}
+                            {cotacao?.trocoErro && (
+                              <p className="mt-2 text-sm text-red-600">{cotacao.trocoErro}</p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {/* Endereço */}
@@ -2342,7 +2416,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                     </div>
                   )}
 
-                  <button onClick={finalizarPedido} disabled={!solicitante.nome.trim() || !solicitante.cpfCnpj.replace(/\D/g, '') || (tipoEntrega === 'Entrega' && !solicitante.logradouro.trim()) || enviando || freteBloqueado} className={`w-full py-4 font-bold text-lg transition-colors shadow-md ${ds.botaoClasse} ${solicitante.nome.trim() && solicitante.cpfCnpj.replace(/\D/g, '') && (tipoEntrega === 'Retirada' || solicitante.logradouro.trim()) && !enviando && !freteBloqueado ? primaryBg : 'bg-ecom-fill text-ecom-muted cursor-not-allowed'}`}>
+                  <button onClick={finalizarPedido} disabled={!solicitante.nome.trim() || !solicitante.cpfCnpj.replace(/\D/g, '') || (tipoEntrega === 'Entrega' && !solicitante.logradouro.trim()) || enviando || freteBloqueado || !!cotacao?.trocoErro} className={`w-full py-4 font-bold text-lg transition-colors shadow-md ${ds.botaoClasse} ${solicitante.nome.trim() && solicitante.cpfCnpj.replace(/\D/g, '') && (tipoEntrega === 'Retirada' || solicitante.logradouro.trim()) && !enviando && !freteBloqueado && !cotacao?.trocoErro ? primaryBg : 'bg-ecom-fill text-ecom-muted cursor-not-allowed'}`}>
                     {enviando ? 'Enviando...' : freteBloqueado ? 'Informe um CEP com entrega disponível' : 'Confirmar Pedido'}
                   </button>
                   </div>

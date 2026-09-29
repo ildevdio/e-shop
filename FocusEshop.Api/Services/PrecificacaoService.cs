@@ -23,6 +23,22 @@ namespace FocusEshop.Api.Services
         public int? ClienteId { get; set; }
 
         /// <summary>
+        /// Quanto o cliente disse que vai entregar em dinheiro. Entra para que a
+        /// cotação devolva o troco, e não para que a tela calcule por conta
+        /// própria: a prévia do troco e o troco gravado no pedido têm de sair
+        /// do mesmo cálculo, senão o cliente vê uma nota e o motorista leva
+        /// outra.
+        /// </summary>
+        public decimal? ValorRecebido { get; set; }
+
+        /// <summary>
+        /// Forma de pagamento escolhida. Vem porque o troco só existe para
+        /// dinheiro - sem isso a prévia mostraria troco num pedido pago no
+        /// cartão, que é um número que não significa nada.
+        /// </summary>
+        public string? Pagamento { get; set; }
+
+        /// <summary>
         /// Consome um uso do cupom. Só a criação do pedido faz isso; a prévia e a
         /// cotação apenas simulam, para não queimar um uso a cada carregamento da tela.
         /// </summary>
@@ -114,6 +130,22 @@ namespace FocusEshop.Api.Services
 
         public decimal ValorFinal { get; set; }
         public decimal PesoTotal { get; set; }
+
+        /// <summary>
+        /// Troco para o valor informado em dinheiro, ou nulo quando não há valor
+        /// informado ou quando ele é inválido. Vem sempre do
+        /// <see cref="PagamentoTroco"/>, nunca de conta feita na tela.
+        /// </summary>
+        public decimal? Troco { get; set; }
+
+        /// <summary>
+        /// Motivo de o troco não ter sido calculado. Fica separado de
+        /// <see cref="Erros"/> de propósito: um valor digitado pela metade não
+        /// invalida a cotação, e se entrasse em <c>Erros</c> o carrinho
+        /// inteiro apareceria como inválido no meio da digitação. A criação do
+        /// pedido recusa sim, com 400.
+        /// </summary>
+        public string? TrocoErro { get; set; }
 
         /// <summary>Recalculos o valor final. Chamado depois de qualquer ajuste manual.</summary>
         public void Recalcular() => ValorFinal = Subtotal + TaxaEmbalagem + ValorFrete - Desconto;
@@ -265,6 +297,14 @@ namespace FocusEshop.Api.Services
                 cotacao.Desconto = cotacao.Subtotal + cotacao.TaxaEmbalagem + cotacao.ValorFrete;
                 cotacao.Recalcular();
             }
+
+            // Depois do fechamento, porque o troco é a diferença para o total e o
+            // total só está fechado aqui. Falha de troco não entra em Erros: a
+            // cotação continua valendo e a tela mostra o motivo no campo, senão
+            // digitar "5" num total de 26,99 derrubaria o carrinho inteiro.
+            var troco = PagamentoTroco.Calcular(requisicao.ValorRecebido, requisicao.Pagamento, cotacao.ValorFinal);
+            cotacao.Troco = troco.Valido && troco.ValorRecebido.HasValue ? troco.Troco : null;
+            cotacao.TrocoErro = troco.Erro;
 
             return cotacao;
         }

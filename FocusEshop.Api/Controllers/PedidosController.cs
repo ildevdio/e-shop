@@ -224,7 +224,9 @@ namespace FocusEshop.Api.Controllers
                 Cep = dto.Cep,
                 CodigoCupom = dto.CodigoCupom,
                 CpfCnpj = dto.CpfCnpj,
-                ClienteId = dto.ClienteId
+                ClienteId = dto.ClienteId,
+                ValorRecebido = dto.ValorRecebido,
+                Pagamento = dto.Pagamento
             });
 
             if (!cotacao.Ok)
@@ -294,7 +296,7 @@ namespace FocusEshop.Api.Controllers
                     return BadRequest(new { message = erroBaixa });
                 }
 
-                var pedido = await CriarPedido(
+                var (pedido, erroTroco) = await CriarPedido(
                     dto.ClienteId,
                     null,
                     null,
@@ -314,7 +316,15 @@ namespace FocusEshop.Api.Controllers
                     status: statusInicial,
                     observacao: dto.Observacao,
                     tipoRota: cotacao.TipoRota,
-                    valorFrete: cotacao.ValorFreteBruto);
+                    valorFrete: cotacao.ValorFreteBruto,
+                    valorRecebido: dto.ValorRecebido,
+                    recebidoPorUsuarioId: UsuarioAutenticadoId());
+
+                if (pedido == null)
+                {
+                    await transacao.RollbackAsync();
+                    return BadRequest(new { message = erroTroco });
+                }
 
                 await transacao.CommitAsync();
 
@@ -410,7 +420,7 @@ namespace FocusEshop.Api.Controllers
                     return BadRequest(new { message = erroBaixa });
                 }
 
-                var pedido = await CriarPedido(
+                var (pedido, erroTroco) = await CriarPedido(
                     clienteId,
                     dto.SolicitanteNome,
                     dto.SolicitanteTelefone,
@@ -440,7 +450,14 @@ namespace FocusEshop.Api.Controllers
                     tipoRota: cotacao.TipoRota,
                     valorFrete: cotacao.ValorFreteBruto,
                     cupomId: cotacao.CupomId,
-                    descontoCupom: cotacao.CupomId.HasValue ? cotacao.Desconto : 0m);
+                    descontoCupom: cotacao.CupomId.HasValue ? cotacao.Desconto : 0m,
+                    valorRecebido: dto.ValorRecebido);
+
+                if (pedido == null)
+                {
+                    await transacao.RollbackAsync();
+                    return BadRequest(new { message = erroTroco });
+                }
 
                 await transacao.CommitAsync();
 
@@ -547,6 +564,71 @@ namespace FocusEshop.Api.Controllers
             pedido.Acrescimo = Math.Max(0, pedido.Acrescimo);
             pedido.Desconto = Math.Max(0, pedido.Desconto);
             pedido.ValorFinal = Math.Max(0, pedido.ValorTotal + pedido.Acrescimo - pedido.Desconto);
+
+            // O valor declarado é reconferido contra o total agora fechado mesmo
+            // quando esta edição não mexe nele. É o caso que dói: o pedido foi
+            // registrado com R$ 50 entregues sobre um total de R$ 37, o vendedor
+            // mexeu no frete e o total virou R$ 55. O troco guardado passaria a
+            // ser negativo e a gaveta fecharia com um número que ninguém viu.
+            // Recusar a edição obriga a decidir; zerar o valor em silêncio
+            // esconderia o problema de quem só confere no fim do mês.
+            var troco = PagamentoTroco.Calcular(
+                dto.InformarValorRecebido == true ? dto.ValorRecebido : pedido.ValorRecebido,
+                pedido.Pagamento,
+                pedido.ValorFinal);
+
+            if (!troco.Valido)
+                return BadRequest(new { message = troco.Erro });
+
+            pedido.ValorRecebido = troco.ValorRecebido;
+            pedido.Troco = troco.Troco;
+
+            if (dto.InformarValorRecebido == true)
+            {
+                // Hora e usuário saem do token, nunca do corpo. É o que separa a
+                // declaração que o cliente fez no site do dinheiro que entrou na
+                // gaveta, e é por isso que limpar o valor leva o carimbo junto:
+                // um pedido sem valor declarado não pode ficar dizendo que
+                // alguém recebeu dinheiro dele.
+                if (troco.ValorRecebido.HasValue)
+                {
+                    pedido.PagamentoRecebidoEm = DateTime.UtcNow;
+                    pedido.PagamentoRecebidoPorUsuarioId = UsuarioAutenticadoId();
+                }
+                else
+                {
+                    pedido.PagamentoRecebidoEm = null;
+                    pedido.PagamentoRecebidoPorUsuarioId = null;
+                }
+            }
+
+            await _context.SaveChangesAsync();
+            return Ok(pedido);
+        }
+
+        /// <summary>
+        /// Registra o dinheiro que entrou na gaveta, na entrega ou no balcão.
+        ///
+        /// Fica separado da edição de pedido porque recebimento é fato do
+        /// momento, com hora e usuário, e edição não pode valer por isso: o
+        /// mesmo pedido é edited o ano inteiro e só uma dessas edições tem
+        /// dinheiro na mão. A tela do motorista chama esta rota antes de
+        /// concluir a entrega - sem ela, o "Você recebeu o pagamento?" marcava
+        /// a entrega como entregue e não deixava registro nenhum do dinheiro.
+        /// </summary>
+        [HttpPut("{id}/receber-pagamento")]
+        public async Task<IActionResult> ReceberPagamento(int id, [FromBody] ReceberPagamentoDto dto)
+        {
+            var pedido = await _context.Pedidos.FindAsync(id);
+            if (pedido == null) return NotFound();
+
+            var troco = PagamentoTroco.Calcular(dto.ValorRecebido, pedido.Pagamento, pedido.ValorFinal);
+            if (!troco.Valido) return BadRequest(new { message = troco.Erro });
+
+            pedido.ValorRecebido = troco.ValorRecebido;
+            pedido.Troco = troco.Troco;
+            pedido.PagamentoRecebidoEm = DateTime.UtcNow;
+            pedido.PagamentoRecebidoPorUsuarioId = UsuarioAutenticadoId();
 
             await _context.SaveChangesAsync();
             return Ok(pedido);
@@ -674,7 +756,7 @@ namespace FocusEshop.Api.Controllers
             return null;
         }
 
-        private async Task<Pedido> CriarPedido(
+        private async Task<(Pedido? Pedido, string? Erro)> CriarPedido(
             int? clienteId,
             string? solicitanteNome,
             string? solicitanteTelefone,
@@ -699,7 +781,9 @@ namespace FocusEshop.Api.Controllers
             int? cupomId = null,
             decimal descontoCupom = 0,
             string? tipoRota = null,
-            decimal valorFrete = 0
+            decimal valorFrete = 0,
+            decimal? valorRecebido = null,
+            int? recebidoPorUsuarioId = null
         )
         {
             var itens = new List<ItemPedido>();
@@ -741,6 +825,17 @@ namespace FocusEshop.Api.Controllers
                 valorFinal = 0;
             }
 
+            // O troco só pode ser conferido aqui, porque só aqui o total está
+            // fechado. Um valor recusado sai antes de qualquer gravação: o
+            // estoque já foi baixado dentro da transação de quem chama, e um
+            // pedido gravado pela metade seria pior do que a recusa.
+            var troco = PagamentoTroco.Calcular(valorRecebido, pagamento, valorFinal);
+            if (!troco.Valido)
+                return (null, troco.Erro);
+
+            // dinheiro na gaveta = valor declarado + usuário que registrou.
+            var recebimentoConfirmado = recebidoPorUsuarioId.HasValue && troco.ValorRecebido.HasValue;
+
             var pedido = new Pedido
             {
                 ClienteId = clienteId,
@@ -765,6 +860,16 @@ namespace FocusEshop.Api.Controllers
                 Acrescimo = acrescimoEfetivo,
                 ValorFinal = valorFinal,
                 ValorTotal = valorTotal,
+                ValorRecebido = troco.ValorRecebido,
+                Troco = troco.Troco,
+                // Só carimba quando há valor E há usuário. Os dois "e"s são
+                // obrigatórios: a vitrine é rota anônima, e um pedido sem valor
+                // declarado não pode sair dizendo que alguém recebeu dinheiro
+                // dele - que é o que acontecia antes deste comentário, porque o
+                // carimbo olhava só para o usuário e o teste de "criar sem
+                // valor" pegou.
+                PagamentoRecebidoEm = recebimentoConfirmado ? DateTime.UtcNow : null,
+                PagamentoRecebidoPorUsuarioId = recebimentoConfirmado ? recebidoPorUsuarioId : null,
                 PesoTotal = pesoTotal,
                 DataCriacao = DateTime.UtcNow,
                 Observacao = observacao,
@@ -775,7 +880,7 @@ namespace FocusEshop.Api.Controllers
 
             _context.Pedidos.Add(pedido);
             await _context.SaveChangesAsync();
-            return pedido;
+            return (pedido, null);
         }
 
         [HttpPut("{id}/iniciar-conferencia")]
@@ -958,19 +1063,31 @@ namespace FocusEshop.Api.Controllers
         /// <returns><c>null</c> quando há autor; a resposta 401 a devolver.</returns>
         private IActionResult? ExigirAutor()
         {
-            var raw = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
-                ?? User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+            var raw = User?.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                ?? User?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
 
             return int.TryParse(raw, out _)
                 ? null
                 : Unauthorized(new { message = "Não foi possível identificar o usuário do token." });
         }
 
-        /// <summary>Id do usuário do token. Só faz sentido depois de <see cref="ExigirAutor"/>.</summary>
+        /// <summary>
+        /// Id do usuário do token, ou <c>null</c> quando não dá para saber quem é.
+        ///
+        /// Nulo aqui é resposta legítima, não defeito: a vitrine é rota anônima e
+        /// grava a promessa do cliente sem carimbo, e um pedido sem dinheiro
+        /// recebido não tem mesmo quem registrar. Estourar
+        /// <c>NullReferenceException</c> no lugar disso trocaria um nulo honesto
+        /// por um 500, num ponto que é acessório do cadastro.
+        ///
+        /// Onde a autoria é o próprio registro — conferência, reimpressão — use
+        /// antes <see cref="ExigirAutor"/>: ali a falta de autor é recusa, e não
+        /// dado faltando.
+        /// </summary>
         private int? UsuarioAutenticadoId()
         {
-            var raw = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
-                ?? User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+            var raw = User?.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                ?? User?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
             return int.TryParse(raw, out var id) ? id : null;
         }
 

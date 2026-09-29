@@ -222,6 +222,16 @@ namespace FocusEshop.Api.Data
                 .HasForeignKey(p => p.ConferidoPorUsuarioId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            // Quem recebeu o dinheiro é prova de conciliação, não vínculo de
+            // negócio: se o usuário fosse apagado, o registro de que a gaveta
+            // recebeu R$ 50 tem de continuar de pé, senão o caixa do mês perde a
+            // única linha que explicava a diferença.
+            modelBuilder.Entity<Pedido>()
+                .HasOne(p => p.PagamentoRecebidoPorUsuario)
+                .WithMany()
+                .HasForeignKey(p => p.PagamentoRecebidoPorUsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             // Duas pessoas concluindo a conferência do mesmo pedido ao mesmo tempo é
             // o caso normal do balcão, não o exótico. Sem token, o segundo
             // SaveChanges sobrescreve o primeiro em silêncio e os dois saem da tela

@@ -84,6 +84,17 @@ export default function ComercialPedidos() {
   const davInputRef = useRef<HTMLInputElement>(null);
   const [pedidoPendenteDialog, setPedidoPendenteDialog] = useState<Pedido[] | null>(null);
   const [detalhe, setDetalhe] = useState<Pedido | null>(null);
+
+  /**
+   * Registro do dinheiro recebido no balcão. Fica separado do formulário de
+   * edição porque recebimento não é um campo do pedido: é um fato do momento,
+   * com hora e usuário, e a edição de endereço acontece o ano inteiro. A tela
+   * mostra o troco que o servidor devolveu, nunca uma subtração feita aqui.
+   */
+  const [valorRecebidoTexto, setValorRecebidoTexto] = useState('');
+  const [erroPagamento, setErroPagamento] = useState('');
+  const [salvandoPagamento, setSalvandoPagamento] = useState(false);
+  const [corrigindoPagamento, setCorrigindoPagamento] = useState(false);
   const [buscaCliente, setBuscaCliente] = useState('');
   const [showNovoCliente, setShowNovoCliente] = useState(false);
   const [showBloqueadoDialog, setShowBloqueadoDialog] = useState(false);
@@ -192,6 +203,36 @@ export default function ComercialPedidos() {
     setDetalhe(null);
     setEditDetalhe(null);
     setModalAberto(false);
+    setValorRecebidoTexto('');
+    setErroPagamento('');
+    setCorrigindoPagamento(false);
+  };
+
+  /**
+   * Chama o registro de pagamento e devolve a tela ao estado que o servidor
+   * gravou. Recarrega a lista porque o troco e o carimbo mudam o que o financeiro
+   * vê, e mostrar o valor antigo ao lado do novo seria a tela discordando de si.
+   */
+  const registrarPagamento = async () => {
+    if (!detalhe) return;
+    const texto = valorRecebidoTexto.replace(',', '.').trim();
+    const valor = Number(texto);
+    if (!texto || !Number.isFinite(valor)) {
+      setErroPagamento('Informe quanto o cliente entregou.');
+      return;
+    }
+    setSalvandoPagamento(true);
+    setErroPagamento('');
+    const resultado = await pedidoService.receberPagamento(detalhe.id, valor);
+    setSalvandoPagamento(false);
+    if (!resultado.ok) {
+      setErroPagamento(resultado.mensagem);
+      return;
+    }
+    setDetalhe(resultado.pedido);
+    setValorRecebidoTexto('');
+    setCorrigindoPagamento(false);
+    await carregar();
   };
 
   const normalizarNome = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -1352,6 +1393,63 @@ export default function ComercialPedidos() {
                 <span className="text-gray-400 text-xs uppercase tracking-wider">Data</span>
                 <p className="text-gray-900 font-medium mt-0.5">{new Date(detalhe.dataCriacao).toLocaleDateString('pt-BR')}</p>
               </div>
+
+              {detalhe.pagamento === 'Dinheiro' && (
+                <div className="col-span-2 bg-gray-50 rounded-xl p-3">
+                  <span className="text-gray-400 text-xs uppercase tracking-wider">Dinheiro recebido</span>
+
+                  {/*
+                    O painel só aparece para pagamento em dinheiro, que é onde o
+                    troco existe. Registrado, mostra o que o servidor gravou: o
+                    valor, o troco e quando. Antes disso, o pedido não tem
+                    dinheiro na gaveta - mesmo que o cliente tenha pedido troco
+                    no site, que é só declaração.
+                  */}
+                  {detalhe.pagamentoRecebidoEm && !corrigindoPagamento ? (
+                    <div className="mt-1">
+                      <p className="text-gray-900 font-medium">
+                        Recebido {(detalhe.valorRecebido ?? 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                        {detalhe.troco > 0 && ` · troco de R$ ${detalhe.troco.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
+                      </p>
+                      <p className="text-xs text-gray-400 mt-0.5">
+                        em {new Date(detalhe.pagamentoRecebidoEm).toLocaleString('pt-BR')}
+                      </p>
+                      <button
+                        onClick={() => { setCorrigindoPagamento(true); setValorRecebidoTexto(''); setErroPagamento(''); }}
+                        className="mt-2 text-xs text-primary underline"
+                      >
+                        Corrigir valor
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="mt-1 space-y-2">
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={valorRecebidoTexto}
+                          onChange={e => setValorRecebidoTexto(e.target.value)}
+                          placeholder="Quanto o cliente entregou"
+                          className="flex-1 border border-gray-300 rounded-lg p-2 outline-none focus:border-primary text-sm"
+                        />
+                        <button
+                          onClick={registrarPagamento}
+                          disabled={salvandoPagamento}
+                          className="px-4 rounded-lg text-sm bg-primary text-white disabled:opacity-50"
+                        >
+                          {salvandoPagamento ? 'Registrando...' : 'Registrar'}
+                        </button>
+                      </div>
+                      {erroPagamento && <p className="text-xs text-red-600">{erroPagamento}</p>}
+                      {corrigindoPagamento && (
+                        <button onClick={() => setCorrigindoPagamento(false)} className="text-xs text-gray-400 underline">
+                          Cancelar
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="col-span-2 bg-gray-50 rounded-xl p-3">
                 <span className="text-gray-400 text-xs uppercase tracking-wider">Endereço</span>
                 {editando ? (

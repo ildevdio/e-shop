@@ -1974,6 +1974,12 @@ namespace FocusEshop.Api.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<DateTime?>("PagamentoRecebidoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("PagamentoRecebidoPorUsuarioId")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("PesoTotal")
                         .HasColumnType("numeric");
 
@@ -2004,10 +2010,16 @@ namespace FocusEshop.Api.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<decimal>("Troco")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal>("ValorFinal")
                         .HasColumnType("numeric");
 
                     b.Property<decimal>("ValorFrete")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("ValorRecebido")
                         .HasColumnType("numeric");
 
                     b.Property<decimal>("ValorTotal")
@@ -2020,6 +2032,8 @@ namespace FocusEshop.Api.Migrations
                     b.HasIndex("ConferidoPorUsuarioId");
 
                     b.HasIndex("CupomId");
+
+                    b.HasIndex("PagamentoRecebidoPorUsuarioId");
 
                     b.ToTable("Pedidos");
                 });
@@ -3175,11 +3189,18 @@ namespace FocusEshop.Api.Migrations
                         .WithMany()
                         .HasForeignKey("CupomId");
 
+                    b.HasOne("FocusEshop.Api.Models.Usuario", "PagamentoRecebidoPorUsuario")
+                        .WithMany()
+                        .HasForeignKey("PagamentoRecebidoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Cliente");
 
                     b.Navigation("ConferidoPorUsuario");
 
                     b.Navigation("Cupom");
+
+                    b.Navigation("PagamentoRecebidoPorUsuario");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Produto", b =>

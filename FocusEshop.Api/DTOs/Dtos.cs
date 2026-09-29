@@ -85,6 +85,13 @@ namespace FocusEshop.Api.DTOs
         public decimal Acrescimo { get; set; }
         public List<CriarItemPedidoDto> Itens { get; set; } = new();
         public int? AtendimentoId { get; set; }
+
+        /// <summary>
+        /// Quanto o cliente entregou em dinheiro, quando o pagamento é
+        /// dinheiro. Nulo quando o pagamento não é dinheiro ou quando não há
+        /// troco. O troco é calculado pelo servidor e nunca vem no pedido.
+        /// </summary>
+        public decimal? ValorRecebido { get; set; }
     }
 
     public class SolicitacaoCatalogoDto
@@ -105,6 +112,19 @@ namespace FocusEshop.Api.DTOs
         public int? PrazoPagamentoDias { get; set; }
         public List<CriarItemPedidoDto> Itens { get; set; } = new();
         public string? CodigoCupom { get; set; }
+
+        /// <summary>
+        /// Quanto o cliente pretende entregar em dinheiro, para o pedido sair
+        /// avisado de que precisa de troco.
+        ///
+        /// Entra pela rota anônima, e por isso não é prova de nada: é a
+        /// declaração de quem pediu, e o servidor trata como tal - grava o
+        /// troco mas não carimba o recebimento. Quem confirma o dinheiro é o
+        /// balcão ou o motorista, em rota autenticada. O efeito de um valor
+        /// inventado aqui é a empresa se preparar com um troco que o cliente
+        /// não pediu; nunca é dinheiro a mais na conciliação.
+        /// </summary>
+        public decimal? ValorRecebido { get; set; }
     }
 
     public class CriarItemPedidoDto
@@ -136,6 +156,36 @@ namespace FocusEshop.Api.DTOs
         public decimal? ValorTotal { get; set; }
         public string? Observacao { get; set; }
         public List<AtualizarItemPedidoDto>? Itens { get; set; }
+
+        /// <summary>
+        /// Ver <see cref="InformarValorRecebido"/>: este campo sozinho não
+        /// chega para dizer se o valor deve ser aplicado.
+        /// </summary>
+        public decimal? ValorRecebido { get; set; }
+
+        /// <summary>
+        /// Diz se <see cref="ValorRecebido"/> deve ser aplicado. Sem isto, nulo
+        /// significaria duas coisas ao mesmo tempo - "não mexe no valor" e
+        /// "limpa o valor" - e o operador não teria como corrigir um valor
+        /// digitado errado: toda edição mandaria nulo e o valor antigo
+        /// sobreviveria para sempre. Com isto, <c>true</c> aplica o que veio,
+        /// inclusive nulo para limpar.
+        /// </summary>
+        public bool? InformarValorRecebido { get; set; }
+    }
+
+    /// <summary>
+    /// Registro do dinheiro recebido na entrega ou no balcão. Vai em rota
+    /// autenticada e o servidor carimbo a hora e o usuário, de modo que o
+    /// carimbo não depende de quem manda o pedido.
+    /// </summary>
+    public class ReceberPagamentoDto
+    {
+        /// <summary>
+        /// Quanto o cliente entregou. Tem de ser pelo menos o total do pedido e
+        /// a forma de pagamento tem de ser dinheiro; o servidor recusa o resto.
+        /// </summary>
+        public decimal ValorRecebido { get; set; }
     }
 
     public class AtualizarItemPedidoDto
@@ -456,6 +506,16 @@ namespace FocusEshop.Api.DTOs
         public string? CodigoCupom { get; set; }
         public string? CpfCnpj { get; set; }
         public int? ClienteId { get; set; }
+
+        /// <summary>
+        /// Quanto o cliente vai entregar, só para a prévia do troco. Não
+        /// entra em nenhum cálculo de preço: o que o servidor devolve é
+        /// <c>troco</c>, e é esse número que a tela mostra.
+        /// </summary>
+        public decimal? ValorRecebido { get; set; }
+
+        /// <summary>Forma de pagamento escolhida, pelo mesmo motivo.</summary>
+        public string? Pagamento { get; set; }
     }
 
     public class ItemCotacaoDto

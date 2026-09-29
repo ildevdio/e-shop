@@ -53,6 +53,19 @@ export interface Pedido {
   desconto: number;
   acrescimo: number;
   valorFinal: number;
+  /**
+   * Quanto o cliente vai entregar, ou entregou, em dinheiro. Nulo quando não há
+   * troco declarado nem recebido.
+   */
+  valorRecebido?: number | null;
+  /** Diferença entre o valor entregue e o total. Sempre do servidor. */
+  troco: number;
+  /**
+   * Preenchido só quando o dinheiro entrou na gaveta. Enquanto for `null` o
+   * valor é a declaração de quem pediu, e a conciliação do caixa não conta.
+   */
+  pagamentoRecebidoEm?: string | null;
+  pagamentoRecebidoPorUsuarioId?: number | null;
   pesoTotal: number;
   valorTotal: number;
   dataCriacao: string;
@@ -125,6 +138,19 @@ export interface Cotacao {
   mensagemCupom: string | null;
   valorFinal: number;
   pesoTotal: number;
+  /**
+   * Troco para o valor informado em dinheiro, ou `null` quando não há valor
+   * informado ou ele é inválido. A tela mostra este número e nunca uma conta
+   * feita por ela: a prévia do troco e o troco gravado no pedido têm de sair
+   * do mesmo cálculo, senão o cliente lê uma nota e o motorista leva outra.
+   */
+  troco: number | null;
+  /**
+   * Motivo de o troco não ter sido calculado. Vem separado de `erros` para não
+   * derrubar o carrinho no meio da digitação: digitar "5" num total de 26,99
+   * é o meio do caminho, não um pedido inválido.
+   */
+  trocoErro: string | null;
   avisos: string[];
 }
 
@@ -135,6 +161,12 @@ export interface CotacaoDto {
   cep?: string;
   codigoCupom?: string;
   cpfCnpj?: string;
+  /**
+   * Só para a prévia do troco. Não entra em nenhum cálculo de preço: quem
+   * devolve o número é o servidor, em `troco`.
+   */
+  valorRecebido?: number;
+  pagamento?: string;
 }
 
 /**
@@ -162,6 +194,8 @@ export interface CriarPedidoDto {
   desconto: number;
   acrescimo: number;
   itens: { produtoId: number; quantidade: number; precoUnitario: number; pesoUnitario: number }[];
+  /** Quanto o cliente entregou em dinheiro. O troco é do servidor. */
+  valorRecebido?: number;
 }
 
 /**
@@ -185,6 +219,12 @@ export interface SolicitacaoCatalogoDto {
   prazoPagamentoDias?: number;
   itens: { produtoId: number; quantidade: number }[];
   codigoCupom?: string;
+  /**
+   * Quanto o cliente pretende entregar em dinheiro, para o pedido sair avisado
+   * de que precisa de troco. Entra por rota anônima e por isso é declaração, não
+   * prova: quem confirma o dinheiro é o balcão ou o motorista.
+   */
+  valorRecebido?: number;
 }
 
 export const pedidoService = {
@@ -258,6 +298,28 @@ export const pedidoService = {
     }
   },
 
+  /**
+   * Registra o dinheiro que entrou na gaveta, na entrega ou no balcão.
+   *
+   * Devolve o resultado em vez de só `true`/`false` porque a recusa aqui é o
+   * caso normal: o motorista digita um valor abaixo do total e precisa ler o
+   * motivo no mesmo lugar. Um `alert` Some do celular na hora da chuva e a
+   * entrega fica parada esperando o motivo que ninguém viu.
+   */
+  receberPagamento: async (
+    id: number,
+    valorRecebido: number
+  ): Promise<{ ok: true; pedido: Pedido } | { ok: false; mensagem: string }> => {
+    try {
+      const response = await axios.put(`${API_URL}/${id}/receber-pagamento`, { valorRecebido });
+      return { ok: true, pedido: response.data as Pedido };
+    } catch (error: any) {
+      const mensagem = error?.response?.data?.message || 'Não foi possível registrar o pagamento.';
+      console.error('Erro ao registrar pagamento', error);
+      return { ok: false, mensagem };
+    }
+  },
+
   iniciarSeparacao: async (id: number): Promise<boolean> => {
     try {
       await axios.put(`${API_URL}/${id}/separar`);
@@ -307,6 +369,13 @@ export const pedidoService = {
     acrescimo?: number;
     valorTotal?: number;
     observacao?: string;
+    /**
+     * Enviado só quando o operador mexeu no campo. Sem o sinalizador, `null`
+     * significaria "não mexe" e "limpa" ao mesmo tempo, e o valor errado nunca
+     * poderia ser apagado.
+     */
+    valorRecebido?: number | null;
+    informarValorRecebido?: boolean;
     itens?: { id: number; quantidade?: number; precoUnitario?: number }[];
   }): Promise<Pedido | null> => {
     try {
