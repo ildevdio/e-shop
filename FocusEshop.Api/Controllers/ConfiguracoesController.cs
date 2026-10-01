@@ -150,11 +150,27 @@ namespace FocusEshop.Api.Controllers
             if (!string.IsNullOrWhiteSpace(dto.TipoCarrinho))
                 config.TipoCarrinho = dto.TipoCarrinho;
             if (dto.LinksBio != null)
-                config.LinksBio = dto.LinksBio;
+            {
+                // O texto dos links entra no banco e sai direto para o href de
+                // uma página pública. Antes isso era gravado sem regra nenhuma
+                // e lido num catch que só escrevia no console, o que deixava a
+                // página em branco sem avisar ninguém. A validação morde aqui,
+                // no servidor, e não no formulário que produziu o texto.
+                var links = LinktreeBlocos.Validar(dto.LinksBio);
+                if (!links.Valido)
+                    return BadRequest(new { message = "Confira os links da página.", erros = links.Erros });
+
+                config.LinksBio = links.JsonNormalizado;
+            }
             if (dto.Redirecionamentos != null)
                 config.Redirecionamentos = dto.Redirecionamentos;
             if (dto.LinktreeAparencia != null)
+            {
+                if (dto.LinktreeAparencia.Length > LinktreeBlocos.MaximoAparencia)
+                    return BadRequest(new { message = $"A aparência da página de links passou de {LinktreeBlocos.MaximoAparencia} caracteres." });
+
                 config.LinktreeAparencia = dto.LinktreeAparencia;
+            }
             if (!string.IsNullOrWhiteSpace(dto.HeroImagemTipo))
                 config.HeroImagemTipo = dto.HeroImagemTipo;
             if (dto.MascoteUrl != null)
@@ -382,6 +398,53 @@ namespace FocusEshop.Api.Controllers
                 .ToListAsync();
 
             return Ok(grupo);
+        }
+
+        /// <summary>
+        /// Filiais do grupo para a página pública de links.
+        ///
+        /// Anônimo porque a página de links é pública e o bloco "filiais"
+        /// precisa saber o slug de cada loja para montar o endereço. Devolve só
+        /// o que um cliente já vê ao navegar por uma rede: nome, cidade, logo
+        /// e slug. CNPJ, endereço e telefone ficam de fora de propósito, porque
+        /// uma página de bio não é o lugar de expor o cadastro da loja.
+        ///
+        /// A mesma lista alimenta a prévia do editor no painel, e é por isso
+        /// que ela é anônima: se a prévia usasse a versão autenticada, estaria
+        /// desenhando outra coisa que não é a página que o cliente vai abrir.
+        /// </summary>
+        [HttpGet("filiais-publicas")]
+        [AllowAnonymous]
+        public async Task<IActionResult> GetFiliaisPublicas()
+        {
+            var atual = await _context.ConfiguracoesSistema
+                .AsNoTracking()
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(c => c.Id == _tenant.EmpresaId);
+
+            if (atual == null)
+                return NotFound(new { message = "Empresa não encontrada." });
+
+            var matrizId = atual.EmpresaMatrizId ?? atual.Id;
+
+            // Fora a própria loja: o bloco se chama "outras filiais" e listar a
+            // própria loja ali seria um link para a página que o cliente já
+            // está vendo.
+            var filiais = await _context.ConfiguracoesSistema
+                .AsNoTracking()
+                .IgnoreQueryFilters()
+                .Where(c => (c.Id == matrizId || c.EmpresaMatrizId == matrizId) && c.Ativo && c.Id != atual.Id)
+                .OrderBy(c => c.NomeEmpresa)
+                .Select(c => new
+                {
+                    nomeEmpresa = c.NomeEmpresa,
+                    slug = c.Slug,
+                    cidade = c.Cidade,
+                    logoUrl = c.LogoUrl
+                })
+                .ToListAsync();
+
+            return Ok(filiais);
         }
 
         [HttpPut("empresas/{id:int}")]

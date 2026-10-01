@@ -187,6 +187,7 @@ namespace FocusEshop.Api.Tests
             int PedidoId,
             int ItemPedidoId,
             int EtiquetaModeloId,
+            string? ModeloNome,
             int Tentativas,
             string? Impressora,
             string? Erro,
@@ -205,6 +206,7 @@ namespace FocusEshop.Api.Tests
             Valor<int>(o, "pedidoId"),
             Valor<int>(o, "itemPedidoId"),
             Valor<int>(o, "etiquetaModeloId"),
+            Valor<string?>(o, "modeloNome"),
             Valor<int>(o, "tentativas"),
             Valor<string?>(o, "impressora"),
             Valor<string?>(o, "erro"),
@@ -926,6 +928,59 @@ namespace FocusEshop.Api.Tests
 
             Assert.IsType<OkObjectResult>(await _controller.Listar(take: 1000000));
             Assert.IsType<OkObjectResult>(await _controller.Listar(take: -5));
+        }
+
+        [Fact]
+        public async Task Fila_traz_o_nome_do_modelo_da_etiqueta()
+        {
+            // A tela da fila filtra os trabalhos pelo nome do modelo, e mostra
+            // "modelo 2" quando o nome não vem. O sintoma é silencioso: a fila
+            // aparece, os botões funcionam, e só a busca por nome - que sempre
+            // devolvia vazio - denuncia oInclude que faltava na consulta.
+            var pedidoId = await PedidoComItens((100, "CAS001"));
+            await EmitirUm(pedidoId);
+
+            var trabalhos = Trabalhos(Assert.IsType<OkObjectResult>(await _controller.Listar()));
+
+            Assert.Single(trabalhos);
+            // O id do modelo não é fixado aqui de propósito: o que importa é
+            // que o nome venha preenchido, e o modelo padrão do tipo "Produto"
+            // não é o mesmo do "Expedicao".
+            Assert.False(string.IsNullOrWhiteSpace(trabalhos[0].ModeloNome),
+                "modeloNome veio vazio: a consulta da fila não carregou EtiquetaModelo.");
+            Assert.True(trabalhos[0].EtiquetaModeloId > 0);
+        }
+
+        [Fact]
+        public async Task Detalhe_e_jobs_do_pedido_trazem_o_nome_do_modelo()
+        {
+            var pedidoId = await PedidoComItens((100, "CAS001"));
+            var emitido = await EmitirUm(pedidoId);
+
+            var detalhe = ParaTrabalho(((OkObjectResult)await _controller.Obter(emitido.Id)).Value!);
+            var doPedido = ParaTrabalho(((OkObjectResult)await _controller.DoPedido(pedidoId)).Value is
+                System.Collections.IEnumerable lista ? lista.Cast<object>().Single() : null!);
+
+            Assert.False(string.IsNullOrWhiteSpace(detalhe.ModeloNome));
+            Assert.Equal(detalhe.ModeloNome, doPedido.ModeloNome);
+        }
+
+        [Fact]
+        public async Task Reimpressao_devolve_o_nome_do_modelo()
+        {
+            // A reimpressão nasce como um trabalho novo, então a navegação para
+            // o modelo não vem do banco por Include: ela precisa ser preenchida
+            // de propósito, senão a resposta da reimpressão mente sobre o modelo.
+            var pedidoId = await PedidoComItens((100, "CAS001"));
+            var original = await EmitirUm(pedidoId);
+
+            var r = await _controller.Reimprimir(original.Id, new ReimprimirEtiquetaDto { Motivo = "Etiqueta rasgada" });
+
+            var reimpressao = ParaTrabalho(((OkObjectResult)r).Value!);
+
+            Assert.True(reimpressao.Reimpressao);
+            Assert.Equal(original.Id, reimpressao.ReimpressaoDeJobId);
+            Assert.False(string.IsNullOrWhiteSpace(reimpressao.ModeloNome));
         }
 
         [Fact]

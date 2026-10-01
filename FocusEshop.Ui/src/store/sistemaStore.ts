@@ -158,6 +158,35 @@ function salvarConfigLocal(config: ConfiguracaoSistema) {
   }
 }
 
+/**
+ * Lê os motivos de uma recusa.
+ *
+ * O servidor tem dois formatos de erro e os dois precisam aparecer para quem
+ * salvou: a maioria das validações vem como `{ message }` sozinho, e a página
+ * de links vem como `{ message, erros: [...] }`, um motivo por link. Ler só a
+ * lista esconderia a recusa de CNPJ, e ler só a mensagem esconderia qual link
+ * está com endereço inválido.
+ *
+ * Se o corpo não for JSON, ou vier vazio, o erro vira genérico em vez de
+ * sumir: uma tela que mostra "salvou" quando não salvou é pior do que uma que
+ * mostra um motivo vago.
+ */
+async function lerErros(resp: Response): Promise<string[]> {
+  try {
+    const corpo = await resp.json();
+
+    if (Array.isArray(corpo?.erros) && corpo.erros.length > 0) {
+      return corpo.erros.map((e: unknown) => String(e));
+    }
+
+    if (typeof corpo?.message === 'string' && corpo.message) return [corpo.message];
+  } catch {
+    // resposta sem JSON utilizável
+  }
+
+  return [`O servidor recusou a configuração (HTTP ${resp.status}).`];
+}
+
 export const FONTES_ECOMMERCE: Record<string, { nome: string; heading: string; corpo: string }> = {
   classica: {
     nome: 'Clássica',
@@ -452,7 +481,15 @@ interface SistemaStore {
   carregando: boolean;
   carregar: () => Promise<void>;
   atualizar: (dados: Partial<ConfiguracaoSistema>) => void;
-  salvar: (dados?: Partial<ConfiguracaoSistema>) => Promise<boolean>;
+  /**
+   * Salva a configuração.
+   *
+   * Devolve os erros do servidor, e não só um booleano, porque a página de
+   * links recusa endereço inválido com uma lista de motivos e cada motivo
+   * diz qual link é. Devolver só "não salvou" obrigaria o comerciante a
+   * adivinhar o que deu errado num formulário que parece correto.
+   */
+  salvar: (dados?: Partial<ConfiguracaoSistema>) => Promise<{ ok: boolean; erros: string[] }>;
   salvarFaixasFrete: (faixas: FaixaFrete[]) => Promise<boolean>;
   salvarRegioesFrete: (regioes: RegiaoFrete[]) => Promise<boolean>;
   aplicarTema: () => void;
@@ -612,7 +649,7 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
           googleMapsApiKey: config.googleMapsApiKey,
         }),
       });
-      if (!resp.ok) return false;
+      if (!resp.ok) return { ok: false, erros: await lerErros(resp) };
       const data = await resp.json();
       const atualizada = {
         slug: data.slug || config.slug,
@@ -677,9 +714,12 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
       set({ config: atualizada });
       salvarConfigLocal(atualizada);
       get().aplicarTema();
-      return true;
+      return { ok: true, erros: [] };
     } catch {
-      return false;
+      return {
+        ok: false,
+        erros: ['Não foi possível falar com o servidor. A configuração não foi salva.'],
+      };
     }
   },
 

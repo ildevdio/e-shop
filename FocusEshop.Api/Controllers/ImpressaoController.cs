@@ -331,7 +331,14 @@ namespace FocusEshop.Api.Controllers
             var original = await _context.TrabalhosImpressao.FirstOrDefaultAsync(j => j.Id == id);
             if (original == null) return NotFound();
 
-            var modelo = await _context.ModelosEtiqueta.AsNoTracking().FirstOrDefaultAsync(m => m.Id == original.EtiquetaModeloId);
+            // Rastreado de propósito, e não AsNoTracking. A reimpressão nasce
+            // como trabalho novo, e o trabalho novo precisa da navegação para o
+            // modelo preenchida - senão a resposta sai com "modeloNome" vazio e
+            // a fila mostra "modelo 2" no lugar do nome escolhido. Mas um objeto
+            // de modelo solto (fora do rastreamento) ligado a uma entidade nova e
+            // interpretado pelo EF como "grave este modelo também", e o
+            // SaveChanges tenta inserir um segundo modelo de etiqueta.
+            var modelo = await _context.ModelosEtiqueta.FirstOrDefaultAsync(m => m.Id == original.EtiquetaModeloId);
             if (modelo == null) return BadRequest(new { message = "O modelo de etiqueta desta etiqueta não existe mais.", situacao = "modeloInvalido" });
 
             var job = new ImpressaoJob
@@ -340,6 +347,7 @@ namespace FocusEshop.Api.Controllers
                 PedidoId = original.PedidoId,
                 ItemPedidoId = original.ItemPedidoId,
                 EtiquetaModeloId = original.EtiquetaModeloId,
+                EtiquetaModelo = modelo,
                 Status = StatusPendente,
                 ReimpressaoDeJobId = original.Id,
                 ReimpressaoMotivo = motivo,
@@ -363,7 +371,13 @@ namespace FocusEshop.Api.Controllers
             [FromQuery] int? modeloId = null,
             [FromQuery] int take = 100)
         {
-            var consulta = _context.TrabalhosImpressao.AsNoTracking().AsQueryable();
+            // O Include é o que faz "modeloNome" existir em ResumirJob. Sem ele a
+            // fila sai com o nome vazio, e a busca da tela - que filtra por esse
+            // nome - deixa de encontrar qualquer trabalho.
+            var consulta = _context.TrabalhosImpressao
+                .AsNoTracking()
+                .Include(j => j.EtiquetaModelo)
+                .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(status))
                 consulta = consulta.Where(j => j.Status == status);
@@ -403,6 +417,7 @@ namespace FocusEshop.Api.Controllers
         {
             var jobs = await _context.TrabalhosImpressao
                 .AsNoTracking()
+                .Include(j => j.EtiquetaModelo)
                 .Where(j => j.PedidoId == pedidoId)
                 .OrderBy(j => j.Id)
                 .ToListAsync();
@@ -413,7 +428,10 @@ namespace FocusEshop.Api.Controllers
         [HttpGet("{id}")]
         public async Task<IActionResult> Obter(int id)
         {
-            var job = await _context.TrabalhosImpressao.AsNoTracking().FirstOrDefaultAsync(j => j.Id == id);
+            var job = await _context.TrabalhosImpressao
+                .AsNoTracking()
+                .Include(j => j.EtiquetaModelo)
+                .FirstOrDefaultAsync(j => j.Id == id);
             if (job == null) return NotFound();
             return Ok(ResumirJob(job));
         }
@@ -613,7 +631,8 @@ namespace FocusEshop.Api.Controllers
         [HttpPost("{id}/reivindicar")]
         public async Task<IActionResult> Reivindicar(int id, [FromBody] ReimprimirEtiquetaDto? dto = null)
         {
-            var job = await _context.TrabalhosImpressao.FirstOrDefaultAsync(j => j.Id == id);
+            var job = await CarregarTrabalho(id);
+
             if (job == null) return NotFound();
 
             if (job.Status == StatusProcessando)
@@ -649,7 +668,8 @@ namespace FocusEshop.Api.Controllers
         [HttpPost("{id}/concluir")]
         public async Task<IActionResult> Concluir(int id, [FromBody] ConcluirImpressaoDto? dto = null)
         {
-            var job = await _context.TrabalhosImpressao.FirstOrDefaultAsync(j => j.Id == id);
+            var job = await CarregarTrabalho(id);
+
             if (job == null) return NotFound();
 
             if (job.Status == StatusImpresso)
@@ -694,7 +714,8 @@ namespace FocusEshop.Api.Controllers
         [HttpPost("{id}/falhar")]
         public async Task<IActionResult> Falhar(int id, [FromBody] FalharImpressaoDto dto)
         {
-            var job = await _context.TrabalhosImpressao.FirstOrDefaultAsync(j => j.Id == id);
+            var job = await CarregarTrabalho(id);
+
             if (job == null) return NotFound();
 
             if (job.Status != StatusProcessando && job.Status != StatusPendente)

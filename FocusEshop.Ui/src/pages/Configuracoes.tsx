@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Settings, Users, Shield, Palette, Plus, Edit3, Trash2, X, Check, Save, Bell, Bot, Clock, Lock, Building2, Store, LayoutGrid, ShoppingCart, UploadCloud, Loader2, ImageIcon, Eye, Menu, SlidersHorizontal, User, ChevronLeft, Search, Link, ExternalLink, Route, Truck, Mail, MessageSquare, Package, CheckSquare, Scale, MapPin } from 'lucide-react';
+import { Settings, Users, Shield, Palette, Plus, Edit3, Trash2, X, Check, Save, Bell, Bot, Clock, Lock, Building2, Store, LayoutGrid, ShoppingCart, UploadCloud, Loader2, ImageIcon, Eye, Menu, SlidersHorizontal, User, ChevronLeft, Search, ExternalLink, Route, Truck, Mail, MessageSquare, Package, CheckSquare, Scale, MapPin } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useUiStore } from '../store/uiStore';
 import { useSistemaStore, FONTES_ECOMMERCE, DESIGNS_ECOMMERCE, coresWild, TIPOS_EMPRESA, PRESET_TIPO_EMPRESA, UFS, type FaixaFrete, type RegiaoFrete } from '../store/sistemaStore';
@@ -10,6 +10,7 @@ import { midiaUrl } from '../utils/imageUrl';
 import { parseLinktreeAparencia, LINKTREE_APARENCIA_PADRAO, type LinktreeAparencia } from '../types/linktree';
 import SearchModal from '../components/SearchModal';
 import BannersAdmin from '../components/BannersAdmin';
+import EditorLinktree from '../components/EditorLinktree';
 import ConfiguracoesBots from './ConfiguracoesBots';
 
 const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:5050') + '/api';
@@ -260,6 +261,11 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
   const [carrinhoForm, setCarrinhoForm] = useState({ carrinhoLembreteAtivo: false, carrinhoLembreteMinutos: 30, carrinhoLembreteRepetir: 1, carrinhoLembreteIntervaloRepeticao: 120, carrinhoLembreteCanal: 'email', evolutionApiUrl: '', evolutionApiInstance: '', evolutionApiSsl: true });
   const [fluxoOperacional, setFluxoOperacional] = useState({ tipoEmpresa: 'distribuidora', separacaoAtiva: true, conferenciaAtiva: true, entregaTerceirizada: false, usarRotas: true, usarPeso: true });
   const [prospeccaoForm, setProspeccaoForm] = useState({ googleMapsApiKey: '' });
+  // Erros que o servidor devolveu ao recusar a página de links. A regra de
+  // endereço mora no servidor de propósito — reescrevê-la aqui criaria duas
+  // listas que divergem no primeiro ajuste de um lado só — então o papel do
+  // editor é mostrar o que veio de lá, com o número do link que o problema é.
+  const [errosLinktree, setErrosLinktree] = useState<string[]>([]);
 
   useEffect(() => {
     if (carregada) {
@@ -517,7 +523,7 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
 
   const salvarConfigSistema = async () => {
     setSalvandoConfig(true);
-    const ok = await salvarConfig({
+    const { ok, erros } = await salvarConfig({
       nomeEmpresa: formEmpresa.nomeEmpresa,
       cnpj: formEmpresa.cnpj,
       slogan: formEmpresa.slogan,
@@ -560,6 +566,11 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
       await salvarRegioesFrete(regioesFrete.filter(r => r.uf.trim().length === 2));
     }
     setSalvandoConfig(false);
+    // Os motivos da recusa ficam no editor da página de links, que é onde a
+    // pessoa está olhando. Eles só sobrevivem até o próximo acerto: uma
+    // mensagem de erro que fica na tela depois de resolvido o problema faz a
+    // tela mentir sobre o estado atual.
+    setErrosLinktree(erros);
     if (ok) {
       setCorSalva(true);
       setTimeout(() => setCorSalva(false), 2000);
@@ -1008,106 +1019,18 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
                 </div>
               </div>
               </div>
-              
-              <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100 mt-6">
-                <div className="flex justify-between items-center mb-4">
-                  <h3 className="font-semibold text-gray-800 flex items-center gap-2"><Link size={18} className="text-black" /> Links da Bio (Instagram)</h3>
-                  <a href={`/${configSistema.slug}/links`} target="_blank" rel="noopener noreferrer" className="text-xs font-bold bg-white border border-gray-200 hover:bg-gray-50 px-3 py-1.5 rounded-lg flex items-center gap-1 shadow-sm text-gray-700"><ExternalLink size={14}/> Ver Página</a>
-                </div>
-                <p className="text-[12px] text-gray-500 mb-4">Gerencie a página estilo Linktree que você pode colocar na Bio do seu Instagram para centralizar o acesso à sua loja, WhatsApp e site oficial.</p>
-                
-                <div className="mt-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Configuração dos Links (Formato JSON avançado)</label>
-                  <textarea 
-                    rows={5} 
-                    value={formEmpresa.linksBio} 
-                    onChange={e => setFormEmpresa({ ...formEmpresa, linksBio: e.target.value })} 
-                    className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white font-mono text-gray-600" 
-                    placeholder={`[\n  { "titulo": "Acessar Loja", "url": "/${configSistema.slug}/commerce" },\n  { "titulo": "WhatsApp", "url": "https://wa.me/55..." }\n]`} 
-                  />
-                  <p className="text-[11px] mt-1.5 text-gray-400">Insira um array JSON válido. Deixe em branco para usar o padrão.</p>
-                </div>
-
-                <div className="mt-5 pt-5 border-t border-gray-200">
-                  <h4 className="text-sm font-semibold text-gray-800 mb-3 flex items-center gap-2"><Palette size={15} /> Aparência da Página</h4>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Tema de Fundo</label>
-                      <select value={linktreeAparencia.temaFundo} onChange={e => setLinktreeAparencia({ ...linktreeAparencia, temaFundo: e.target.value as LinktreeAparencia['temaFundo'] })} className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary">
-                        <option value="claro">Claro</option>
-                        <option value="escuro">Escuro</option>
-                        <option value="gradiente">Gradiente</option>
-                        <option value="imagem">Imagem</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Formato dos Botões</label>
-                      <select value={linktreeAparencia.formatoBotao} onChange={e => setLinktreeAparencia({ ...linktreeAparencia, formatoBotao: e.target.value as LinktreeAparencia['formatoBotao'] })} className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary">
-                        <option value="cheio">Cheio</option>
-                        <option value="outline">Contorno</option>
-                        <option value="soft">Suave</option>
-                      </select>
-                    </div>
-
-                    {linktreeAparencia.temaFundo === 'claro' && (
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Cor do Fundo</label>
-                        <input type="color" value={linktreeAparencia.corFundo1} onChange={e => setLinktreeAparencia({ ...linktreeAparencia, corFundo1: e.target.value })} className="w-full h-[42px] border border-gray-200 rounded-xl px-1 cursor-pointer bg-white" />
-                      </div>
-                    )}
-                    {linktreeAparencia.temaFundo === 'gradiente' && (
-                      <>
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">Gradiente - Cor Inicial</label>
-                          <input type="color" value={linktreeAparencia.corFundo1} onChange={e => setLinktreeAparencia({ ...linktreeAparencia, corFundo1: e.target.value })} className="w-full h-[42px] border border-gray-200 rounded-xl px-1 cursor-pointer bg-white" />
-                        </div>
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">Gradiente - Cor Final</label>
-                          <input type="color" value={linktreeAparencia.corFundo2} onChange={e => setLinktreeAparencia({ ...linktreeAparencia, corFundo2: e.target.value })} className="w-full h-[42px] border border-gray-200 rounded-xl px-1 cursor-pointer bg-white" />
-                        </div>
-                      </>
-                    )}
-                    {linktreeAparencia.temaFundo === 'imagem' && (
-                      <>
-                        <div className="col-span-2">
-                          <label className="block text-sm font-medium text-gray-700 mb-1">Imagem de Fundo (URL)</label>
-                          <input type="text" value={linktreeAparencia.imagemFundoUrl} onChange={e => setLinktreeAparencia({ ...linktreeAparencia, imagemFundoUrl: e.target.value })} className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" placeholder="https://..." />
-                        </div>
-                        <div className="col-span-2">
-                          <label className="block text-sm font-medium text-gray-700 mb-1">Escurecer Imagem: {linktreeAparencia.escurecerImagem}%</label>
-                          <input type="range" min={0} max={90} value={linktreeAparencia.escurecerImagem} onChange={e => setLinktreeAparencia({ ...linktreeAparencia, escurecerImagem: Number(e.target.value) })} className="w-full accent-primary" />
-                        </div>
-                      </>
-                    )}
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Arredondamento dos Botões: {linktreeAparencia.raioBotao}px</label>
-                      <input type="range" min={0} max={40} value={linktreeAparencia.raioBotao} onChange={e => setLinktreeAparencia({ ...linktreeAparencia, raioBotao: Number(e.target.value) })} className="w-full accent-primary" />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Formato do Logo</label>
-                      <select value={linktreeAparencia.formatoAvatar} onChange={e => setLinktreeAparencia({ ...linktreeAparencia, formatoAvatar: e.target.value as LinktreeAparencia['formatoAvatar'] })} className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary">
-                        <option value="circular">Circular</option>
-                        <option value="arredondado">Arredondado</option>
-                        <option value="quadrado">Quadrado</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Fonte do Título</label>
-                      <select value={linktreeAparencia.fonteTitulo} onChange={e => setLinktreeAparencia({ ...linktreeAparencia, fonteTitulo: e.target.value as LinktreeAparencia['fonteTitulo'] })} className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary">
-                        <option value="padrao">Padrão</option>
-                        <option value="serifada">Serifada</option>
-                      </select>
-                    </div>
-                    <div className="flex items-end">
-                      <label className="flex items-center justify-between w-full bg-white border border-gray-200 rounded-xl px-4 py-2.5 cursor-pointer">
-                        <span className="text-sm font-medium text-gray-900">Mostrar Slogan</span>
-                        <input type="checkbox" checked={linktreeAparencia.mostrarSlogan} onChange={e => setLinktreeAparencia({ ...linktreeAparencia, mostrarSlogan: e.target.checked })} className="h-5 w-5 accent-primary" />
-                      </label>
-                    </div>
-                  </div>
-                </div>
-              </div>
+                <EditorLinktree
+                  slug={configSistema.slug}
+                  nomeEmpresa={configSistema.nomeEmpresa}
+                  slogan={configSistema.slogan}
+                  logoUrl={configSistema.logoUrl}
+                  corPrincipal={corPrincipal}
+                  linksBio={formEmpresa.linksBio}
+                  aparencia={linktreeAparencia}
+                  onLinksChange={(valor) => setFormEmpresa({ ...formEmpresa, linksBio: valor })}
+                  onAparenciaChange={setLinktreeAparencia}
+                  erros={errosLinktree}
+                />
 
               <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100 mt-6">
                 <div className="flex justify-between items-center mb-4">

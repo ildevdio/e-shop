@@ -99,13 +99,18 @@ namespace FocusEshop.Api.Services
         }
 
         /// <summary>
-        /// Formata um valor em reais para as mensagens de recusa. Usa a
-        /// cultura-invariant com vírgula fixa em vez de <c>pt-BR</c> para não
-        /// depender do que o servidor tem instalado: a mensagem precisa sair
-        /// igual em qualquer máquina, porque é o texto que o operador lê no
-        /// balcão e o suporte depois procura.
+        /// Formata um valor em reais para as mensagens de recusa.
+        ///
+        /// Os dígitos saem da cultura-invariant, que existe em qualquer máquina
+        /// e por isso não depende do que o servidor tem instalado - a mensagem
+        /// precisa ser idêntica em todos os ambientes, porque é o texto que o
+        /// operador lê no balcão e o suporte depois procura. A vírgula é posta
+        /// à mão em seguida: a invariant usa ponto, e "R$ 13.80" num aviso de
+        /// caixa parece erro de digitação para quem lê em português. Fica igual
+        /// ao que o resto da API devolve com <c>{valor:F2}</c> no pt-BR do
+        /// servidor, que é o mesmo formato que o operador já vê nos cupons.
         /// </summary>
         private static string Dinheiro(decimal valor)
-            => "R$ " + Arredondar(valor).ToString("0.00", CultureInfo.InvariantCulture);
+            => "R$ " + Arredondar(valor).ToString("0.00", CultureInfo.InvariantCulture).Replace('.', ',');
     }
 }

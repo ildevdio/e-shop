@@ -213,7 +213,26 @@ namespace FocusEshop.Api.Tests
 
             Assert.False(resultado.Valido);
             Assert.Null(resultado.ValorRecebido);
-            Assert.Contains($"Faltam R$ {falta.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}", resultado.Erro);
+            // Vírgula decimal, e não ponto: a mensagem é lida no balcão, em
+            // português, e "R$ 0,03" é o mesmo formato que o resto da API já
+            // devolve (os cupons saem com {valor:F2} no pt-BR do servidor).
+            // Este teste antes fixava o ponto, porque foi escrito em cima da
+            // implementação - e a implementação estava errada.
+            Assert.Contains($"Faltam R$ {falta.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',')}", resultado.Erro);
+        }
+
+        [Theory]
+        [InlineData(10, "R$ 10,00")]
+        [InlineData(20.01, "R$ 20,01")]
+        public void Mensagem_de_recusa_formata_o_valor_com_virgula_decimal(decimal recebido, string esperado)
+        {
+            var resultado = PagamentoTroco.Calcular(recebido, PagamentoTroco.FormaDinheiro, Total);
+
+            Assert.False(resultado.Valido);
+            Assert.Contains(esperado, resultado.Erro);
+            // Trava contra a volta do ponto: a cultura-invariant é o que garante
+            // a mesma saída em qualquer máquina, mas quem lê o número é gente.
+            Assert.DoesNotContain("R$ " + esperado.Substring(3).Replace(',', '.'), resultado.Erro);
         }
 
         [Fact]

@@ -860,8 +860,8 @@ namespace FocusEshop.Api.DTOs
     {
         /// <summary>
         /// Por que reimprimir. Obrigatório: as duas etiquetas do mesmo item são
-        /// indistinguíveis no papel, e sem o motivo nobody consegue dizer depois
-        /// qual delas foi colada na caixa.
+        /// indistinguíveis no papel, e sem o motivo ninguém consegue dizer
+        /// depois qual delas foi colada na caixa.
         /// </summary>
         public string Motivo { get; set; } = string.Empty;
     }
