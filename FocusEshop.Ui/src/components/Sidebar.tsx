@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   Home, Settings, MessageSquare, Package, Map, CheckSquare, Truck,
-  Bell, Users, Contact, ClipboardList, Wheat, BookOpen, ShieldCheck, Building2, X, BadgePercent, Tag, BarChart3, MapPin, Printer,
+  Bell, Users, Contact, ClipboardList, Wheat, BookOpen, ShieldCheck, Building2, X, BadgePercent, Tag, BarChart3, MapPin, Printer, ArrowRightLeft,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import GrainPattern from './GrainPattern';
@@ -92,6 +92,14 @@ export default function Sidebar({ role, setores, usuarioId, className }: Sidebar
   }
   if (isAdmin || hasSetor('Financeiro') || hasSetor('Comercial')) {
     sectorNav.push({ icon: BarChart3, label: 'Relatórios', path: '/relatorios' });
+  }
+  // Transferência entre filiais é só de administrador, sem alternativa por
+  // setor: ela mexe em saldo de mercadoria e na responsabilidade por um pedido.
+  // O item acompanha exatamente a autorização do servidor
+  // ([Authorize(Roles = "AdminMaster,SuperAdmin")]) - um usuário comum que
+  // enxergasse o menu abriria uma tela de erro, não uma operação.
+  if (isAdmin) {
+    sectorNav.push({ icon: ArrowRightLeft, label: 'Transferências', path: '/transferencias' });
   }
 
   const comNav: NavItem[] = [

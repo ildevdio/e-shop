@@ -876,4 +876,49 @@ namespace FocusEshop.Api.DTOs
     {
         public string Erro { get; set; } = string.Empty;
     }
+
+    /// <summary>
+    /// Transferência de estoque entre filiais.
+    ///
+    /// O par de produtos é explícito porque cada filial tem as suas próprias
+    /// linhas de produto, sem identidade compartilhada entre elas - o servidor
+    /// não tem como saber que o produto 12 da matriz e o produto 40 da filial
+    /// são a mesma mercadoria, e chutear isso move estoque errado.
+    /// </summary>
+    public class TransferirEstoqueDto
+    {
+        /// <summary>Filial que recebe a mercadoria.</summary>
+        public int EmpresaDestinoId { get; set; }
+
+        /// <summary>Produto debitado, no catálogo da filial atual.</summary>
+        public int ProdutoId { get; set; }
+
+        /// <summary>
+        /// Produto creditado, no catálogo do destino. Vazio cria a linha lá,
+        /// clonando o produto de origem com saldo zero.
+        /// </summary>
+        public int? ProdutoDestinoId { get; set; }
+
+        public decimal Quantidade { get; set; }
+
+        public string? Observacao { get; set; }
+    }
+
+    /// <summary>Transferência de pedido entre filiais.</summary>
+    public class TransferirPedidoDto
+    {
+        /// <summary>Filial que passa a ser responsável pelo pedido.</summary>
+        public int EmpresaDestinoId { get; set; }
+
+        public string? Motivo { get; set; }
+
+        /// <summary>
+        /// Item do pedido -> produto equivalente na filial de destino.
+        ///
+        /// O servidor casa por código quando o código é único no destino, mas
+        /// duas filiais podem ter "001" para mercadorias diferentes. Nesse caso
+        /// é o operador quem aponta, e este mapa é a resposta dele.
+        /// </summary>
+        public Dictionary<int, int>? ProdutosPorItem { get; set; }
+    }
 }

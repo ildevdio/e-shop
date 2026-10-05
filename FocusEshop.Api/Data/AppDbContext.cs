@@ -87,6 +87,9 @@ namespace FocusEshop.Api.Data
 
         public DbSet<ImpressaoJob> TrabalhosImpressao { get; set; }
 
+        public DbSet<TransferenciaEstoque> TransferenciasEstoque { get; set; }
+        public DbSet<TransferenciaPedido> TransferenciasPedidos { get; set; }
+
         public override int SaveChanges()
         {
             AplicarEmpresa();
@@ -163,6 +166,15 @@ namespace FocusEshop.Api.Data
             modelBuilder.Entity<Banner>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
 
             modelBuilder.Entity<ImpressaoJob>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
+
+            // O filtro dos dois históricos de transferência aponta para a filial de
+            // ORIGEM da operação, não para a que está no token. Assim o histórico
+            // aparece para quem tirou a mercadoria. A filial que recebeu lê o mesmo
+            // registro pela consulta de histórico, que usa IgnoreQueryFilters e
+            // pergunta pelas duas pontas - necessário porque o filtro sozinho
+            // esconderia dela o registro da entrada.
+            modelBuilder.Entity<TransferenciaEstoque>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
+            modelBuilder.Entity<TransferenciaPedido>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
 
             modelBuilder.Entity<UsuarioSetor>()
                 .HasKey(us => new { us.UsuarioId, us.SetorId });
@@ -294,6 +306,48 @@ namespace FocusEshop.Api.Data
 
             modelBuilder.Entity<EtiquetaModelo>()
                 .HasIndex(m => new { m.EmpresaId, m.Tipo, m.Padrao });
+
+            // Saldo é o dado que duas pessoas alteram ao mesmo tempo na operação
+            // real: duas vendas no caixa, ou duas transferências entre filiais
+            // pegando o mesmo produto. Sem token, o Update carrega o saldo novo e
+            // sobrescreve o do outro sem reclamar - os dois saem da tela achando
+            // que deu certo, e a diferença some do banco. A leitura de
+            // "tem saldo?" e a gravação do novo saldo são operações separadas, e
+            // nenhuma das duas carrega trava; o token é o que faz a segunda
+            // escrita falhar em vez de mentir. O DbUpdateConcurrencyException
+            // vira 409 no ExceptionMiddleware.
+            modelBuilder.Entity<Produto>()
+                .Property(p => p.Estoque)
+                .IsConcurrencyToken();
+
+            // Históricos de transferência. O vínculo com usuário é Restrict:
+            // usuário não é apagado em silêncio para destravar um histórico.
+            // A filial entra como número cru, sem FK para ConfiguracaoSistema:
+            // apagar a filial não pode apagar o registro da operação que ela
+            // juger, e as duas pontas continuam legíveis pelo nome guardado no
+            // registro e resolvido na consulta de histórico.
+            modelBuilder.Entity<TransferenciaEstoque>()
+                .HasOne<Usuario>()
+                .WithMany()
+                .HasForeignKey(t => t.UsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<TransferenciaPedido>()
+                .HasOne<Usuario>()
+                .WithMany()
+                .HasForeignKey(t => t.UsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Um índice por filial e por produto torna o histórico da prateleira
+            // uma varredura direta, em vez de varrer a tabela toda de movimentos.
+            modelBuilder.Entity<TransferenciaEstoque>()
+                .HasIndex(t => new { t.EmpresaId, t.ProdutoId });
+
+            modelBuilder.Entity<TransferenciaEstoque>()
+                .HasIndex(t => new { t.EmpresaDestinoId, t.ProdutoDestinoId });
+
+            modelBuilder.Entity<TransferenciaPedido>()
+                .HasIndex(t => new { t.PedidoId, t.DataHora });
 
             modelBuilder.Entity<Mensagem>()
                 .HasOne(m => m.UsuarioRemetente)

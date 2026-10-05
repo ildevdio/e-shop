@@ -2071,6 +2071,7 @@ namespace FocusEshop.Api.Migrations
                         .HasColumnType("integer");
 
                     b.Property<decimal>("Estoque")
+                        .IsConcurrencyToken()
                         .HasColumnType("numeric");
 
                     b.Property<byte[]>("ImagemBytes")
@@ -2644,6 +2645,92 @@ namespace FocusEshop.Api.Migrations
                     b.HasIndex("CategoriaId");
 
                     b.ToTable("SubCategorias");
+                });
+
+            modelBuilder.Entity("FocusEshop.Api.Models.TransferenciaEstoque", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("DataHora")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("EmpresaDestinoId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Observacao")
+                        .HasColumnType("text");
+
+                    b.Property<int>("ProdutoDestinoId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ProdutoId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Quantidade")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("UsuarioNome")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("EmpresaDestinoId", "ProdutoDestinoId");
+
+                    b.HasIndex("EmpresaId", "ProdutoId");
+
+                    b.ToTable("TransferenciasEstoque");
+                });
+
+            modelBuilder.Entity("FocusEshop.Api.Models.TransferenciaPedido", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("DataHora")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("EmpresaDestinoId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Motivo")
+                        .HasColumnType("text");
+
+                    b.Property<int>("PedidoId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("UsuarioNome")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("PedidoId", "DataHora");
+
+                    b.ToTable("TransferenciasPedidos");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Usuario", b =>
@@ -3291,6 +3378,24 @@ namespace FocusEshop.Api.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Categoria");
+                });
+
+            modelBuilder.Entity("FocusEshop.Api.Models.TransferenciaEstoque", b =>
+                {
+                    b.HasOne("FocusEshop.Api.Models.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FocusEshop.Api.Models.TransferenciaPedido", b =>
+                {
+                    b.HasOne("FocusEshop.Api.Models.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.UsuarioEmpresa", b =>
