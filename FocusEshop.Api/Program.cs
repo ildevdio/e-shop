@@ -104,20 +104,23 @@ builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
     {
-        // Em desenvolvimento liberamos qualquer origem (o Vite pode rodar em
-        // localhost/127.0.0.1 e em portas variáveis), evitando erro de preflight.
-        // Em produção mantemos a lista fechada de origens permitidas.
+        // Em desenvolvimento: origens conhecidas + credentials (cookie LGPD).
+        // SetIsOriginAllowed(o => true) NÃO funciona com AllowCredentials().
+        // Em produção: lista fechada de origens permitidas.
         if (builder.Environment.IsDevelopment())
         {
-            policy.SetIsOriginAllowed(o => true)
+            policy.WithOrigins("http://localhost:5173", "http://127.0.0.1:5173",
+                               "http://localhost:3000", "http://127.0.0.1:3000")
                   .AllowAnyMethod()
-                  .AllowAnyHeader();
+                  .AllowAnyHeader()
+                  .AllowCredentials();
         }
         else
         {
             policy.WithOrigins(corsOrigins)
                   .AllowAnyMethod()
-                  .AllowAnyHeader();
+                  .AllowAnyHeader()
+                  .AllowCredentials();
         }
     });
 });
