@@ -74,6 +74,10 @@ namespace FocusEshop.Api.Data
 
         public DbSet<Banner> Banners { get; set; }
 
+        public DbSet<PoliticaPrivacidade> PoliticasPrivacidade { get; set; }
+        public DbSet<Consentimento> Consentimentos { get; set; }
+        public DbSet<SolicitacaoTitular> SolicitacoesTitular { get; set; }
+
         /// <summary>
         /// Geometria das etiquetas. Não recebe filtro global por empresa de
         /// propósito: os modelos são catálogo de forma, não dado de loja. Um
@@ -175,6 +179,10 @@ namespace FocusEshop.Api.Data
             // esconderia dela o registro da entrada.
             modelBuilder.Entity<TransferenciaEstoque>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<TransferenciaPedido>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
+
+            modelBuilder.Entity<PoliticaPrivacidade>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
+            modelBuilder.Entity<Consentimento>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
+            modelBuilder.Entity<SolicitacaoTitular>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
 
             modelBuilder.Entity<UsuarioSetor>()
                 .HasKey(us => new { us.UsuarioId, us.SetorId });

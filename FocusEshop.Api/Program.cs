@@ -50,6 +50,7 @@ builder.Services.AddScoped<FocusEshop.Api.Services.GoogleMapsService>();
 builder.Services.AddScoped<FocusEshop.Api.Services.IFreteService, FocusEshop.Api.Services.FreteService>();
 builder.Services.AddScoped<FocusEshop.Api.Services.IPrecificacaoService, FocusEshop.Api.Services.PrecificacaoService>();
 builder.Services.AddScoped<FocusEshop.Api.Services.ITransferenciasService, FocusEshop.Api.Services.TransferenciasService>();
+        builder.Services.AddScoped<FocusEshop.Api.Services.IPrivacidadeService, FocusEshop.Api.Services.PrivacidadeService>();
 
 // Etiquetas: layout por interface, os tres renderizadores como IEnumerable.
 //
