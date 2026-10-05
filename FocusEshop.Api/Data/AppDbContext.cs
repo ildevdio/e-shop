@@ -184,6 +184,15 @@ namespace FocusEshop.Api.Data
             modelBuilder.Entity<Consentimento>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<SolicitacaoTitular>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
 
+            // Entidades de ligação que não tinham filtro: o warning do EF Core
+            // avisa que o lado required (Entrega, Usuario, ConfiguracaoSistema) tem
+            // filtro e o lado dependent não, o que faz a navegação virar nula
+            // silenciosamente quando o tenant é outro. O filtro igual nos dois lados
+            // garante que a navegação só exista dentro do mesmo tenant.
+            modelBuilder.Entity<EntregaPedido>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
+            modelBuilder.Entity<UsuarioEmpresa>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
+            modelBuilder.Entity<UsuarioSetor>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
+
             modelBuilder.Entity<UsuarioSetor>()
                 .HasKey(us => new { us.UsuarioId, us.SetorId });
 
