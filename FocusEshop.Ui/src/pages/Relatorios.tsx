@@ -142,7 +142,13 @@ export default function Relatorios() {
   const maxValor = vendas ? Math.max(...vendas.dados.map(d => d.valorFinal), 1) : 1;
 
   return (
-    <div className="space-y-6 h-full flex flex-col">
+    // Esta página cresce com o conteúdo e quem rola é o contêiner do Layout.
+    // Antes ela declarava `h-full flex flex-col` sem nenhum `flex-1` e sem
+    // scroller próprio: os itens flex encolhem por padrão, o cartão ficava mais
+    // baixo que as tabelas dentro dele e, como a página travava a altura do
+    // contêiner, as linhas de baixo ficavam prensadas e fora de alcance. A
+    // página é uma pilha de tabelas longas, não um painel de altura fixa.
+    <div className="space-y-6">
       <div className="flex items-center gap-4">
         <Link to={`/${getSlug()}`} className="p-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 transition-colors">
           <ArrowLeft size={20} />
@@ -241,7 +247,8 @@ export default function Relatorios() {
             {tab === 'produtos' && (
               <div>
                 <h3 className="text-sm font-semibold text-gray-700 mb-3">Produtos Mais Vendidos</h3>
-                <table className="w-full text-left text-sm">
+                <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm min-w-[560px]">
                   <thead>
                     <tr className="border-b border-gray-200">
                       <th className="pb-2 font-semibold text-gray-600">#</th>
@@ -274,13 +281,15 @@ export default function Relatorios() {
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
             )}
 
             {tab === 'clientes' && (
               <div>
                 <h3 className="text-sm font-semibold text-gray-700 mb-3">Clientes que Mais Compram</h3>
-                <table className="w-full text-left text-sm">
+                <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm min-w-[560px]">
                   <thead>
                     <tr className="border-b border-gray-200">
                       <th className="pb-2 font-semibold text-gray-600">#</th>
@@ -306,13 +315,15 @@ export default function Relatorios() {
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
             )}
 
             {tab === 'vendedores' && (
               <div>
                 <h3 className="text-sm font-semibold text-gray-700 mb-3">Desempenho por Vendedor</h3>
-                <table className="w-full text-left text-sm">
+                <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm min-w-[560px]">
                   <thead>
                     <tr className="border-b border-gray-200">
                       <th className="pb-2 font-semibold text-gray-600">#</th>
@@ -338,13 +349,15 @@ export default function Relatorios() {
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
             )}
 
             {tab === 'estoque' && (
               <div>
                 <h3 className="text-sm font-semibold text-gray-700 mb-3">Estoque e Giro de Produtos</h3>
-                <table className="w-full text-left text-sm">
+                <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm min-w-[560px]">
                   <thead>
                     <tr className="border-b border-gray-200">
                       <th className="pb-2 font-semibold text-gray-600">Produto</th>
@@ -378,6 +391,7 @@ export default function Relatorios() {
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
             )}
           </>

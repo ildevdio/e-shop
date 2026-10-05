@@ -112,7 +112,15 @@ export default function ConfiguracoesBots() {
   );
 
   return (
-    <div className="space-y-6 h-full flex flex-col">
+    // Esta tela nunca é uma página de topo: ela é montada dentro do painel
+    // "Sistema" das Configurações, que já rola sozinho. Antes ela também se
+    // declarava `h-full flex flex-col` com um `overflow-y-auto` próprio, o que
+    // criava três níveis de rolagem aninhados (Layout -> painel do sistema ->
+    // lista de bots). O efeito era o oposto do desejado: a lista ficava com a
+    // altura que sobrasse depois do cabeçalho e dos três cartões de
+    // explicação, e em tela baixa praticamente não sobrava nada. Aqui a tela
+    // cresce e quem rola é o painel que a contém.
+    <div className="space-y-6">
       <div className="flex items-center gap-4">
         <div className="relative">
           <div className="h-12 w-12 rounded-2xl bg-primary text-white flex items-center justify-center shadow-sm shadow-black/20">
@@ -151,7 +159,7 @@ export default function ConfiguracoesBots() {
         </div>
       </div>
 
-      <div className="flex-1 bg-white rounded-[2rem] shadow-sm border border-gray-100 overflow-hidden flex flex-col">
+      <div className="bg-white rounded-[2rem] shadow-sm border border-gray-100">
         <div className="p-6 flex justify-between items-center gap-4 border-b border-gray-100 flex-wrap">
           <div className="relative flex-1 min-w-[220px] max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
@@ -168,7 +176,7 @@ export default function ConfiguracoesBots() {
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="p-6">
           {carregando ? (
             <div className="text-center py-16 text-gray-400 text-sm">Carregando bots...</div>
           ) : botsFiltrados.length === 0 ? (

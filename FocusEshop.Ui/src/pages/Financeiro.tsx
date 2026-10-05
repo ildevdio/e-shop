@@ -154,7 +154,7 @@ export default function Financeiro() {
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto overflow-x-auto">
         {carregando ? (
           <div className="flex items-center justify-center py-16 text-gray-400 text-sm">Carregando...</div>
         ) : filtrados.length === 0 ? (
@@ -164,7 +164,7 @@ export default function Financeiro() {
             <p className="text-xs mt-1">Pedidos de clientes bloqueados aparecerão aqui</p>
           </div>
         ) : (
-          <table className="w-full text-left text-sm text-gray-500">
+          <table className="w-full text-left text-sm text-gray-500 min-w-[720px]">
             <thead className="text-xs text-gray-700 uppercase bg-gray-50 border-b sticky top-0">
               <tr>
                 <th className="px-4 py-3 font-semibold">Pedido</th>
