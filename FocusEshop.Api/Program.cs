@@ -15,6 +15,7 @@ if (!File.Exists(envFilePath))
 
 if (File.Exists(envFilePath))
 {
+    Console.WriteLine($"[ENV] Carregado .env de: {envFilePath}");
     foreach (var rawLine in File.ReadAllLines(envFilePath))
     {
         var line = rawLine.Trim();
@@ -32,6 +33,10 @@ if (File.Exists(envFilePath))
     }
 }
 
+else
+{
+    Console.WriteLine($"[ENV] .env NÃO ENCONTRADO em: {envFilePath}");
+}
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers().AddJsonOptions(options =>

@@ -1031,6 +1031,73 @@ namespace FocusEshop.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FocusEshop.Api.Models.Consentimento", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Aceito")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("AceitoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("BaseLegal")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int?>("ClienteId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CpfCnpj")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Finalidade")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)");
+
+                    b.Property<string>("Origem")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("PedidoId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("RevogadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("VersaoPolitica")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClienteId");
+
+                    b.HasIndex("PedidoId");
+
+                    b.ToTable("Consentimentos");
+                });
+
             modelBuilder.Entity("FocusEshop.Api.Models.Contato", b =>
                 {
                     b.Property<int>("Id")
@@ -1411,6 +1478,9 @@ namespace FocusEshop.Api.Migrations
                         .HasColumnType("integer");
 
                     b.Property<int>("PedidoId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EmpresaId")
                         .HasColumnType("integer");
 
                     b.HasKey("EntregaId", "PedidoId");
@@ -2038,6 +2108,54 @@ namespace FocusEshop.Api.Migrations
                     b.ToTable("Pedidos");
                 });
 
+            modelBuilder.Entity("FocusEshop.Api.Models.PoliticaPrivacidade", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ControladorContato")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("ControladorNome")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("EncarregadoEmail")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("EncarregadoNome")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("EncarregadoTelefone")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Versao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PoliticasPrivacidade");
+                });
+
             modelBuilder.Entity("FocusEshop.Api.Models.Produto", b =>
                 {
                     b.Property<int>("Id")
@@ -2615,6 +2733,68 @@ namespace FocusEshop.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FocusEshop.Api.Models.SolicitacaoTitular", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AbertaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("AtendidaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("AtendidaPorUsuarioId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ClienteId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Descricao")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)");
+
+                    b.Property<string>("Origem")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("PrazoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Resposta")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Situacao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AtendidaPorUsuarioId");
+
+                    b.HasIndex("ClienteId");
+
+                    b.ToTable("SolicitacoesTitular");
+                });
+
             modelBuilder.Entity("FocusEshop.Api.Models.SubCategoria", b =>
                 {
                     b.Property<int>("Id")
@@ -2846,6 +3026,9 @@ namespace FocusEshop.Api.Migrations
                     b.Property<int>("SetorId")
                         .HasColumnType("integer");
 
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("integer");
+
                     b.HasKey("UsuarioId", "SetorId");
 
                     b.HasIndex("SetorId");
@@ -2856,32 +3039,38 @@ namespace FocusEshop.Api.Migrations
                         new
                         {
                             UsuarioId = 1,
-                            SetorId = 1
+                            SetorId = 1,
+                            EmpresaId = 0
                         },
                         new
                         {
                             UsuarioId = 2,
-                            SetorId = 1
+                            SetorId = 1,
+                            EmpresaId = 0
                         },
                         new
                         {
                             UsuarioId = 2,
-                            SetorId = 3
+                            SetorId = 3,
+                            EmpresaId = 0
                         },
                         new
                         {
                             UsuarioId = 3,
-                            SetorId = 2
+                            SetorId = 2,
+                            EmpresaId = 0
                         },
                         new
                         {
                             UsuarioId = 4,
-                            SetorId = 3
+                            SetorId = 3,
+                            EmpresaId = 0
                         },
                         new
                         {
                             UsuarioId = 4,
-                            SetorId = 5
+                            SetorId = 5,
+                            EmpresaId = 0
                         });
                 });
 
@@ -3055,6 +3244,21 @@ namespace FocusEshop.Api.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("EmpresaMatriz");
+                });
+
+            modelBuilder.Entity("FocusEshop.Api.Models.Consentimento", b =>
+                {
+                    b.HasOne("FocusEshop.Api.Models.Cliente", "Cliente")
+                        .WithMany()
+                        .HasForeignKey("ClienteId");
+
+                    b.HasOne("FocusEshop.Api.Models.Pedido", "Pedido")
+                        .WithMany()
+                        .HasForeignKey("PedidoId");
+
+                    b.Navigation("Cliente");
+
+                    b.Navigation("Pedido");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Contato", b =>
@@ -3368,6 +3572,23 @@ namespace FocusEshop.Api.Migrations
                     b.Navigation("Motorista");
 
                     b.Navigation("Veiculo");
+                });
+
+            modelBuilder.Entity("FocusEshop.Api.Models.SolicitacaoTitular", b =>
+                {
+                    b.HasOne("FocusEshop.Api.Models.Usuario", "AtendidaPorUsuario")
+                        .WithMany()
+                        .HasForeignKey("AtendidaPorUsuarioId");
+
+                    b.HasOne("FocusEshop.Api.Models.Cliente", "Cliente")
+                        .WithMany()
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AtendidaPorUsuario");
+
+                    b.Navigation("Cliente");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.SubCategoria", b =>
