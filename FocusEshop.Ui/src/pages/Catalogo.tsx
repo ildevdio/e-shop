@@ -9,6 +9,7 @@ import { departamentoService, type Departamento } from '../services/departamento
 import { subCategoriaService, type SubCategoria } from '../services/subCategoriaService';
 import { marcaService } from '../services/marcaService';
 import { pedidoService, type Cotacao } from '../services/pedidoService';
+import { registrarConsentimento, getPoliticaPrivacidade, type PoliticaPrivacidade } from '../services/privacidadeService';
 import { imageUrl, produtoImagemUrl } from '../utils/imageUrl';
 import { resizeImage } from '../utils/resizeImage';
 import { formatEstoque } from '../utils/formatEstoque';
@@ -64,6 +65,12 @@ export default function Catalogo() {
   const [cotacao, setCotacao] = useState<Cotacao | null>(null);
   const [carregandoCotacao, setCarregandoCotacao] = useState(false);
   const [erroCotacao, setErroCotacao] = useState('');
+  const [aceiteLGPD, setAceiteLGPD] = useState(false);
+  const [politica, setPolitica] = useState<PoliticaPrivacidade | null>(null);
+
+  useEffect(() => {
+    getPoliticaPrivacidade().then(setPolitica);
+  }, []);
 
   const digitosCep = solicitante.cep.replace(/\D/g, '');
 
@@ -216,7 +223,8 @@ export default function Catalogo() {
     digitosCep.length === 8 &&
     cotacao &&
     !carregandoCotacao &&
-    !enviando
+    !enviando &&
+    aceiteLGPD
   );
 
   const finalizarPedido = async () => {
@@ -242,6 +250,34 @@ export default function Catalogo() {
     });
     setEnviando(false);
     if (!pedido) return;
+
+    // Registra consentimento LGPD (art. 8º) — execução de contrato + comunicação de pedido.
+    // O pedido de catálogo nasce sem ClienteId (convidado), então usamos o CPF/CNPJ
+    // e o PedidoId para amarrar o consentimento a um fato concreto.
+    try {
+      await registrarConsentimento({
+        pedidoId: pedido.id,
+        cpfCnpj: solicitante.cpfCnpj.trim().replace(/\D/g, ''),
+        finalidade: 'ExecucaoDePedido',
+        baseLegal: 'ExecucaoDeContrato',
+        versaoPolitica: '', // será preenchido pelo backend se vier da política vigente
+        origem: 'Loja',
+        aceito: true,
+      });
+      await registrarConsentimento({
+        pedidoId: pedido.id,
+        cpfCnpj: solicitante.cpfCnpj.trim().replace(/\D/g, ''),
+        finalidade: 'ComunicacaoDePedido',
+        baseLegal: 'LegitimoInteresse',
+        versaoPolitica: '',
+        origem: 'Loja',
+        aceito: true,
+      });
+    } catch (e) {
+      console.warn('Falha ao registrar consentimento LGPD (o pedido já foi criado):', e);
+      // Não bloqueia o fluxo: o pedido existe, o consentimento pode ser regularizado depois.
+    }
+
     fecharModalFinalizar();
     limparCarrinho();
   };
@@ -577,6 +613,30 @@ export default function Catalogo() {
                 )}
               </div>
             </div>
+
+            {/* Consentimento LGPD — art. 8º: livre, informado, inequívoco. */}
+            <label className="flex items-start gap-2 mt-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={aceiteLGPD}
+                onChange={(e) => setAceiteLGPD(e.target.checked)}
+                required
+                className="mt-1 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+              />
+              <div className="text-sm text-gray-700 leading-relaxed">
+                <p className="font-medium">Concordo com o tratamento dos meus dados pessoais para:</p>
+                <ul className="list-disc list-inside mt-1 space-y-0.5 text-xs text-gray-600">
+                  <li>Execução do pedido (entrega, cobrança, emissão de nota fiscal) — base legal: execução de contrato.</li>
+                  <li>Comunicação sobre status do pedido (WhatsApp, e-mail, SMS) — base legal: legítimo interesse.</li>
+                </ul>
+                <p className="mt-1">
+                  <a href="#" onClick={(e) => { e.preventDefault(); }} className="text-primary underline underline-offset-1 hover:text-primary/80">
+                    Leia nossa Política de Privacidade
+                  </a>
+                  {politica && <span className="ml-1 text-gray-400">(v.{politica.versao})</span>}
+                </p>
+              </div>
+            </label>
 
             <button onClick={finalizarPedido} disabled={!pedidoPronto} className={`w-full py-2.5 rounded-xl font-medium text-sm transition-colors ${pedidoPronto ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
               {enviando ? 'Enviando...' : 'Solicitar Pedido'}
