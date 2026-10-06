@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Settings, Users, Shield, Palette, Plus, Edit3, Trash2, X, Check, Save, Bell, Bot, Clock, Lock, Building2, Store, LayoutGrid, ShoppingCart, UploadCloud, Loader2, ImageIcon, Eye, Menu, SlidersHorizontal, User, ChevronLeft, ChevronDown, Search, ExternalLink, Route, Truck, Mail, MessageSquare, Package, CheckSquare, Scale, MapPin } from 'lucide-react';
+import { Settings, Users, Shield, Palette, Plus, Edit3, Trash2, X, Check, Save, Bell, Bot, Clock, Lock, Building2, Store, LayoutGrid, ShoppingCart, UploadCloud, Loader2, ImageIcon, Eye, Menu, SlidersHorizontal, User, ChevronLeft, ChevronDown, Search, ExternalLink, Route, Truck, Mail, MessageSquare, Package, CheckSquare, Scale, MapPin, Printer } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useUiStore } from '../store/uiStore';
 import { useSistemaStore, FONTES_ECOMMERCE, DESIGNS_ECOMMERCE, coresWild, TIPOS_EMPRESA, PRESET_TIPO_EMPRESA, UFS, type FaixaFrete, type RegiaoFrete } from '../store/sistemaStore';
@@ -38,6 +38,131 @@ function mascaraCnpj(v: string) {
     .replace(/(\d{3})(\d)/, '$1.$2')
     .replace(/(\d{3})(\d)/, '$1/$2')
     .replace(/(\d{4})(\d)/, '$1-$2');
+}
+
+// --- Campos da etiqueta -------------------------------------------------
+//
+// Cada chave abaixo é lida pelo servidor em EtiquetaCampoConfig.FromJson
+// (Services/Etiquetas), que é o que decide o que sai no papel. Por isso o
+// nome da chave não pode ser "melhorado" aqui: renomear uma delas vira um
+// checkbox que não desliga nada, porque quem lê o JSON gravado é o backend.
+type FlagsExpedicao = {
+  mostrarPedido: boolean;
+  mostrarEndereco: boolean;
+  mostrarTelefone: boolean;
+  mostrarPeso: boolean;
+  mostrarValor: boolean;
+};
+
+type FlagsProduto = {
+  mostrarPedido: boolean;
+  mostrarNome: boolean;
+  mostrarCodigo: boolean;
+  mostrarCodigoBarras: boolean;
+  mostrarPreco: boolean;
+  mostrarPeso: boolean;
+  mostrarMarca: boolean;
+};
+
+const FLAGS_EXPEDICAO_PADRAO: FlagsExpedicao = {
+  mostrarPedido: true,
+  mostrarEndereco: true,
+  mostrarTelefone: true,
+  mostrarPeso: true,
+  mostrarValor: true,
+};
+
+const FLAGS_PRODUTO_PADRAO: FlagsProduto = {
+  mostrarPedido: true,
+  mostrarNome: true,
+  mostrarCodigo: true,
+  mostrarCodigoBarras: true,
+  mostrarPreco: true,
+  mostrarPeso: true,
+  mostrarMarca: true,
+};
+
+const ROTULOS_EXPEDICAO: Record<keyof FlagsExpedicao, { rotulo: string; ajuda: string }> = {
+  mostrarPedido: {
+    rotulo: 'Cabeçalho e número do pedido',
+    ajuda: 'Título "EXPEDIÇÃO" e a linha "PEDIDO #".',
+  },
+  mostrarEndereco: {
+    rotulo: 'Destinatário e endereço',
+    ajuda: 'Nome de quem pediu, rua com número, bairro, cidade/UF e CEP — tudo como estava no pedido.',
+  },
+  mostrarTelefone: {
+    rotulo: 'Telefone de quem pediu',
+    ajuda: 'Linha "TEL:", para confirmar antes de sair.',
+  },
+  mostrarPeso: {
+    rotulo: 'Peso total',
+    ajuda: 'Linha "PESO:" com a soma do pedido.',
+  },
+  mostrarValor: {
+    rotulo: 'Itens e valor',
+    ajuda: 'Linha "ITENS:" com a contagem e o total do pedido.',
+  },
+};
+
+const ROTULOS_PRODUTO: Record<keyof FlagsProduto, { rotulo: string; ajuda: string }> = {
+  mostrarPedido: {
+    rotulo: 'Cabeçalho e número do pedido',
+    ajuda: 'Título "PRODUTO" e a linha "PEDIDO #". Sem isso, papel solto não se identifica.',
+  },
+  mostrarNome: {
+    rotulo: 'Nome do produto',
+    ajuda: 'O nome como está no cadastro hoje — muda junto com a ficha do produto.',
+  },
+  mostrarCodigo: {
+    rotulo: 'Número do código',
+    ajuda: 'O código impresso como texto, legível sem leitor.',
+  },
+  mostrarCodigoBarras: {
+    rotulo: 'Código de barras',
+    ajuda: 'As barras que o leitor bipa. Pode sair sozinhas, sem o número embaixo.',
+  },
+  mostrarPreco: {
+    rotulo: 'Quantidade e valor',
+    ajuda: 'Linha "QTD:" com a quantidade comprada e o subtotal.',
+  },
+  mostrarPeso: {
+    rotulo: 'Peso',
+    ajuda: 'Linha "PESO:" da quantidade comprada.',
+  },
+  mostrarMarca: {
+    rotulo: 'Marca',
+    ajuda: 'Linha "MARCA:" — só aparece se o produto tiver marca cadastrada.',
+  },
+};
+
+/**
+ * Lê o JSON gravado e devolve as flags com o mesmo padrão do servidor: tudo
+ * ligado.
+ *
+ * Chave ausente ou string corrompida cai em "mostrar tudo", que é exatamente o
+ * que o EtiquetaCampoConfig.FromJson faz no backend. Os dois lados precisam
+ * cair no mesmo lugar, senão a tela mostra desligado o que a etiqueta imprime.
+ */
+function lerFlags<T extends Record<string, boolean>>(json: string | null | undefined, padrao: T): T {
+  // Trabalha como Record<string, boolean>: o tipo genérico guardaria a chave,
+  // mas o JSON vindo de fora é texto, e é texto que se lê.
+  const saida: Record<string, boolean> = { ...padrao };
+  if (!json || !json.trim()) return saida as T;
+
+  try {
+    const dados = JSON.parse(json) as Record<string, unknown>;
+    if (dados && typeof dados === 'object') {
+      for (const chave of Object.keys(saida)) {
+        const valor = dados[chave];
+        if (typeof valor === 'boolean') saida[chave] = valor;
+      }
+    }
+  } catch {
+    // JSON inválido: mantém o padrão, como faz o servidor.
+  }
+
+  return saida as T;
 }
 
 function SeletorCor({
@@ -222,7 +347,7 @@ function PreviewLoja({
 export default function Configuracoes() {  const { role, senhaMestreVerificada, setSenhaMestreVerificada } = useAuthStore();
   const { setModalAberto } = useUiStore();
   const [activeTab, setActiveTab] = useState<'usuarios' | 'permissoes' | 'sistema'>(getSlug() === 'focus' ? 'sistema' : 'usuarios');
-  const [sistemaTab, setSistemaTab] = useState<'empresa' | 'loja' | 'aparencia' | 'banners' | 'bots' | 'notificacoes' | 'regras' | 'email' | 'carrinho'>('empresa');
+  const [sistemaTab, setSistemaTab] = useState<'empresa' | 'loja' | 'aparencia' | 'banners' | 'bots' | 'notificacoes' | 'regras' | 'email' | 'carrinho' | 'etiquetas'>('empresa');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [usuarioEditando, setUsuarioEditando] = useState<Usuario | null>(null);
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
@@ -261,6 +386,16 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
   const [carrinhoForm, setCarrinhoForm] = useState({ carrinhoLembreteAtivo: false, carrinhoLembreteMinutos: 30, carrinhoLembreteRepetir: 1, carrinhoLembreteIntervaloRepeticao: 120, carrinhoLembreteCanal: 'email', evolutionApiUrl: '', evolutionApiInstance: '', evolutionApiSsl: true });
   const [fluxoOperacional, setFluxoOperacional] = useState({ tipoEmpresa: 'distribuidora', separacaoAtiva: true, conferenciaAtiva: true, entregaTerceirizada: false, usarRotas: true, usarPeso: true });
   const [prospeccaoForm, setProspeccaoForm] = useState({ googleMapsApiKey: '' });
+  // Formulário da sub-aba "Etiquetas e Impressoras". As flags ficam como
+  // objeto enquanto se edita; só viram JSON no momento de salvar, porque é
+  // string que a API guarda e é string que o servidor lê.
+  const [etiquetaForm, setEtiquetaForm] = useState({
+    expedicao: FLAGS_EXPEDICAO_PADRAO,
+    produto: FLAGS_PRODUTO_PADRAO,
+    impressoraExpedicao: '',
+    impressoraProduto: '',
+    impressaoFormatoPadrao: 'html',
+  });
   // Erros que o servidor devolveu ao recusar a página de links. A regra de
   // endereço mora no servidor de propósito — reescrevê-la aqui criaria duas
   // listas que divergem no primeiro ajuste de um lado só — então o papel do
@@ -334,6 +469,13 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
       setProspeccaoForm({
         googleMapsApiKey: configSistema.googleMapsApiKey ?? '',
       });
+      setEtiquetaForm({
+        expedicao: lerFlags(configSistema.etiquetaExpedicaoCampos, FLAGS_EXPEDICAO_PADRAO),
+        produto: lerFlags(configSistema.etiquetaProdutoCampos, FLAGS_PRODUTO_PADRAO),
+        impressoraExpedicao: configSistema.impressoraExpedicao ?? '',
+        impressoraProduto: configSistema.impressoraProduto ?? '',
+        impressaoFormatoPadrao: configSistema.impressaoFormatoPadrao || 'html',
+      });
     }
   }, [carregada, configSistema]);
 
@@ -373,6 +515,7 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
     regras: Clock,
     email: Mail,
     carrinho: ShoppingCart,
+    etiquetas: Printer,
     bots: Bot,
   } as const;
   const IconeSubAba = ICONES_SUB_ABA[sistemaTab];
@@ -573,6 +716,13 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
       ...carrinhoForm,
       ...fluxoOperacional,
       ...prospeccaoForm,
+      // Etiquetas: os dois objetos de flags são serializados aqui, no único
+      // lugar em que viram JSON. O formato é normalizado pelo servidor.
+      etiquetaExpedicaoCampos: JSON.stringify(etiquetaForm.expedicao),
+      etiquetaProdutoCampos: JSON.stringify(etiquetaForm.produto),
+      impressoraExpedicao: etiquetaForm.impressoraExpedicao.trim(),
+      impressoraProduto: etiquetaForm.impressoraProduto.trim(),
+      impressaoFormatoPadrao: etiquetaForm.impressaoFormatoPadrao,
     });
     if (ok) {
       await salvarFaixasFrete(faixasFrete.filter(f => f.ateKm > 0));
@@ -919,6 +1069,7 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
                     <option value="regras">Regras</option>
                     <option value="email">E-mail</option>
                     <option value="carrinho">Carrinho</option>
+                    <option value="etiquetas">Etiquetas e Impressoras</option>
                     <option value="bots">Bots de Atendimento</option>
                   </select>
 
@@ -1717,6 +1868,106 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
                 </div>
               </div>
             </div>
+            )}
+
+            {/* Etiquetas e Impressoras - o que sai no papel e para onde vai */}
+            {sistemaTab === 'etiquetas' && (
+            <>
+            <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100">
+              <h3 className="font-semibold text-gray-800 mb-1 flex items-center gap-2"><Printer size={18} className="text-black" /> Campos da etiqueta de expedição</h3>
+              <p className="text-xs text-gray-400 mb-4">Uma etiqueta por pedido, com o endereço de entrega. O que estiver desligado não sai no papel.</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {(Object.keys(ROTULOS_EXPEDICAO) as (keyof FlagsExpedicao)[]).map(chave => (
+                  <label key={chave} className="flex items-start gap-3 p-3 bg-white rounded-xl border border-gray-100 cursor-pointer transition hover:border-primary/40">
+                    <input
+                      type="checkbox"
+                      checked={etiquetaForm.expedicao[chave]}
+                      onChange={e => setEtiquetaForm({ ...etiquetaForm, expedicao: { ...etiquetaForm.expedicao, [chave]: e.target.checked } })}
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-primary focus:ring-primary/30"
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-gray-800">{ROTULOS_EXPEDICAO[chave].rotulo}</span>
+                      <span className="block text-xs text-gray-400">{ROTULOS_EXPEDICAO[chave].ajuda}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100">
+              <h3 className="font-semibold text-gray-800 mb-1 flex items-center gap-2"><Printer size={18} className="text-black" /> Campos da etiqueta de produto</h3>
+              <p className="text-xs text-gray-400 mb-4">Uma por item separado, colada no produto. O número e as barras têm interruptores separados: dá para imprimir só o número.</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {(Object.keys(ROTULOS_PRODUTO) as (keyof FlagsProduto)[]).map(chave => (
+                  <label key={chave} className="flex items-start gap-3 p-3 bg-white rounded-xl border border-gray-100 cursor-pointer transition hover:border-primary/40">
+                    <input
+                      type="checkbox"
+                      checked={etiquetaForm.produto[chave]}
+                      onChange={e => setEtiquetaForm({ ...etiquetaForm, produto: { ...etiquetaForm.produto, [chave]: e.target.checked } })}
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-primary focus:ring-primary/30"
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-gray-800">{ROTULOS_PRODUTO[chave].rotulo}</span>
+                      <span className="block text-xs text-gray-400">{ROTULOS_PRODUTO[chave].ajuda}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100">
+              <h3 className="font-semibold text-gray-800 mb-1 flex items-center gap-2"><Printer size={18} className="text-black" /> Impressoras e formato</h3>
+              <p className="text-xs text-gray-400 mb-4">Nome da impressora do computador que fica na expedição e na separação.</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="impressora-expedicao" className="block text-sm font-medium text-gray-700 mb-1">Impressora da expedição</label>
+                  <input
+                    id="impressora-expedicao"
+                    type="text"
+                    autoComplete="off"
+                    value={etiquetaForm.impressoraExpedicao}
+                    onChange={e => setEtiquetaForm({ ...etiquetaForm, impressoraExpedicao: e.target.value })}
+                    className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white"
+                    placeholder="Zebra ZD421"
+                  />
+                  <p className="text-xs text-gray-400 mt-1">
+                    Nome exato como aparece em Impressoras do Windows. Em branco, o servidor usa a impressora padrão do tipo de etiqueta quando o agente não informar a que imprimiu.
+                  </p>
+                </div>
+
+                <div>
+                  <label htmlFor="impressora-produto" className="block text-sm font-medium text-gray-700 mb-1">Impressora de produto</label>
+                  <input
+                    id="impressora-produto"
+                    type="text"
+                    autoComplete="off"
+                    value={etiquetaForm.impressoraProduto}
+                    onChange={e => setEtiquetaForm({ ...etiquetaForm, impressoraProduto: e.target.value })}
+                    className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white"
+                    placeholder="TSC TE200"
+                  />
+                  <p className="text-xs text-gray-400 mt-1">Usada nas etiquetas coladas no produto.</p>
+                </div>
+
+                <div>
+                  <label htmlFor="formato-impressao" className="block text-sm font-medium text-gray-700 mb-1">Formato padrão de impressão</label>
+                  <select
+                    id="formato-impressao"
+                    value={etiquetaForm.impressaoFormatoPadrao}
+                    onChange={e => setEtiquetaForm({ ...etiquetaForm, impressaoFormatoPadrao: e.target.value })}
+                    className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white cursor-pointer"
+                  >
+                    <option value="html">HTML (navegador)</option>
+                    <option value="escpos">ESC/POS (térmica)</option>
+                    <option value="zpl">ZPL (Zebra)</option>
+                  </select>
+                  <p className="text-xs text-gray-400 mt-1">
+                    <span className="font-semibold text-gray-500">Pendente:</span> a escolha é gravada e validada, mas a fila ainda não a lê — hoje cada tela escolhe o formato ao abrir a etiqueta.
+                  </p>
+                </div>
+              </div>
+            </div>
+            </>
             )}
 
             {sistemaTab !== 'bots' && (

@@ -60,6 +60,16 @@ export interface ConfiguracaoSistema {
   usarRotas: boolean;
   usarPeso: boolean;
   googleMapsApiKey: string;
+  /** JSON com as flags de campos da etiqueta de expedição. Vazio = tudo ligado. */
+  etiquetaExpedicaoCampos: string;
+  /** JSON com as flags de campos da etiqueta de produto. Vazio = tudo ligado. */
+  etiquetaProdutoCampos: string;
+  /** Nome exato da impressora no Windows, para a etiqueta de expedição. */
+  impressoraExpedicao: string;
+  /** Nome exato da impressora no Windows, para a etiqueta de produto. */
+  impressoraProduto: string;
+  /** Preferência de formato: html, escpos ou zpl (hoje ainda sem efeito na fila). */
+  impressaoFormatoPadrao: string;
 }
 
 export const TIPOS_EMPRESA: Record<string, { nome: string; descricao: string }> = {
@@ -394,6 +404,11 @@ export const CONFIG_PADRAO: ConfiguracaoSistema = {
   usarRotas: true,
   usarPeso: true,
   googleMapsApiKey: '',
+  etiquetaExpedicaoCampos: '',
+  etiquetaProdutoCampos: '',
+  impressoraExpedicao: '',
+  impressoraProduto: '',
+  impressaoFormatoPadrao: 'html',
 };
 
 function luminancia(hex: string): number {
@@ -568,6 +583,11 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
           usarRotas: data.usarRotas ?? true,
           usarPeso: data.usarPeso ?? true,
           googleMapsApiKey: data.googleMapsApiKey ?? '',
+          etiquetaExpedicaoCampos: data.etiquetaExpedicaoCampos ?? '',
+          etiquetaProdutoCampos: data.etiquetaProdutoCampos ?? '',
+          impressoraExpedicao: data.impressoraExpedicao ?? '',
+          impressoraProduto: data.impressoraProduto ?? '',
+          impressaoFormatoPadrao: data.impressaoFormatoPadrao || 'html',
         };
         set({ config, carregada: true });
         salvarConfigLocal(config);
@@ -647,6 +667,11 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
           usarRotas: config.usarRotas,
           usarPeso: config.usarPeso,
           googleMapsApiKey: config.googleMapsApiKey,
+          etiquetaExpedicaoCampos: config.etiquetaExpedicaoCampos,
+          etiquetaProdutoCampos: config.etiquetaProdutoCampos,
+          impressoraExpedicao: config.impressoraExpedicao,
+          impressoraProduto: config.impressoraProduto,
+          impressaoFormatoPadrao: config.impressaoFormatoPadrao,
         }),
       });
       if (!resp.ok) return { ok: false, erros: await lerErros(resp) };
@@ -710,6 +735,11 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
         usarRotas: data.usarRotas ?? config.usarRotas,
         usarPeso: data.usarPeso ?? config.usarPeso,
         googleMapsApiKey: data.googleMapsApiKey ?? config.googleMapsApiKey,
+        etiquetaExpedicaoCampos: data.etiquetaExpedicaoCampos ?? config.etiquetaExpedicaoCampos,
+        etiquetaProdutoCampos: data.etiquetaProdutoCampos ?? config.etiquetaProdutoCampos,
+        impressoraExpedicao: data.impressoraExpedicao ?? config.impressoraExpedicao,
+        impressoraProduto: data.impressoraProduto ?? config.impressoraProduto,
+        impressaoFormatoPadrao: data.impressaoFormatoPadrao || config.impressaoFormatoPadrao,
       };
       set({ config: atualizada });
       salvarConfigLocal(atualizada);
