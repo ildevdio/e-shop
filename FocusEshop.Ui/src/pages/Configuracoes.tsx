@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Settings, Users, Shield, Palette, Plus, Edit3, Trash2, X, Check, Save, Bell, Lock, Building2, Store, LayoutGrid, ShoppingCart, UploadCloud, Loader2, ImageIcon, Eye, Menu, SlidersHorizontal, User, ChevronLeft, Search, ExternalLink, Route, Truck, Mail, MessageSquare, Package, CheckSquare, Scale, MapPin } from 'lucide-react';
+import { Settings, Users, Shield, Palette, Plus, Edit3, Trash2, X, Check, Save, Bell, Bot, Clock, Lock, Building2, Store, LayoutGrid, ShoppingCart, UploadCloud, Loader2, ImageIcon, Eye, Menu, SlidersHorizontal, User, ChevronLeft, ChevronDown, Search, ExternalLink, Route, Truck, Mail, MessageSquare, Package, CheckSquare, Scale, MapPin } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useUiStore } from '../store/uiStore';
 import { useSistemaStore, FONTES_ECOMMERCE, DESIGNS_ECOMMERCE, coresWild, TIPOS_EMPRESA, PRESET_TIPO_EMPRESA, UFS, type FaixaFrete, type RegiaoFrete } from '../store/sistemaStore';
@@ -361,6 +361,21 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
     { id: 'permissoes' as const, label: 'Permissões', icon: Shield },
     { id: 'sistema' as const, label: 'Sistema', icon: Palette },
   ].filter(tab => (getSlug() !== 'focus' || tab.id === 'sistema') && (tab.id !== 'sistema' || podeVerSistema));
+
+  // Ícone de cada sub-aba do painel "Sistema" — usado no chip ao lado do
+  // menu de seleção, para identificar visualmente a seção ativa.
+  const ICONES_SUB_ABA = {
+    empresa: Building2,
+    loja: Store,
+    aparencia: Palette,
+    banners: ImageIcon,
+    notificacoes: Bell,
+    regras: Clock,
+    email: Mail,
+    carrinho: ShoppingCart,
+    bots: Bot,
+  } as const;
+  const IconeSubAba = ICONES_SUB_ABA[sistemaTab];
 
   useEffect(() => {
     if (acessoPermitido) {
@@ -870,39 +885,45 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
 
         {activeTab === 'sistema' && podeVerSistema && (
           <div className="flex flex-col h-full">
-            <div className="px-4 sm:px-6 py-2">
+            <div className="border-b border-gray-100 px-4 sm:px-6 py-3">
               {/*
-                Sub-abas do painel "Sistema" — agora como <select> nativo para
-                melhor acessibilidade (teclado, leitores de tela) e visibilidade
-                em telas estreitas. O menu mostra todas as opções sem rolagem
-                horizontal e anuncia o estado atual via aria-label.
+                Sub-abas do painel "Sistema" como menu de seleção (dropdown
+                nativo). Substitui a antiga barra de botões, que exigia rolagem
+                horizontal em telas estreitas. O <select> continua navegável por
+                teclado e anunciado por leitores de tela como combobox; o chip
+                com ícone à esquerda identifica a seção ativa e a seta indica que
+                há mais opções.
               */}
-              <div className="flex items-center gap-3">
-                <label htmlFor="sistema-tab-select" className="sr-only">
-                  Seção de configurações do sistema
+              <div className="flex flex-wrap items-center gap-3">
+                <label htmlFor="sistema-tab-select" className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                  Seção
                 </label>
-                <select
-                  id="sistema-tab-select"
-                  value={sistemaTab}
-                  onChange={e => setSistemaTab(e.target.value as typeof sistemaTab)}
-                  className="flex-1 min-w-0 max-w-xs sm:max-w-md lg:max-w-lg
-                             px-3 py-2 rounded-xl border border-gray-200 bg-white
-                             text-sm font-medium text-gray-900
-                             focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary
-                             cursor-pointer appearance-none
-                             bg-[url('data:image/svg+xml;charset=utf-8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2216%22 height=%2216%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%236b7280%22 stroke-width=%222%22><path d=%22M6 9l6 6 6-6%22/>)</svg>')] bg-no-repeat bg-right-3 bg-center"
-                  aria-label="Seção de configurações do sistema"
-                >
-                  <option value="empresa">🏢 Empresa</option>
-                  <option value="loja">🏪 Loja</option>
-                  <option value="aparencia">🎨 Aparência</option>
-                  <option value="banners">🖼️ Banners de Venda</option>
-                  <option value="notificacoes">🔔 Notificações</option>
-                  <option value="regras">⚙️ Regras</option>
-                  <option value="email">📧 E-mail</option>
-                  <option value="carrinho">🛒 Carrinho</option>
-                  <option value="bots">🤖 Bots de Atendimento</option>
-                </select>
+
+                <div className="relative flex items-center gap-2 rounded-2xl border border-gray-200 bg-white py-1.5 pl-1.5 pr-3 shadow-sm transition focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gray-900 text-white">
+                    <IconeSubAba size={16} />
+                  </span>
+
+                  <select
+                    id="sistema-tab-select"
+                    value={sistemaTab}
+                    onChange={e => setSistemaTab(e.target.value as typeof sistemaTab)}
+                    aria-label="Seção de configurações do sistema"
+                    className="cursor-pointer appearance-none rounded-lg border-none bg-transparent py-1 pl-1 pr-6 text-sm font-semibold text-gray-900 transition-colors hover:text-primary focus:outline-none focus:ring-0"
+                  >
+                    <option value="empresa">Empresa</option>
+                    <option value="loja">Loja</option>
+                    <option value="aparencia">Aparência</option>
+                    <option value="banners">Banners de Venda</option>
+                    <option value="notificacoes">Notificações</option>
+                    <option value="regras">Regras</option>
+                    <option value="email">E-mail</option>
+                    <option value="carrinho">Carrinho</option>
+                    <option value="bots">Bots de Atendimento</option>
+                  </select>
+
+                  <ChevronDown size={16} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                </div>
               </div>
             </div>
 
