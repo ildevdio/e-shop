@@ -820,6 +820,12 @@ namespace FocusEshop.Api.Migrations
                     b.Property<string>("Estado")
                         .HasColumnType("text");
 
+                    b.Property<string>("EtiquetaExpedicaoCampos")
+                        .HasColumnType("text");
+
+                    b.Property<string>("EtiquetaProdutoCampos")
+                        .HasColumnType("text");
+
                     b.Property<string>("EvolutionApiInstance")
                         .HasColumnType("text");
 
@@ -850,6 +856,15 @@ namespace FocusEshop.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("text")
                         .HasDefaultValue("produto");
+
+                    b.Property<string>("ImpressaoFormatoPadrao")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ImpressoraExpedicao")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ImpressoraProduto")
+                        .HasColumnType("text");
 
                     b.Property<double?>("Latitude")
                         .HasColumnType("double precision");
@@ -978,6 +993,7 @@ namespace FocusEshop.Api.Migrations
                             Fonte = "classica",
                             FreteAtivo = false,
                             HeroImagemTipo = "produto",
+                            ImpressaoFormatoPadrao = "html",
                             LogoEhLogotipo = false,
                             LogoUrl = "/focus-eshop-logo.png",
                             NomeEmpresa = "Focus E-shop",
@@ -1016,6 +1032,7 @@ namespace FocusEshop.Api.Migrations
                             Fonte = "classica",
                             FreteAtivo = false,
                             HeroImagemTipo = "produto",
+                            ImpressaoFormatoPadrao = "html",
                             LogoEhLogotipo = false,
                             LogoUrl = "/focus-eshop-logo.png",
                             NomeEmpresa = "Focus Solutions",
