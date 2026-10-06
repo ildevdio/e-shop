@@ -600,6 +600,18 @@ namespace FocusEshop.Api.Controllers
                 }
             }
 
+            // Etiquetas e impressão
+            if (dto.EtiquetaExpedicaoCampos != null)
+                config.EtiquetaExpedicaoCampos = dto.EtiquetaExpedicaoCampos;
+            if (dto.EtiquetaProdutoCampos != null)
+                config.EtiquetaProdutoCampos = dto.EtiquetaProdutoCampos;
+            if (dto.ImpressoraExpedicao != null)
+                config.ImpressoraExpedicao = dto.ImpressoraExpedicao;
+            if (dto.ImpressoraProduto != null)
+                config.ImpressoraProduto = dto.ImpressoraProduto;
+            if (!string.IsNullOrWhiteSpace(dto.ImpressaoFormatoPadrao))
+                config.ImpressaoFormatoPadrao = dto.ImpressaoFormatoPadrao;
+
             await _context.SaveChangesAsync();
 
             return Ok(new
@@ -632,7 +644,13 @@ namespace FocusEshop.Api.Controllers
                 mascoteUrl = config.MascoteUrl,
                 freteAtivo = config.FreteAtivo,
                 empresaMatrizId = config.EmpresaMatrizId,
-                ativo = config.Ativo
+                ativo = config.Ativo,
+                // Etiquetas e impressão
+                etiquetaExpedicaoCampos = config.EtiquetaExpedicaoCampos,
+                etiquetaProdutoCampos = config.EtiquetaProdutoCampos,
+                impressoraExpedicao = config.ImpressoraExpedicao,
+                impressoraProduto = config.ImpressoraProduto,
+                impressaoFormatoPadrao = config.ImpressaoFormatoPadrao
             });
         }
 

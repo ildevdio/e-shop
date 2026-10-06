@@ -78,5 +78,28 @@ namespace FocusEshop.Api.Models
 
         // Google Maps (Prospecção)
         public string? GoogleMapsApiKey { get; set; }
+
+        // Etiquetas - campos a imprimir (JSON com flags por tipo)
+        /// <summary>
+        /// JSON com flags de quais campos imprimir na etiqueta de Expedição.
+        /// Ex.: {"mostrarLogo":true,"mostrarEndereco":true,"mostrarTelefone":true,"mostrarPeso":true,"mostrarValor":true,"mostrarCodigoBarras":true}
+        /// </summary>
+        public string? EtiquetaExpedicaoCampos { get; set; }
+
+        /// <summary>
+        /// JSON com flags de quais campos imprimir na etiqueta de Produto.
+        /// Ex.: {"mostrarNome":true,"mostrarCodigo":true,"mostrarCodigoBarras":true,"mostrarPreco":true,"mostrarPedido":true,"mostrarMarca":true}
+        /// </summary>
+        public string? EtiquetaProdutoCampos { get; set; }
+
+        // Impressoras (nome do Windows / agente)
+        /// <summary>Nome da impressora Windows para etiquetas de Expedição.</summary>
+        public string? ImpressoraExpedicao { get; set; }
+
+        /// <summary>Nome da impressora Windows para etiquetas de Produto.</summary>
+        public string? ImpressoraProduto { get; set; }
+
+        /// <summary>Formato de saída padrão: "html", "escpos" ou "zpl".</summary>
+        public string? ImpressaoFormatoPadrao { get; set; } = "html";
     }
 }

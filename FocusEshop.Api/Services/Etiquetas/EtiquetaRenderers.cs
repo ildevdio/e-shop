@@ -39,6 +39,12 @@ namespace FocusEshop.Api.Services.Etiquetas
         public string? CorCodigoBarras { get; init; }
 
         public string DataHora { get; init; } = string.Empty;
+
+        /// <summary>JSON com flags de campos para etiqueta de Expedição.</summary>
+        public string? EtiquetaExpedicaoCampos { get; init; }
+
+        /// <summary>JSON com flags de campos para etiqueta de Produto.</summary>
+        public string? EtiquetaProdutoCampos { get; init; }
     }
 
     /// <summary>

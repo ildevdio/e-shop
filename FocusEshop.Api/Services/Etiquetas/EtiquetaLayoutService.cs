@@ -1,37 +1,75 @@
 using FocusEshop.Api.Models;
+using System.Text.Json;
 
 namespace FocusEshop.Api.Services.Etiquetas
 {
     /// <summary>
-    /// Monta o conteúdo da etiqueta a partir do pedido.
-    ///
-    /// É o único lugar que decide o que sai impresso. Os renderizadores recebem
-    /// a lista pronta e não sabem de pedido, item ou produto - se o HTML e a
-    /// térmica discordarem do que foi emitido, o defeito é daqui, e dá para
-    /// testar sem impressora nenhuma.
-    ///
-    /// Três regras que valem para toda a etiqueta:
-    ///
-    /// <b>Snapshot, não cadastro.</b> Nome, código, preço e peso vêm do item do
-    /// pedido. O endereço vem do pedido. Se a etiqueta mostrasse o cadastro
-    /// atual, bastaria alguém corrigir o nome de um produto às 15h para a
-    /// etiqueta impressa às 15h01 descrever algo que não foi pedido.
-    ///
-    /// <b>Produto ausente é erro, não linha em branco.</b> O chamador precisa
-    /// ter recusado antes; se chegar aqui sem produto, a etiqueta sai com o
-    /// código e o preço e sem nome, o que é pior que não sair.
-    ///
-    /// <b>Estouro é aviso, não corte calado.</b> O que não coube é contado em
-    /// <see cref="EtiquetaConteudo.Problemas"/> e nomeado em
-    /// <see cref="EtiquetaConteudo.Avisos"/>.
+    /// Flags de campos para etiqueta (JSON -> objeto tipado).
     /// </summary>
+    public sealed class EtiquetaCampoConfig
+    {
+        // Expedição
+        public bool MostrarLogo { get; set; } = true;
+        public bool MostrarEndereco { get; set; } = true;
+        public bool MostrarTelefone { get; set; } = true;
+        public bool MostrarPeso { get; set; } = true;
+        public bool MostrarValor { get; set; } = true;
+        public bool MostrarCodigoBarras { get; set; } = true;
+
+        // Produto
+        public bool MostrarNome { get; set; } = true;
+        public bool MostrarCodigo { get; set; } = true;
+        public bool MostrarCodigoBarrasProduto { get; set; } = true;
+        public bool MostrarPreco { get; set; } = true;
+        public bool MostrarPedido { get; set; } = true;
+        public bool MostrarMarca { get; set; } = true;
+
+        public static EtiquetaCampoConfig FromJson(string? json, bool isExpedicao)
+        {
+            var config = new EtiquetaCampoConfig();
+            if (string.IsNullOrWhiteSpace(json)) return config;
+
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+
+                // Campos comuns
+                if (root.TryGetProperty("mostrarLogo", out var v)) config.MostrarLogo = v.GetBoolean();
+                if (root.TryGetProperty("mostrarTelefone", out v)) config.MostrarTelefone = v.GetBoolean();
+                if (root.TryGetProperty("mostrarPeso", out v)) config.MostrarPeso = v.GetBoolean();
+                if (root.TryGetProperty("mostrarValor", out v)) config.MostrarValor = v.GetBoolean();
+                if (root.TryGetProperty("mostrarCodigoBarras", out v)) config.MostrarCodigoBarras = v.GetBoolean();
+
+                if (isExpedicao)
+                {
+                    if (root.TryGetProperty("mostrarEndereco", out v)) config.MostrarEndereco = v.GetBoolean();
+                }
+                else
+                {
+                    if (root.TryGetProperty("mostrarNome", out v)) config.MostrarNome = v.GetBoolean();
+                    if (root.TryGetProperty("mostrarCodigo", out v)) config.MostrarCodigo = v.GetBoolean();
+                    if (root.TryGetProperty("mostrarCodigoBarras", out v)) config.MostrarCodigoBarrasProduto = v.GetBoolean();
+                    if (root.TryGetProperty("mostrarPreco", out v)) config.MostrarPreco = v.GetBoolean();
+                    if (root.TryGetProperty("mostrarPedido", out v)) config.MostrarPedido = v.GetBoolean();
+                    if (root.TryGetProperty("mostrarMarca", out v)) config.MostrarMarca = v.GetBoolean();
+                }
+            }
+            catch
+            {
+                // JSON inválido -> usa defaults
+            }
+            return config;
+        }
+    }
+
     public interface IEtiquetaLayoutService
     {
         /// <summary>Etiqueta do item: o que o operador bipa e o que vai na caixa.</summary>
-        EtiquetaConteudo MontarProduto(Pedido pedido, ItemPedido item, Produto? produto, EtiquetaDimensao dimensao);
+        EtiquetaConteudo MontarProduto(Pedido pedido, ItemPedido item, Produto? produto, EtiquetaDimensao dimensao, EtiquetaContexto contexto);
 
         /// <summary>Etiqueta de expedição: para onde vai, e o que vai junto.</summary>
-        EtiquetaConteudo MontarExpedicao(Pedido pedido, int quantidadeItens, decimal pesoTotal, EtiquetaDimensao dimensao);
+        EtiquetaConteudo MontarExpedicao(Pedido pedido, int quantidadeItens, decimal pesoTotal, EtiquetaDimensao dimensao, EtiquetaContexto contexto);
     }
 
     public class EtiquetaLayoutService : IEtiquetaLayoutService
@@ -43,8 +81,9 @@ namespace FocusEshop.Api.Services.Etiquetas
         /// </summary>
         private const int LinhasDoCodigoDeBarras = 6;
 
-        public EtiquetaConteudo MontarProduto(Pedido pedido, ItemPedido item, Produto? produto, EtiquetaDimensao dimensao)
+        public EtiquetaConteudo MontarProduto(Pedido pedido, ItemPedido item, Produto? produto, EtiquetaDimensao dimensao, EtiquetaContexto contexto)
         {
+            var config = EtiquetaCampoConfig.FromJson(contexto?.EtiquetaProdutoCampos, isExpedicao: false);
             var colunas = dimensao.CaracteresPorLinha;
             var linhas = new List<EtiquetaLinha>();
             var avisos = new List<string>();
@@ -79,8 +118,11 @@ namespace FocusEshop.Api.Services.Etiquetas
             // balcão precisa se defender sozinha - sem isso, uma etiqueta de
             // produto e uma de expedição viram o mesmo retângulo na mão do
             // conferente.
-            linhas.Add(EtiquetaLinha.Titulo("PRODUTO"));
-            linhas.Add(EtiquetaLinha.Destaque(TextoEtiqueta.Centralizar($"PEDIDO #{pedido.Id}", colunas)));
+            if (config.MostrarPedido)
+            {
+                linhas.Add(EtiquetaLinha.Titulo("PRODUTO"));
+                linhas.Add(EtiquetaLinha.Destaque(TextoEtiqueta.Centralizar($"PEDIDO #{pedido.Id}", colunas)));
+            }
 
             var nome = produto?.Nome;
             if (string.IsNullOrWhiteSpace(nome))
@@ -90,7 +132,8 @@ namespace FocusEshop.Api.Services.Etiquetas
                 problemas++;
             }
 
-            CorpoCortado(nome, "Nome do produto");
+            if (config.MostrarNome)
+                CorpoCortado(nome, "Nome do produto");
 
             // O código exibido é o do snapshot do item, nunca o atual do
             // produto. Ver ItemPedido.CodigoBarras.
@@ -106,33 +149,43 @@ namespace FocusEshop.Api.Services.Etiquetas
             if (!codificavel && !string.IsNullOrWhiteSpace(codigo))
                 avisos.Add($"O código \"{codigo}\" tem caractere fora do Code 128-B e a etiqueta não é bipável.");
 
-            if (!string.IsNullOrWhiteSpace(codigo))
+            if (config.MostrarCodigoBarrasProduto && !string.IsNullOrWhiteSpace(codigo))
             {
                 linhas.Add(EtiquetaLinha.Corpo(TextoEtiqueta.Centralizar(codigo, colunas)));
                 if (codificavel)
                     linhas.Add(EtiquetaLinha.Codigo(codigo!));
             }
 
-            linhas.Add(EtiquetaLinha.Separador());
+            if (config.MostrarCodigo)
+                linhas.Add(EtiquetaLinha.Separador());
 
             // Quantidade e preço: o conferente compara o que está na caixa com
             // estes dois números, e o preço é o do item no momento do pedido.
-            var esquerda = $"QTD: {TextoEtiqueta.Quantidade(item.Quantidade)}";
-            var direita = TextoEtiqueta.Dinheiro(item.PrecoUnitario * item.Quantidade);
-            var larguraEsq = Math.Max(esquerda.Length, colunas - direita.Length - 1);
-            linhas.Add(EtiquetaLinha.Corpo(TextoEtiqueta.Lado(esquerda, direita, larguraEsq, direita.Length)));
+            if (config.MostrarPreco)
+            {
+                var esquerda = $"QTD: {TextoEtiqueta.Quantidade(item.Quantidade)}";
+                var direita = TextoEtiqueta.Dinheiro(item.PrecoUnitario * item.Quantidade);
+                var larguraEsq = Math.Max(esquerda.Length, colunas - direita.Length - 1);
+                linhas.Add(EtiquetaLinha.Corpo(TextoEtiqueta.Lado(esquerda, direita, larguraEsq, direita.Length)));
+            }
 
             var unidade = produto?.UnidadeVenda ?? produto?.Embalagem;
             if (!string.IsNullOrWhiteSpace(unidade))
                 linhas.Add(EtiquetaLinha.Corpo($"UN: {unidade}"));
 
-            var peso = TextoEtiqueta.Quilos(item.PesoUnitario * item.Quantidade);
-            if (!string.IsNullOrWhiteSpace(peso))
-                linhas.Add(EtiquetaLinha.Corpo($"PESO: {peso}"));
+            if (config.MostrarPeso)
+            {
+                var peso = TextoEtiqueta.Quilos(item.PesoUnitario * item.Quantidade);
+                if (!string.IsNullOrWhiteSpace(peso))
+                    linhas.Add(EtiquetaLinha.Corpo($"PESO: {peso}"));
+            }
 
-            var marca = produto?.Marca?.Nome;
-            if (!string.IsNullOrWhiteSpace(marca))
-                linhas.Add(EtiquetaLinha.Corpo($"MARCA: {marca}"));
+            if (config.MostrarMarca)
+            {
+                var marca = produto?.Marca?.Nome;
+                if (!string.IsNullOrWhiteSpace(marca))
+                    linhas.Add(EtiquetaLinha.Corpo($"MARCA: {marca}"));
+            }
 
             return new EtiquetaConteudo
             {
@@ -148,8 +201,9 @@ namespace FocusEshop.Api.Services.Etiquetas
             };
         }
 
-        public EtiquetaConteudo MontarExpedicao(Pedido pedido, int quantidadeItens, decimal pesoTotal, EtiquetaDimensao dimensao)
+        public EtiquetaConteudo MontarExpedicao(Pedido pedido, int quantidadeItens, decimal pesoTotal, EtiquetaDimensao dimensao, EtiquetaContexto contexto)
         {
+            var config = EtiquetaCampoConfig.FromJson(contexto?.EtiquetaExpedicaoCampos, isExpedicao: true);
             var colunas = dimensao.CaracteresPorLinha;
             var linhas = new List<EtiquetaLinha>();
             var avisos = new List<string>();
@@ -162,8 +216,11 @@ namespace FocusEshop.Api.Services.Etiquetas
                     linhas.Add(EtiquetaLinha.Corpo(linha));
             }
 
-            linhas.Add(EtiquetaLinha.Titulo("EXPEDIÇÃO"));
-            linhas.Add(EtiquetaLinha.Destaque(TextoEtiqueta.Centralizar($"PEDIDO #{pedido.Id}", colunas)));
+            if (config.MostrarPedido)
+            {
+                linhas.Add(EtiquetaLinha.Titulo("EXPEDIÇÃO"));
+                linhas.Add(EtiquetaLinha.Destaque(TextoEtiqueta.Centralizar($"PEDIDO #{pedido.Id}", colunas)));
+            }
 
             if (pedido.TipoEntrega == "Retirada")
             {
@@ -174,87 +231,104 @@ namespace FocusEshop.Api.Services.Etiquetas
             }
             else
             {
-                linhas.Add(EtiquetaLinha.Corpo("DESTINATÁRIO"));
-                // O NOME também é snapshot, e não cadastro. O endereço abaixo
-                // vem do pedido; se o nome viesse do cliente, a etiqueta sairia
-                // montada de duas peças: para onde foi pedido, com o nome de
-                // hoje. Cliente que mudou de nome - ou de razão social, depois
-                // de virar MEI - passaria a receber a etiqueta com o nome novo,
-                // e o conferente não teria como casar o papel com o pedido.
-                //
-                // O cadastro só entra quando o pedido é anterior ao campo, ou
-                // quando o pedido foi feito sem nome nenhum. Nesses casos não há
-                // snapshot, e nome nenhum é melhor do que linha em branco.
-                var nome = pedido.SolicitanteNome ?? pedido.Cliente?.RazaoSocialNome;
-                if (string.IsNullOrWhiteSpace(nome))
+                if (config.MostrarEndereco)
                 {
-                    avisos.Add("O pedido não tem destinatário preenchido.");
-                    problemas++;
-                }
-                else
-                {
-                    foreach (var linha in TextoEtiqueta.Envolver(nome!, colunas))
-                        linhas.Add(EtiquetaLinha.Corpo(linha));
-                }
+                    linhas.Add(EtiquetaLinha.Corpo("DESTINATÁRIO"));
+                    // O NOME também é snapshot, e não cadastro. O endereço abaixo
+                    // vem do pedido; se o nome viesse do cliente, a etiqueta sairia
+                    // montada de duas peças: para onde foi pedido, com o nome de
+                    // hoje. Cliente que mudou de nome - ou de razão social, depois
+                    // de virar MEI - passaria a receber a etiqueta com o nome novo,
+                    // e o conferente não teria como casar o papel com o pedido.
+                    //
+                    // O cadastro só entra quando o pedido é anterior ao campo, ou
+                    // quando o pedido foi feito sem nome nenhum. Nesses casos não há
+                    // snapshot, e nome nenhum é melhor do que linha em branco.
+                    var nome = pedido.SolicitanteNome ?? pedido.Cliente?.RazaoSocialNome;
+                    if (string.IsNullOrWhiteSpace(nome))
+                    {
+                        avisos.Add("O pedido não tem destinatário preenchido.");
+                        problemas++;
+                    }
+                    else
+                    {
+                        foreach (var linha in TextoEtiqueta.Envolver(nome!, colunas))
+                            linhas.Add(EtiquetaLinha.Corpo(linha));
+                    }
 
-                // Endereço do PEDIDO, nunca o do cadastro do cliente. Se o
-                // cliente mudou de endereço depois do pedido, a etiqueta tem que
-                // mandar para onde ele pediu, não para onde ele mora hoje.
-                var logradouro = string.Join(", ", new[]
-                {
-                    pedido.Logradouro,
-                    string.Join(" ", new[] { pedido.Numero, pedido.Complemento }.Where(p => !string.IsNullOrWhiteSpace(p)))
-                }.Where(p => !string.IsNullOrWhiteSpace(p)));
+                    // Endereço do PEDIDO, nunca o do cadastro do cliente. Se o
+                    // cliente mudou de endereço depois do pedido, a etiqueta tem que
+                    // mandar para onde ele pediu, não para onde ele mora hoje.
+                    var logradouro = string.Join(", ", new[]
+                    {
+                        pedido.Logradouro,
+                        string.Join(" ", new[] { pedido.Numero, pedido.Complemento }.Where(p => !string.IsNullOrWhiteSpace(p)))
+                    }.Where(p => !string.IsNullOrWhiteSpace(p)));
 
-                var cidade = string.Join(" / ", new[]
-                {
-                    pedido.Cidade,
-                    pedido.Estado
-                }.Where(p => !string.IsNullOrWhiteSpace(p)));
+                    var cidade = string.Join(" / ", new[]
+                    {
+                        pedido.Cidade,
+                        pedido.Estado
+                    }.Where(p => !string.IsNullOrWhiteSpace(p)));
 
-                if (string.IsNullOrWhiteSpace(logradouro) || string.IsNullOrWhiteSpace(cidade))
-                {
-                    avisos.Add("O endereço do pedido está incompleto; confirme antes de despachar.");
-                    problemas++;
-                }
+                    if (string.IsNullOrWhiteSpace(logradouro) || string.IsNullOrWhiteSpace(cidade))
+                    {
+                        avisos.Add("O endereço do pedido está incompleto; confirme antes de despachar.");
+                        problemas++;
+                    }
 
-                Corpo(logradouro);
-                Corpo(pedido.Bairro);
-                Corpo(cidade);
+                    Corpo(logradouro);
+                    Corpo(pedido.Bairro);
+                    Corpo(cidade);
 
-                var cep = TextoEtiqueta.Cep(pedido.Cep);
-                if (string.IsNullOrWhiteSpace(cep))
-                {
-                    avisos.Add("O pedido está sem CEP, que é o que o transportador usa para roteirizar.");
-                    problemas++;
-                }
-                else
-                {
-                    linhas.Add(EtiquetaLinha.Corpo($"CEP {cep}"));
-                }
+                    var cep = TextoEtiqueta.Cep(pedido.Cep);
+                    if (string.IsNullOrWhiteSpace(cep))
+                    {
+                        avisos.Add("O pedido está sem CEP, que é o que o transportador usa para roteirizar.");
+                        problemas++;
+                    }
+                    else
+                    {
+                        linhas.Add(EtiquetaLinha.Corpo($"CEP {cep}"));
+                    }
 
-                if (!pedido.EnderecoConfere)
-                {
-                    // O endereço ainda não foi confirmado por telefone. Isso vai
-                    // impresso porque é a informação que o conferente precisa ter
-                    // na mão antes de colar a etiqueta, e enterrar isso numa
-                    // lista de exceções seria o jeito mais rápido de a etiqueta
-                    // ser colada sem conferir.
-                    linhas.Add(EtiquetaLinha.Destaque("ENDERECO NAO CONFERIDO"));
-                    avisos.Add("O endereço ainda não foi conferido com o cliente.");
+                    if (!pedido.EnderecoConfere)
+                    {
+                        // O endereço ainda não foi confirmado por telefone. Isso vai
+                        // impresso porque é a informação que o conferente precisa ter
+                        // na mão antes de colar a etiqueta, e enterrar isso numa
+                        // lista de exceções seria o jeito mais rápido de a etiqueta
+                        // ser colada sem conferir.
+                        linhas.Add(EtiquetaLinha.Destaque("ENDERECO NAO CONFERIDO"));
+                        avisos.Add("O endereço ainda não foi conferido com o cliente.");
+                    }
                 }
             }
 
-            linhas.Add(EtiquetaLinha.Separador());
+            if (config.MostrarPeso || config.MostrarValor)
+            {
+                linhas.Add(EtiquetaLinha.Separador());
+            }
 
-            var esquerda = $"ITENS: {quantidadeItens}";
-            var direita = TextoEtiqueta.Dinheiro(pedido.ValorFinal);
-            var larguraEsq = Math.Max(esquerda.Length, colunas - direita.Length - 1);
-            linhas.Add(EtiquetaLinha.Corpo(TextoEtiqueta.Lado(esquerda, direita, larguraEsq, direita.Length)));
+            if (config.MostrarValor)
+            {
+                var esquerda = $"ITENS: {quantidadeItens}";
+                var direita = TextoEtiqueta.Dinheiro(pedido.ValorFinal);
+                var larguraEsq = Math.Max(esquerda.Length, colunas - direita.Length - 1);
+                linhas.Add(EtiquetaLinha.Corpo(TextoEtiqueta.Lado(esquerda, direita, larguraEsq, direita.Length)));
+            }
 
-            var peso = TextoEtiqueta.Quilos(pesoTotal);
-            if (!string.IsNullOrWhiteSpace(peso))
-                linhas.Add(EtiquetaLinha.Corpo($"PESO: {peso}"));
+            if (config.MostrarPeso)
+            {
+                var peso = TextoEtiqueta.Quilos(pesoTotal);
+                if (!string.IsNullOrWhiteSpace(peso))
+                    linhas.Add(EtiquetaLinha.Corpo($"PESO: {peso}"));
+            }
+
+            if (config.MostrarTelefone && !string.IsNullOrWhiteSpace(pedido.SolicitanteTelefone))
+            {
+                linhas.Add(EtiquetaLinha.Corpo($"TEL: {pedido.SolicitanteTelefone}"));
+            }
 
             if (!string.IsNullOrWhiteSpace(pedido.Observacao))
             {

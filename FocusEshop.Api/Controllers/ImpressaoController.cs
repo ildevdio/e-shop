@@ -186,7 +186,8 @@ namespace FocusEshop.Api.Controllers
                 var job = await CriarOuRecuperar(pedido, itens[0].Id, modelo, tipo, usuarioId);
                 if (job == null) return Conflict(new { message = "Já existe uma emissão para este item.", situacao = "duplicado" });
 
-                return RespostaDeEmissao(pedido, new List<ImpressaoJob> { job }, dimensao, _layout.MontarExpedicao(pedido, itens.Count, peso, dimensao));
+                var contexto = await MontarContexto();
+                return RespostaDeEmissao(pedido, new List<ImpressaoJob> { job }, dimensao, _layout.MontarExpedicao(pedido, itens.Count, peso, dimensao, contexto));
             }
 
             var selecionados = await _context.ItensPedido
@@ -229,7 +230,8 @@ namespace FocusEshop.Api.Controllers
             // para a tela abrir a visualização sem uma segunda ida ao servidor.
             // A emissão de fato são N trabalhos, um por item.
             var referencia = selecionados.First(i => i.Id == novos[0].ItemPedidoId);
-            var conteudo = _layout.MontarProduto(pedido, referencia, produtos[referencia.ProdutoId], dimensao);
+            var contextoProduto = await MontarContexto();
+            var conteudo = _layout.MontarProduto(pedido, referencia, produtos[referencia.ProdutoId], dimensao, contextoProduto);
 
             return RespostaDeEmissao(pedido, novos, dimensao, conteudo);
         }
@@ -644,7 +646,19 @@ namespace FocusEshop.Api.Controllers
             job.Status = StatusProcessando;
             job.IniciadoEm = DateTime.UtcNow;
             job.Tentativas++;
-            job.Impressora = string.IsNullOrWhiteSpace(dto?.Motivo) ? null : dto!.Motivo.Trim();
+
+            // Se não veio impressora no body, usa a configurada na empresa
+            if (!string.IsNullOrWhiteSpace(dto?.Motivo))
+            {
+                job.Impressora = dto!.Motivo.Trim();
+            }
+            else
+            {
+                var config = await _context.ConfiguracoesSistema.AsNoTracking().FirstOrDefaultAsync();
+                job.Impressora = job.Tipo == TipoExpedicao
+                    ? (config?.ImpressoraExpedicao ?? string.Empty)
+                    : (config?.ImpressoraProduto ?? string.Empty);
+            }
 
             var gravacao = await SalvarAsync();
             if (gravacao is not NoContentResult) return gravacao;
@@ -682,8 +696,20 @@ namespace FocusEshop.Api.Controllers
             job.ConcluidoEm = DateTime.UtcNow;
             job.Canal = "Agente";
             job.ErroMensagem = null;
+
+            // Se não veio impressora no body, mantém a que foi definida ao reivindicar
+            // (ou preenche com a configurada se ainda não houver)
             if (!string.IsNullOrWhiteSpace(dto?.Impressora))
+            {
                 job.Impressora = dto!.Impressora!.Trim();
+            }
+            else if (string.IsNullOrWhiteSpace(job.Impressora))
+            {
+                var config = await _context.ConfiguracoesSistema.AsNoTracking().FirstOrDefaultAsync();
+                job.Impressora = job.Tipo == TipoExpedicao
+                    ? (config?.ImpressoraExpedicao ?? string.Empty)
+                    : (config?.ImpressoraProduto ?? string.Empty);
+            }
 
             var gravacao = await SalvarAsync();
             if (gravacao is not NoContentResult) return gravacao;
@@ -762,7 +788,8 @@ namespace FocusEshop.Api.Controllers
                     .ToListAsync();
                 if (itens.Count == 0) return null;
 
-                return _layout.MontarExpedicao(pedido, itens.Count, itens.Sum(i => i.PesoUnitario * i.Quantidade), dimensao);
+                var contextoExpedicao = await MontarContexto();
+                return _layout.MontarExpedicao(pedido, itens.Count, itens.Sum(i => i.PesoUnitario * i.Quantidade), dimensao, contextoExpedicao);
             }
 
             var item = await _context.ItensPedido
@@ -775,7 +802,8 @@ namespace FocusEshop.Api.Controllers
                 .Include(p => p.Marca)
                 .FirstOrDefaultAsync(p => p.Id == item.ProdutoId);
 
-            return _layout.MontarProduto(pedido, item, produto, dimensao);
+            var contextoProduto = await MontarContexto();
+            return _layout.MontarProduto(pedido, item, produto, dimensao, contextoProduto);
         }
 
         private async Task<EtiquetaContexto> MontarContexto()
@@ -787,7 +815,9 @@ namespace FocusEshop.Api.Controllers
                 Telefone = config?.Telefone ?? string.Empty,
                 CorPrincipal = config?.CorPrincipal,
                 CorCodigoBarras = "#000000",
-                DataHora = DateTime.Now.ToString("dd/MM/yyyy HH:mm")
+                DataHora = DateTime.Now.ToString("dd/MM/yyyy HH:mm"),
+                EtiquetaExpedicaoCampos = config?.EtiquetaExpedicaoCampos,
+                EtiquetaProdutoCampos = config?.EtiquetaProdutoCampos
             };
         }
 

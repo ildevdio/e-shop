@@ -617,6 +617,13 @@ namespace FocusEshop.Api.DTOs
         public bool? EntregaTerceirizada { get; set; }
         public bool? UsarRotas { get; set; }
         public bool? UsarPeso { get; set; }
+
+        // Etiquetas e impressão
+        public string? EtiquetaExpedicaoCampos { get; set; }
+        public string? EtiquetaProdutoCampos { get; set; }
+        public string? ImpressoraExpedicao { get; set; }
+        public string? ImpressoraProduto { get; set; }
+        public string? ImpressaoFormatoPadrao { get; set; }
     }
 
     public class AtualizarEmpresaDto
@@ -657,6 +664,13 @@ namespace FocusEshop.Api.DTOs
         public bool? EntregaTerceirizada { get; set; }
         public bool? UsarRotas { get; set; }
         public bool? UsarPeso { get; set; }
+
+        // Etiquetas e impressão
+        public string? EtiquetaExpedicaoCampos { get; set; }
+        public string? EtiquetaProdutoCampos { get; set; }
+        public string? ImpressoraExpedicao { get; set; }
+        public string? ImpressoraProduto { get; set; }
+        public string? ImpressaoFormatoPadrao { get; set; }
     }
 
     public class TrocarEmpresaDto
