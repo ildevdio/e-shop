@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Settings, Users, Shield, Palette, Plus, Edit3, Trash2, X, Check, Save, Bell, Bot, Clock, Lock, Building2, Store, LayoutGrid, ShoppingCart, UploadCloud, Loader2, ImageIcon, Eye, Menu, SlidersHorizontal, User, ChevronLeft, Search, ExternalLink, Route, Truck, Mail, MessageSquare, Package, CheckSquare, Scale, MapPin } from 'lucide-react';
+import { Settings, Users, Shield, Palette, Plus, Edit3, Trash2, X, Check, Save, Bell, Lock, Building2, Store, LayoutGrid, ShoppingCart, UploadCloud, Loader2, ImageIcon, Eye, Menu, SlidersHorizontal, User, ChevronLeft, Search, ExternalLink, Route, Truck, Mail, MessageSquare, Package, CheckSquare, Scale, MapPin } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useUiStore } from '../store/uiStore';
 import { useSistemaStore, FONTES_ECOMMERCE, DESIGNS_ECOMMERCE, coresWild, TIPOS_EMPRESA, PRESET_TIPO_EMPRESA, UFS, type FaixaFrete, type RegiaoFrete } from '../store/sistemaStore';
@@ -870,28 +870,40 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
 
         {activeTab === 'sistema' && podeVerSistema && (
           <div className="flex flex-col h-full">
-            <div className="inline-flex gap-0.5 items-center max-w-full overflow-x-auto border-b border-gray-100 px-4 sm:px-6 py-2">
-              {[
-                { id: 'empresa' as const, label: 'Empresa', icon: Building2 },
-                { id: 'loja' as const, label: 'Loja', icon: Store },
-                { id: 'aparencia' as const, label: 'Aparência', icon: Palette },
-                { id: 'banners' as const, label: 'Banners de Venda', icon: ImageIcon },
-                { id: 'notificacoes' as const, label: 'Notificações', icon: Bell },
-                { id: 'regras' as const, label: 'Regras', icon: Clock },
-                { id: 'email' as const, label: 'E-mail', icon: Mail },
-                { id: 'carrinho' as const, label: 'Carrinho', icon: ShoppingCart },
-                { id: 'bots' as const, label: 'Bots de Atendimento', icon: Bot },
-              ].map(tab => (
-                <button
-                  key={tab.id}
-                  onClick={() => setSistemaTab(tab.id)}
-                  className={`px-3 py-1.5 rounded-lg font-medium text-[13px] flex items-center gap-1.5 transition-all whitespace-nowrap ${
-                    sistemaTab === tab.id ? 'bg-gray-900 text-white shadow-sm' : 'text-gray-500 hover:text-gray-800 hover:bg-gray-100'
-                  }`}
+            <div className="px-4 sm:px-6 py-2">
+              {/*
+                Sub-abas do painel "Sistema" — agora como <select> nativo para
+                melhor acessibilidade (teclado, leitores de tela) e visibilidade
+                em telas estreitas. O menu mostra todas as opções sem rolagem
+                horizontal e anuncia o estado atual via aria-label.
+              */}
+              <div className="flex items-center gap-3">
+                <label htmlFor="sistema-tab-select" className="sr-only">
+                  Seção de configurações do sistema
+                </label>
+                <select
+                  id="sistema-tab-select"
+                  value={sistemaTab}
+                  onChange={e => setSistemaTab(e.target.value as typeof sistemaTab)}
+                  className="flex-1 min-w-0 max-w-xs sm:max-w-md lg:max-w-lg
+                             px-3 py-2 rounded-xl border border-gray-200 bg-white
+                             text-sm font-medium text-gray-900
+                             focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary
+                             cursor-pointer appearance-none
+                             bg-[url('data:image/svg+xml;charset=utf-8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2216%22 height=%2216%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%236b7280%22 stroke-width=%222%22><path d=%22M6 9l6 6 6-6%22/>)</svg>')] bg-no-repeat bg-right-3 bg-center"
+                  aria-label="Seção de configurações do sistema"
                 >
-                  <tab.icon size={14} /> {tab.label}
-                </button>
-              ))}
+                  <option value="empresa">🏢 Empresa</option>
+                  <option value="loja">🏪 Loja</option>
+                  <option value="aparencia">🎨 Aparência</option>
+                  <option value="banners">🖼️ Banners de Venda</option>
+                  <option value="notificacoes">🔔 Notificações</option>
+                  <option value="regras">⚙️ Regras</option>
+                  <option value="email">📧 E-mail</option>
+                  <option value="carrinho">🛒 Carrinho</option>
+                  <option value="bots">🤖 Bots de Atendimento</option>
+                </select>
+              </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
