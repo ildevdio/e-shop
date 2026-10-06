@@ -631,7 +631,7 @@ namespace FocusEshop.Api.Controllers
         /// vez de uma segunda etiqueta.
         /// </summary>
         [HttpPost("{id}/reivindicar")]
-        public async Task<IActionResult> Reivindicar(int id, [FromBody] ReimprimirEtiquetaDto? dto = null)
+        public async Task<IActionResult> Reivindicar(int id, [FromBody] ReivindicarTrabalhoDto? dto = null)
         {
             var job = await CarregarTrabalho(id);
 
@@ -647,10 +647,11 @@ namespace FocusEshop.Api.Controllers
             job.IniciadoEm = DateTime.UtcNow;
             job.Tentativas++;
 
-            // Se não veio impressora no body, usa a configurada na empresa
-            if (!string.IsNullOrWhiteSpace(dto?.Motivo))
+            // Se o agente não disse qual impressora, grava a configurada na
+            // empresa para o tipo de etiqueta deste trabalho.
+            if (!string.IsNullOrWhiteSpace(dto?.Impressora))
             {
-                job.Impressora = dto!.Motivo.Trim();
+                job.Impressora = dto!.Impressora!.Trim();
             }
             else
             {

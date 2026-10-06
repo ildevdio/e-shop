@@ -5,15 +5,40 @@ namespace FocusEshop.Api.Services.Etiquetas
 {
     /// <summary>
     /// Flags de campos para etiqueta (JSON -> objeto tipado).
+    ///
+    /// Só aparecem aqui os campos que alguma montagem lê. Duas chaves existem
+    /// no contrato (a tela grava, o banco guarda) mas não têm efeito no papel
+    /// ainda; elas estão marcadas como pendentes embaixo, e por isso não viram
+    /// checkbox na tela: um interruptor que não liga nada é mentira de
+    /// interface.
     /// </summary>
     public sealed class EtiquetaCampoConfig
     {
+        // Comuns às duas etiquetas
+        /// <summary>Cabeçalho: "PRODUTO"/"EXPEDIÇÃO" e "PEDIDO #".</summary>
+        public bool MostrarPedido { get; set; } = true;
+
+        /// <summary>"PESO: ...", nos dois layouts.</summary>
+        public bool MostrarPeso { get; set; } = true;
+
         // Expedição
-        public bool MostrarLogo { get; set; } = true;
         public bool MostrarEndereco { get; set; } = true;
         public bool MostrarTelefone { get; set; } = true;
-        public bool MostrarPeso { get; set; } = true;
         public bool MostrarValor { get; set; } = true;
+
+        /// <summary>
+        /// Pendente: nenhuma montagem lê este campo. A etiqueta de expedição
+        /// ainda não tem cabeçalho com o logotipo, então não há o que ligar ou
+        /// desligar - a chave fica guardada para quando o layout ganhar a marca.
+        /// </summary>
+        public bool MostrarLogo { get; set; } = true;
+
+        /// <summary>
+        /// Pendente: <c>MontarExpedicao</c> não preenche <c>CodigoBarras</c>, e
+        /// sem barras montadas não existe o que esta flag desligar. A chave é
+        /// lida porque "mostrarCodigoBarras" é também o nome do campo do código
+        /// de barras da etiqueta de produto, e o JSON de cada etiqueta é um só.
+        /// </summary>
         public bool MostrarCodigoBarras { get; set; } = true;
 
         // Produto
@@ -21,7 +46,6 @@ namespace FocusEshop.Api.Services.Etiquetas
         public bool MostrarCodigo { get; set; } = true;
         public bool MostrarCodigoBarrasProduto { get; set; } = true;
         public bool MostrarPreco { get; set; } = true;
-        public bool MostrarPedido { get; set; } = true;
         public bool MostrarMarca { get; set; } = true;
 
         public static EtiquetaCampoConfig FromJson(string? json, bool isExpedicao)
@@ -34,8 +58,13 @@ namespace FocusEshop.Api.Services.Etiquetas
                 using var doc = JsonDocument.Parse(json);
                 var root = doc.RootElement;
 
-                // Campos comuns
+                // Campos comuns às duas etiquetas. <c>mostrarPedido</c> mora
+                // aqui porque os dois layouts imprimem o cabeçalho com o número
+                // do pedido: lido só no ramo de produto, a etiqueta de expedição
+                // sairia sempre com o cabeçalho ligado, e o checkbox da tela
+                // não teria efeito nenhum nela.
                 if (root.TryGetProperty("mostrarLogo", out var v)) config.MostrarLogo = v.GetBoolean();
+                if (root.TryGetProperty("mostrarPedido", out v)) config.MostrarPedido = v.GetBoolean();
                 if (root.TryGetProperty("mostrarTelefone", out v)) config.MostrarTelefone = v.GetBoolean();
                 if (root.TryGetProperty("mostrarPeso", out v)) config.MostrarPeso = v.GetBoolean();
                 if (root.TryGetProperty("mostrarValor", out v)) config.MostrarValor = v.GetBoolean();
@@ -51,7 +80,6 @@ namespace FocusEshop.Api.Services.Etiquetas
                     if (root.TryGetProperty("mostrarCodigo", out v)) config.MostrarCodigo = v.GetBoolean();
                     if (root.TryGetProperty("mostrarCodigoBarras", out v)) config.MostrarCodigoBarrasProduto = v.GetBoolean();
                     if (root.TryGetProperty("mostrarPreco", out v)) config.MostrarPreco = v.GetBoolean();
-                    if (root.TryGetProperty("mostrarPedido", out v)) config.MostrarPedido = v.GetBoolean();
                     if (root.TryGetProperty("mostrarMarca", out v)) config.MostrarMarca = v.GetBoolean();
                 }
             }
@@ -149,14 +177,31 @@ namespace FocusEshop.Api.Services.Etiquetas
             if (!codificavel && !string.IsNullOrWhiteSpace(codigo))
                 avisos.Add($"O código \"{codigo}\" tem caractere fora do Code 128-B e a etiqueta não é bipável.");
 
-            if (config.MostrarCodigoBarrasProduto && !string.IsNullOrWhiteSpace(codigo))
+            // O número legível e as barras são dois campos diferentes, e cada
+            // um tem o seu interruptor: dá para imprimir só o número (quem não
+            // tem leitor conferi no olho) ou as barras sem o número embaixo.
+            // Antes o número vinha dentro do bloco das barras e este
+            // <c>MostrarCodigo</c> ligava apenas o separador - o checkbox
+            // "Código" da tela teria desligado uma linha divisória e deixado o
+            // número impresso. Com os dois juntos e o separador vindo depois do
+            // bloco, o resultado com tudo ligado é o mesmo de sempre.
+            var imprimiuBlocoDeCodigo = false;
+
+            if (config.MostrarCodigo && !string.IsNullOrWhiteSpace(codigo))
             {
                 linhas.Add(EtiquetaLinha.Corpo(TextoEtiqueta.Centralizar(codigo, colunas)));
-                if (codificavel)
-                    linhas.Add(EtiquetaLinha.Codigo(codigo!));
+                imprimiuBlocoDeCodigo = true;
             }
 
-            if (config.MostrarCodigo)
+            if (config.MostrarCodigoBarrasProduto && !string.IsNullOrWhiteSpace(codigo) && codificavel)
+            {
+                linhas.Add(EtiquetaLinha.Codigo(codigo!));
+                imprimiuBlocoDeCodigo = true;
+            }
+
+            // O separador pertence ao bloco de código e some com ele: uma linha
+            // divisória entre o cabeçalho e a quantidade não separa nada.
+            if (imprimiuBlocoDeCodigo)
                 linhas.Add(EtiquetaLinha.Separador());
 
             // Quantidade e preço: o conferente compara o que está na caixa com

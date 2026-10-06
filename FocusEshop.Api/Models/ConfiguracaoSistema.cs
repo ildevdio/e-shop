@@ -99,7 +99,14 @@ namespace FocusEshop.Api.Models
         /// <summary>Nome da impressora Windows para etiquetas de Produto.</summary>
         public string? ImpressoraProduto { get; set; }
 
-        /// <summary>Formato de saída padrão: "html", "escpos" ou "zpl".</summary>
+        /// <summary>
+        /// Formato de saída padrão: "html", "escpos" ou "zpl".
+        ///
+        /// Pendente: gravado e validado, mas ainda não lido por nenhum caminho
+        /// de emissão - a tela de impressão abre HTML e o agente ainda não
+        /// existe, então hoje cada destino escolhe o formato por conta própria.
+        /// A preferência fica guardada para quando a emissão passar a respeitá-la.
+        /// </summary>
         public string? ImpressaoFormatoPadrao { get; set; } = "html";
     }
 }

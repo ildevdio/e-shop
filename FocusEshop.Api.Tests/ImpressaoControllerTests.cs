@@ -590,6 +590,38 @@ namespace FocusEshop.Api.Tests
         }
 
         [Fact]
+        public async Task Campos_de_etiqueta_configurados_na_empresa_obedece_na_emissao()
+        {
+            // O JSON nasce no formulário de Configurações, dorme no banco e tem
+            // de acordar na montagem. Se o caminho entre os dois se romper, a
+            // etiqueta sai com tudo ligado, a tela mostra o campo desligado e
+            // ninguém percebe até o papel sair da impressora.
+            var config = await _ctx.Db.ConfiguracoesSistema.FirstAsync();
+            config.EtiquetaProdutoCampos = """{"mostrarNome":false,"mostrarPedido":false}""";
+            await _ctx.Db.SaveChangesAsync();
+            _ctx.Db.ChangeTracker.Clear();
+
+            var pedidoId = await PedidoComItens((100, "CAS001"));
+
+            var r = await _controller.Emitir(new EmitirEtiquetasDto { PedidoId = pedidoId, Tipo = "Produto" });
+
+            var linhas = TextosDasLinhas(Assert.IsType<OkObjectResult>(r));
+
+            // O JSON que foi para o banco desliga duas coisas: o nome do
+            // produto e o cabeçalho. As duas têm de chegar desligadas na
+            // montagem - é isso que prova que o caminho tela -> banco ->
+            // etiqueta está inteiro.
+            Assert.DoesNotContain(linhas, l => l.Contains("Castanha do Pará"));
+            Assert.DoesNotContain(linhas, l => l.Contains("PRODUTO"));
+            Assert.DoesNotContain(linhas, l => l.Contains("PEDIDO #"));
+
+            // O que o JSON não mencionou continua ligado: o código que o
+            // conferente bipa e a quantidade contra a qual ele confere.
+            Assert.Contains(linhas, l => l.Contains("CAS001"));
+            Assert.Contains(linhas, l => l.Contains("QTD:"));
+        }
+
+        [Fact]
         public async Task ItemIds_vazio_ou_ausente_emite_todos_os_itens()
         {
             var pedidoId = await PedidoComItens((100, "CAS001"), (100, "CAS001"), (100, "CAS001"));
@@ -787,7 +819,10 @@ namespace FocusEshop.Api.Tests
             var pedidoId = await PedidoComItens((100, "CAS001"));
             var job = await EmitirUm(pedidoId);
 
-            Assert.IsType<OkObjectResult>(await _controller.Reivindicar(job.Id, new ReimprimirEtiquetaDto { Motivo = "Zebra ZD421" }));
+            // O nome da impressora vem do corpo da reivindicação, no campo
+            // próprio. Este não é o motivo da reimpressão: os dois são campos
+            // de intenções diferentes, e cada um ficou no seu DTO.
+            Assert.IsType<OkObjectResult>(await _controller.Reivindicar(job.Id, new ReivindicarTrabalhoDto { Impressora = "Zebra ZD421" }));
 
             var emProcessamento = await JobAsync(job.Id);
             Assert.Equal("Processando", emProcessamento.Status);

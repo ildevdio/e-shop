@@ -217,6 +217,27 @@ namespace FocusEshop.Api.Controllers
             // Google Maps
             if (dto.GoogleMapsApiKey != null) config.GoogleMapsApiKey = dto.GoogleMapsApiKey;
 
+            // Etiquetas e impressão. Nulo = o campo não veio no corpo, e o que
+            // está gravado fica. Esta ação também é chamada por quem mexe só no
+            // tema da loja; sem o teste de nulo, salvar a cor principal apagaria
+            // a configuração de etiqueta de quem acabou de preencher.
+            if (dto.EtiquetaExpedicaoCampos != null) config.EtiquetaExpedicaoCampos = dto.EtiquetaExpedicaoCampos;
+            if (dto.EtiquetaProdutoCampos != null) config.EtiquetaProdutoCampos = dto.EtiquetaProdutoCampos;
+            if (dto.ImpressoraExpedicao != null) config.ImpressoraExpedicao = dto.ImpressoraExpedicao;
+            if (dto.ImpressoraProduto != null) config.ImpressoraProduto = dto.ImpressoraProduto;
+            if (dto.ImpressaoFormatoPadrao != null)
+            {
+                // O formato é lido daqui por nenhum caminho de emissão ainda
+                // (cada tela escolhe html, escpos ou zpl ao abrir a etiqueta),
+                // mas gravar texto solto transformaria a preferência num valor
+                // que nem a própria tela conseguiria reabrir depois.
+                var formato = dto.ImpressaoFormatoPadrao.Trim().ToLowerInvariant();
+                if (formato.Length > 0 && formato is not ("html" or "escpos" or "zpl"))
+                    return BadRequest(new { message = "Formato de impressão inválido. Use html, escpos ou zpl." });
+
+                config.ImpressaoFormatoPadrao = formato.Length > 0 ? formato : config.ImpressaoFormatoPadrao;
+            }
+
             await _context.SaveChangesAsync();
 
             return Ok(await ConfigDto(config));
@@ -940,7 +961,16 @@ namespace FocusEshop.Api.Controllers
                 conferenciaAtiva = config.ConferenciaAtiva,
                 entregaTerceirizada = config.EntregaTerceirizada,
                 usarRotas = config.UsarRotas,
-                usarPeso = config.UsarPeso
+                usarPeso = config.UsarPeso,
+                // Etiquetas e impressão. Os nomes de impressora e o desenho do
+                // papel são assunto de operação interna e saem só para sessão
+                // autenticada, junto com SMTP e chave de API: a vitrine que lê
+                // o tema no boot não tem o que fazer com isso.
+                etiquetaExpedicaoCampos = incluirSegredos ? config.EtiquetaExpedicaoCampos : null,
+                etiquetaProdutoCampos = incluirSegredos ? config.EtiquetaProdutoCampos : null,
+                impressoraExpedicao = incluirSegredos ? config.ImpressoraExpedicao : null,
+                impressoraProduto = incluirSegredos ? config.ImpressoraProduto : null,
+                impressaoFormatoPadrao = config.ImpressaoFormatoPadrao
             };
         }
 

@@ -459,6 +459,20 @@ namespace FocusEshop.Api.DTOs
         public bool? EvolutionApiSsl { get; set; }
         // Google Maps (Prospecção)
         public string? GoogleMapsApiKey { get; set; }
+
+        // Etiquetas e impressão
+        // JSON com as flags de campos da etiqueta de expedição. Nulo = não mexer.
+        public string? EtiquetaExpedicaoCampos { get; set; }
+
+        // JSON com as flags de campos da etiqueta de produto. Nulo = não mexer.
+        public string? EtiquetaProdutoCampos { get; set; }
+
+        // Nome exato da impressora no Windows. Nulo = não mexer.
+        public string? ImpressoraExpedicao { get; set; }
+        public string? ImpressoraProduto { get; set; }
+
+        // html | escpos | zpl. Nulo = não mexer.
+        public string? ImpressaoFormatoPadrao { get; set; }
     }
 
     public class FaixaFreteDto
@@ -878,6 +892,23 @@ namespace FocusEshop.Api.DTOs
         /// depois qual delas foi colada na caixa.
         /// </summary>
         public string Motivo { get; set; } = string.Empty;
+    }
+
+    /// <summary>
+    /// Agente pegando um trabalho da fila.
+    ///
+    /// <c>Impressora</c> é opcional: sem ela, o servidor grava a impressora
+    /// configurada na empresa para o tipo de etiqueta daquele trabalho.
+    ///
+    /// Este não é o motivo da reimpressão (<see cref="ReimprimirEtiquetaDto.Motivo"/>).
+    /// A gravação de reivindicação lia esse outro DTO como se o motivo fosse o
+    /// nome da impressora: um motivo de reimpressão teria sido gravado no campo
+    /// da impressora, e o nome da impressora enviado pelo agente, descartado.
+    /// São campos de intenções diferentes e cada um ficou no seu DTO.
+    /// </summary>
+    public class ReivindicarTrabalhoDto
+    {
+        public string? Impressora { get; set; }
     }
 
     /// <summary>Agente registrando o retorno da impressora.</summary>
