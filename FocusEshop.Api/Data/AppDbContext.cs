@@ -94,6 +94,8 @@ namespace FocusEshop.Api.Data
         public DbSet<TransferenciaEstoque> TransferenciasEstoque { get; set; }
         public DbSet<TransferenciaPedido> TransferenciasPedidos { get; set; }
 
+        public DbSet<PagamentoTentativa> TentativasPagamento { get; set; }
+
         public override int SaveChanges()
         {
             AplicarEmpresa();
@@ -179,6 +181,13 @@ namespace FocusEshop.Api.Data
             // esconderia dela o registro da entrada.
             modelBuilder.Entity<TransferenciaEstoque>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<TransferenciaPedido>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
+
+            // O lado dependente precisa do mesmo filtro do Pedido: sem ele, o
+            // EF avisa que a navegação paga cai no silêncio quando o tenant é
+            // outro. A busca da notificação do provedor ignora o filtro de
+            // propósito (a chamada vem sem cabeçalho de loja) e devolve o
+            // contexto ao dono logo em seguida.
+            modelBuilder.Entity<PagamentoTentativa>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
 
             modelBuilder.Entity<PoliticaPrivacidade>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<Consentimento>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
@@ -365,6 +374,36 @@ namespace FocusEshop.Api.Data
 
             modelBuilder.Entity<TransferenciaPedido>()
                 .HasIndex(t => new { t.PedidoId, t.DataHora });
+
+            // Tentativas de pagamento por cartão. Status como token de
+            // concorrência: webhook e consulta ao provedor falam do mesmo
+            // pagamento ao mesmo tempo, e sem token o segundo sobrescreve o
+            // primeiro em silêncio - a fila deixa de refletir o que a
+            // bandeira disse. O perdedor recebe DbUpdateConcurrencyException
+            // e vira 409.
+            modelBuilder.Entity<PagamentoTentativa>()
+                .Property(t => t.Status)
+                .IsConcurrencyToken();
+
+            modelBuilder.Entity<PagamentoTentativa>()
+                .HasOne(t => t.Pedido)
+                .WithMany()
+                .HasForeignKey(t => t.PedidoId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // "O que aconteceu com este pedido?" é a pergunta da tela de
+            // checkout, e ela é sempre pelo pedido.
+            modelBuilder.Entity<PagamentoTentativa>()
+                .HasIndex(t => new { t.PedidoId, t.Status });
+
+            // O id vem do provedor e é único lá fora; guardá-lo sem repetir
+            // impede que a mesma notificação seja aplicada a duas linhas.
+            // Várias tentativas sem id (que nunca chegaram ao provedor) são
+            // permitidas - o índice do PostgreSQL ignora nulos.
+            modelBuilder.Entity<PagamentoTentativa>()
+                .HasIndex(t => t.ExternoId)
+                .IsUnique()
+                .HasFilter("\"ExternoId\" IS NOT NULL");
 
             modelBuilder.Entity<Mensagem>()
                 .HasOne(m => m.UsuarioRemetente)

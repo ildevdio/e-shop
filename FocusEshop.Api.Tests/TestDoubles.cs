@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text;
+using FocusEshop.Api.Services.Pagamentos;
 
 namespace FocusEshop.Api.Tests
 {
@@ -192,6 +193,64 @@ namespace FocusEshop.Api.Tests
         public FakeHttpClientFactory(HttpMessageHandler handler) => _handler = handler;
 
         public HttpClient CreateClient(string name) => new(_handler, disposeHandler: false);
+    }
+
+    /// <summary>
+    /// O provedor de pagamento atrás da interface, sem rede. Devolve o status
+    /// que o teste pediu e guarda o que recebeu, para que as asserções
+    /// confiram a <b>chamada</b> (valor cobrado, token recebido) em vez de
+    /// adivinhar o que saiu.
+    ///
+    /// Não traduz status: quem traduz é <see cref="PagamentoCartao"/>, que tem
+    /// teste próprio. Aqui só se entrega o que um provedor devolveria.
+    /// </summary>
+    internal sealed class GatewayPagamentoFalso : IPagamentoGateway
+    {
+        /// <summary>false simula servidor sem MP_ACCESS_TOKEN.</summary>
+        public bool Configuravel { get; set; } = true;
+
+        /// <summary>true simula rede fora: a chamada falha, o cartão não.</summary>
+        public bool SemResposta { get; set; }
+
+        public string StatusRetornado { get; set; } = "approved";
+
+        public string? MotivoRetornado { get; set; }
+
+        private int _proximoId = 1;
+
+        public List<ComandoPagamento> Cobrancas { get; } = new();
+        public List<string> Consultas { get; } = new();
+
+        /// <summary>O que a consulta ao provedor devolve, por id.</summary>
+        private readonly Dictionary<string, string> _consultaveis = new();
+
+        public string Provedor => "mercadopago";
+
+        public bool Configurado => Configuravel;
+
+        public void Registrar(string externoId, string status) => _consultaveis[externoId] = status;
+
+        public Task<RespostaGateway> CriarPagamentoAsync(ComandoPagamento comando, CancellationToken ct = default)
+        {
+            Cobrancas.Add(comando);
+
+            if (SemResposta)
+                return Task.FromResult(RespostaGateway.Falha("Sem resposta do provedor."));
+
+            var externoId = $"mp-{_proximoId++}";
+            _consultaveis[externoId] = StatusRetornado;
+            return Task.FromResult(RespostaGateway.Ok(externoId, StatusRetornado, MotivoRetornado));
+        }
+
+        public Task<RespostaGateway?> ConsultarPagamentoAsync(string externoId, CancellationToken ct = default)
+        {
+            Consultas.Add(externoId);
+
+            if (!_consultaveis.TryGetValue(externoId, out var status))
+                return Task.FromResult<RespostaGateway?>(null);
+
+            return Task.FromResult<RespostaGateway?>(RespostaGateway.Ok(externoId, status, null));
+        }
     }
 
     internal static class CepsConhecidos

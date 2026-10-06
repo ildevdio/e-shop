@@ -188,6 +188,34 @@ namespace FocusEshop.Api.DTOs
         public decimal ValorRecebido { get; set; }
     }
 
+    /// <summary>
+    /// Nova tentativa de cartão para um pedido que ainda não pagou. O valor
+    /// cobrado não vem daqui: é lido do pedido no servidor.
+    /// </summary>
+    public class TentarPagamentoDto
+    {
+        public string TokenCartao { get; set; } = string.Empty;
+        public string? MetodoPagamentoProvedor { get; set; }
+    }
+
+    /// <summary>
+    /// Corpo da notificação do provedor. Nada aqui é usado como verdade -
+    /// o id serve só para localizar a linha e o servidor reconsulta a API do
+    /// provedor antes de mudar qualquer status. Como o provedor manda o id
+    /// ora como texto, ora como número, ele é <see cref="System.Text.Json.JsonElement"/>.
+    /// </summary>
+    public class NotificacaoPagamentoDto
+    {
+        public string? Type { get; set; }
+        public string? Action { get; set; }
+        public NotificacaoPagamentoDados? Data { get; set; }
+
+        public class NotificacaoPagamentoDados
+        {
+            public System.Text.Json.JsonElement? Id { get; set; }
+        }
+    }
+
     public class AtualizarItemPedidoDto
     {
         public int Id { get; set; }

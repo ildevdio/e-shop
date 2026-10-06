@@ -1980,6 +1980,74 @@ namespace FocusEshop.Api.Migrations
                     b.ToTable("OpcoesEnquete");
                 });
 
+            modelBuilder.Entity("FocusEshop.Api.Models.PagamentoTentativa", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("AprovadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("AtualizadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CriadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("ExpiraEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ExternoId")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Metodo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<int>("PedidoId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Provedor")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Status")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("StatusProvedor")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<decimal>("Valor")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExternoId")
+                        .IsUnique()
+                        .HasFilter("\"ExternoId\" IS NOT NULL");
+
+                    b.HasIndex("PedidoId", "Status");
+
+                    b.ToTable("TentativasPagamento");
+                });
+
             modelBuilder.Entity("FocusEshop.Api.Models.Pedido", b =>
                 {
                     b.Property<int>("Id")
@@ -3480,6 +3548,17 @@ namespace FocusEshop.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Enquete");
+                });
+
+            modelBuilder.Entity("FocusEshop.Api.Models.PagamentoTentativa", b =>
+                {
+                    b.HasOne("FocusEshop.Api.Models.Pedido", "Pedido")
+                        .WithMany()
+                        .HasForeignKey("PedidoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Pedido");
                 });
 
             modelBuilder.Entity("FocusEshop.Api.Models.Pedido", b =>

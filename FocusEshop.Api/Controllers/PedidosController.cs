@@ -5,6 +5,7 @@ using FocusEshop.Api.Data;
 using FocusEshop.Api.DTOs;
 using FocusEshop.Api.Models;
 using FocusEshop.Api.Services;
+using FocusEshop.Api.Services.Pagamentos;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 
@@ -643,6 +644,13 @@ namespace FocusEshop.Api.Controllers
             if (pedido == null) return NotFound();
             if (pedido.Status != "AguardandoConfirmacao")
                 return BadRequest("O pedido precisa estar como 'Aguardando Confirmação'.");
+
+            if (await CartaoNaoAprovadoAsync(pedido))
+                return Conflict(new
+                {
+                    message = "Pagamento por cartão ainda não foi aprovado pelo provedor. O pedido não pode seguir para separação.",
+                    situacao = "aguardandoPagamento",
+                });
 
             pedido.Status = "Pendente";
             await _context.SaveChangesAsync();
@@ -1337,6 +1345,13 @@ namespace FocusEshop.Api.Controllers
             if (pedido.Status != "BloqueadoFinanceiro")
                 return BadRequest(new { message = "O pedido não está bloqueado pelo financeiro." });
 
+            if (await CartaoNaoAprovadoAsync(pedido))
+                return Conflict(new
+                {
+                    message = "Pagamento por cartão ainda não foi aprovado pelo provedor. O pedido não pode ser liberado.",
+                    situacao = "aguardandoPagamento",
+                });
+
             pedido.Status = "Pendente";
             pedido.LiberadoFinanceiro = true;
             if (!string.IsNullOrWhiteSpace(dto?.Observacao))
@@ -1345,6 +1360,25 @@ namespace FocusEshop.Api.Controllers
             await Notificar("Pedido Liberado", $"Pedido #{id} foi liberado pelo setor financeiro.", "pedido", "Comercial");
             _ = _emailService.NotificarPedidoLiberadoAsync(pedido);
             return Ok(pedido);
+        }
+
+        /// <summary>
+        /// true quando o pedido é de cartão e nenhuma tentativa foi aprovada
+        /// pelo provedor.
+        ///
+        /// É a trava de ouro da ETAPA 10: cartão escolhido e cartão aprovado
+        /// são coisas diferentes, e só a segunda deixa o pedido andar. As
+        /// demais formas (dinheiro, PIX, boleto) passam direto, como sempre -
+        /// quem confirma o recebimento delas continua sendo a entrega.
+        /// </summary>
+        private async Task<bool> CartaoNaoAprovadoAsync(Pedido pedido)
+        {
+            if (!PagamentoCartao.EhCartao(pedido.Pagamento)) return false;
+
+            var aprovado = await _context.TentativasPagamento
+                .AnyAsync(t => t.PedidoId == pedido.Id
+                    && t.Status == PagamentoTentativa.StatusAprovado);
+            return !aprovado;
         }
 
         [HttpDelete("{id}")]

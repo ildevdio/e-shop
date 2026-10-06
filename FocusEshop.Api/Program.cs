@@ -71,6 +71,19 @@ builder.Services.AddScoped<FocusEshop.Api.Services.Etiquetas.IEtiquetaRenderer, 
 builder.Services.AddHostedService<FocusEshop.Api.Services.CarrinhoAbandonadoService>();
 builder.Services.AddHttpClient();
 
+// Pagamento por cartao (ETAPA 10). A fronteira com o provedor fica atras de
+// interface para que pedido, estoque e conferencia nao dependam de como um
+// provedor escreve "aprovado"; os testes usam um gateway falso na mesma
+// interface. Sem MP_ACCESS_TOKEN o gateway responde indisponivel e nada e
+// cobrado - em vez de fingir que saiu.
+builder.Services.AddScoped<FocusEshop.Api.Services.Pagamentos.IPagamentoGateway, FocusEshop.Api.Services.Pagamentos.MercadoPagoGateway>();
+builder.Services.AddScoped<FocusEshop.Api.Services.Pagamentos.IPagamentosService, FocusEshop.Api.Services.Pagamentos.PagamentosService>();
+builder.Services.AddHostedService<FocusEshop.Api.Services.PagamentoExpiracaoService>();
+builder.Services.AddHttpClient(FocusEshop.Api.Services.Pagamentos.MercadoPagoGateway.NomeClienteHttp, client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(20);
+});
+
 // Cliente da geocodificação com timeout curto. O default do HttpClient é 100 s:
 // uma consulta de CEP travada segurava a requisição de cotação por quase dois
 // minutos, e o cliente da loja só via um erro genérico no fim de tudo. Três
