@@ -108,5 +108,26 @@ namespace FocusEshop.Api.Models
         /// A preferência fica guardada para quando a emissão passar a respeitá-la.
         /// </summary>
         public string? ImpressaoFormatoPadrao { get; set; } = "html";
+
+        /// <summary>
+        /// Oferece cartão de crédito/débito no checkout da vitrine.
+        ///
+        /// A chave é o desejo da loja; a capacidade é outra coisa e vem de
+        /// <c>cartaoDisponivel</c> (existe Access Token no servidor). Só o
+        /// primeiro é lido pelo comprador, e o cartão só aparece quando os
+        /// dois forem verdade - um interruptor ligado sem credencial
+        /// mostraria um formulário que não pode ser cobrado.
+        /// </summary>
+        public bool PagamentoCartaoAtivo { get; set; } = false;
+
+        /// <summary>
+        /// Public Key do Mercado Pago, para o formulário de cartão montar no
+        /// navegador.
+        ///
+        /// É chave pública mesmo e vai para a vitrine de propósito: identifica
+        /// a aplicação, não autentica, não cobra. O Access Token - o que cobra
+        /// - fica fora do banco, em <c>MP_ACCESS_TOKEN</c>.
+        /// </summary>
+        public string? MercadoPagoPublicKey { get; set; }
     }
 }

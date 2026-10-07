@@ -20,6 +20,7 @@ namespace FocusEshop.Api.Tests
     /// provedor, que depende de credencial e fica para a bateria com a loja
     /// ligada (10.3).
     /// </summary>
+    [Collection("ambiente-mp")]
     public class MercadoPagoGatewayTests : IDisposable
     {
         private readonly string? _tokenAnterior = Environment.GetEnvironmentVariable("MP_ACCESS_TOKEN");

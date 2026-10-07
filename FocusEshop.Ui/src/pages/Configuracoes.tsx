@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Settings, Users, Shield, Palette, Plus, Edit3, Trash2, X, Check, Save, Bell, Bot, Clock, Lock, Building2, Store, LayoutGrid, ShoppingCart, UploadCloud, Loader2, ImageIcon, Eye, Menu, SlidersHorizontal, User, ChevronLeft, ChevronDown, Search, ExternalLink, Route, Truck, Mail, MessageSquare, Package, CheckSquare, Scale, MapPin, Printer } from 'lucide-react';
+import { Settings, Users, Shield, Palette, Plus, Edit3, Trash2, X, Check, Save, Bell, Bot, Clock, Lock, Building2, Store, LayoutGrid, ShoppingCart, UploadCloud, Loader2, ImageIcon, Eye, Menu, SlidersHorizontal, User, ChevronLeft, ChevronDown, Search, ExternalLink, Route, Truck, Mail, MessageSquare, Package, CheckSquare, Scale, MapPin, Printer, CreditCard, KeyRound } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useUiStore } from '../store/uiStore';
 import { useSistemaStore, FONTES_ECOMMERCE, DESIGNS_ECOMMERCE, coresWild, TIPOS_EMPRESA, PRESET_TIPO_EMPRESA, UFS, type FaixaFrete, type RegiaoFrete } from '../store/sistemaStore';
@@ -347,7 +347,7 @@ function PreviewLoja({
 export default function Configuracoes() {  const { role, senhaMestreVerificada, setSenhaMestreVerificada } = useAuthStore();
   const { setModalAberto } = useUiStore();
   const [activeTab, setActiveTab] = useState<'usuarios' | 'permissoes' | 'sistema'>(getSlug() === 'focus' ? 'sistema' : 'usuarios');
-  const [sistemaTab, setSistemaTab] = useState<'empresa' | 'loja' | 'aparencia' | 'banners' | 'bots' | 'notificacoes' | 'regras' | 'email' | 'carrinho' | 'etiquetas'>('empresa');
+  const [sistemaTab, setSistemaTab] = useState<'empresa' | 'loja' | 'aparencia' | 'banners' | 'bots' | 'notificacoes' | 'regras' | 'email' | 'carrinho' | 'etiquetas' | 'pagamentos'>('empresa');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [usuarioEditando, setUsuarioEditando] = useState<Usuario | null>(null);
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
@@ -366,6 +366,7 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
   const [corSalva, setCorSalva] = useState(false);
 
   const configSistema = useSistemaStore((state) => state.config);
+  const cartaoDisponivel = useSistemaStore((state) => state.cartaoDisponivel);
   const carregada = useSistemaStore((state) => state.carregada);
   const carregarConfigSistema = useSistemaStore((state) => state.carregar);
   const atualizarConfig = useSistemaStore((state) => state.atualizar);
@@ -395,6 +396,14 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
     impressoraExpedicao: '',
     impressoraProduto: '',
     impressaoFormatoPadrao: 'html',
+  });
+  // Formulário da sub-aba "Pagamentos". Só dois campos de propósito: o que
+  // decide se a loja pode receber cartão por um só lugar (o Access Token
+  // do servidor) não é editável aqui, e fingir que seria - num campo de
+  // senha, por exemplo - daria ao operador um controle que não faz efeito.
+  const [pagamentoForm, setPagamentoForm] = useState({
+    pagamentoCartaoAtivo: false,
+    mercadoPagoPublicKey: '',
   });
   // Erros que o servidor devolveu ao recusar a página de links. A regra de
   // endereço mora no servidor de propósito — reescrevê-la aqui criaria duas
@@ -475,6 +484,10 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
         impressoraExpedicao: configSistema.impressoraExpedicao ?? '',
         impressoraProduto: configSistema.impressoraProduto ?? '',
         impressaoFormatoPadrao: configSistema.impressaoFormatoPadrao || 'html',
+      });
+      setPagamentoForm({
+        pagamentoCartaoAtivo: configSistema.pagamentoCartaoAtivo === true,
+        mercadoPagoPublicKey: configSistema.mercadoPagoPublicKey ?? '',
       });
     }
   }, [carregada, configSistema]);
@@ -723,6 +736,12 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
       impressoraExpedicao: etiquetaForm.impressoraExpedicao.trim(),
       impressoraProduto: etiquetaForm.impressoraProduto.trim(),
       impressaoFormatoPadrao: etiquetaForm.impressaoFormatoPadrao,
+      // Pagamentos: a chave é uma linha de texto só; o interruptor é bool.
+      // O servidor aceita nulo = não mexer, e aqui nunca mandamos nulo:
+      // esta tela representa a vontade da loja e a sua única função é dizer
+      // o que ela quer.
+      pagamentoCartaoAtivo: pagamentoForm.pagamentoCartaoAtivo,
+      mercadoPagoPublicKey: pagamentoForm.mercadoPagoPublicKey.trim(),
     });
     if (ok) {
       await salvarFaixasFrete(faixasFrete.filter(f => f.ateKm > 0));
@@ -1070,6 +1089,7 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
                     <option value="email">E-mail</option>
                     <option value="carrinho">Carrinho</option>
                     <option value="etiquetas">Etiquetas e Impressoras</option>
+                    <option value="pagamentos">Pagamentos</option>
                     <option value="bots">Bots de Atendimento</option>
                   </select>
 
@@ -1966,6 +1986,66 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
                   </p>
                 </div>
               </div>
+            </div>
+            </>
+            )}
+
+            {/* Pagamentos - a loja oferece cartão e com qual chave o
+                navegador se apresenta. Nada aqui é credencial de cobrança. */}
+            {sistemaTab === 'pagamentos' && (
+            <>
+            <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100">
+              <h3 className="font-semibold text-gray-800 mb-1 flex items-center gap-2"><CreditCard size={18} className="text-black" /> Cartão de crédito e débito</h3>
+              <p className="text-xs text-gray-400 mb-4">Com ligado, o cartão aparece como forma de pagamento na vitrine e o comprador preenche o formulário na própria loja.</p>
+
+              <label className="flex items-start gap-3 p-3 bg-white rounded-xl border border-gray-100 cursor-pointer transition hover:border-primary/40">
+                <input
+                  type="checkbox"
+                  checked={pagamentoForm.pagamentoCartaoAtivo}
+                  onChange={e => setPagamentoForm({ ...pagamentoForm, pagamentoCartaoAtivo: e.target.checked })}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-primary focus:ring-primary/30"
+                />
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-gray-800">Oferecer cartão na vitrine</span>
+                  <span className="block text-xs text-gray-400">O comprador escolhe cartão, preenche os dados e vê a aprovação antes de fechar o pedido.</span>
+                </span>
+              </label>
+
+              {!cartaoDisponivel && (
+                <p className="text-xs mt-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 p-3">
+                  <span className="font-semibold">Servidor ainda sem credencial de cobrança:</span> enquanto não houver <code>MP_ACCESS_TOKEN</code> no ambiente da API, a vitrine não exibe o cartão. Ligar este interruptor sozinho não cobra nada.
+                </p>
+              )}
+
+              {cartaoDisponivel && !pagamentoForm.pagamentoCartaoAtivo && (
+                <p className="text-xs mt-3 rounded-xl bg-gray-100 border border-gray-200 text-gray-600 p-3">
+                  O servidor já tem credencial de cobrança, mas esta loja não está oferecendo cartão. A vitrine mantém oculta a opção.
+                </p>
+              )}
+            </div>
+
+            <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100">
+              <h3 className="font-semibold text-gray-800 mb-1 flex items-center gap-2"><KeyRound size={18} className="text-black" /> Public Key da aplicação</h3>
+              <p className="text-xs text-gray-400 mb-4">Identifica a aplicação no navegador para o formulário de cartão montar. É chave pública: não cobra nada, não autentica ninguém e vai para a página mesmo.</p>
+
+              <label htmlFor="mp-public-key" className="block text-xs font-semibold text-gray-500 mb-1">Chave pública (Mercado Pago)</label>
+              <input
+                id="mp-public-key"
+                type="text"
+                autoComplete="off"
+                spellCheck={false}
+                value={pagamentoForm.mercadoPagoPublicKey}
+                onChange={e => setPagamentoForm({ ...pagamentoForm, mercadoPagoPublicKey: e.target.value })}
+                placeholder="APP_USR-..."
+                className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white"
+              />
+              <p className="text-xs text-gray-400 mt-1">Painel do Mercado Pago → Desenvolvedores → Aplicação → Credenciais. A chave de produção é outra da de teste. Deixe vazio para apagar a chave gravada.</p>
+
+              {cartaoDisponivel && pagamentoForm.pagamentoCartaoAtivo && !pagamentoForm.mercadoPagoPublicKey.trim() && (
+                <p className="text-xs mt-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 p-3">
+                  <span className="font-semibold">Falta a chave pública:</span> o cartão está oferecido e o servidor cobra, mas sem ela o formulário não monta no navegador - a vitrine mostrará o cartão como indisponível.
+                </p>
+              )}
             </div>
             </>
             )}

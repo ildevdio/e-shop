@@ -890,12 +890,18 @@ namespace FocusEshop.Api.Migrations
                     b.Property<string>("MascoteUrl")
                         .HasColumnType("text");
 
+                    b.Property<string>("MercadoPagoPublicKey")
+                        .HasColumnType("text");
+
                     b.Property<string>("NomeEmpresa")
                         .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<string>("Numero")
                         .HasColumnType("text");
+
+                    b.Property<bool>("PagamentoCartaoAtivo")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Redirecionamentos")
                         .HasColumnType("text");
@@ -997,6 +1003,7 @@ namespace FocusEshop.Api.Migrations
                             LogoEhLogotipo = false,
                             LogoUrl = "/focus-eshop-logo.png",
                             NomeEmpresa = "Focus E-shop",
+                            PagamentoCartaoAtivo = false,
                             SeparacaoAtiva = true,
                             Slogan = "Amendoim & Especiarias",
                             Slug = "focus-eshop",
@@ -1036,6 +1043,7 @@ namespace FocusEshop.Api.Migrations
                             LogoEhLogotipo = false,
                             LogoUrl = "/focus-eshop-logo.png",
                             NomeEmpresa = "Focus Solutions",
+                            PagamentoCartaoAtivo = false,
                             SeparacaoAtiva = true,
                             Slogan = "Plataforma de Gestão",
                             Slug = "focus",

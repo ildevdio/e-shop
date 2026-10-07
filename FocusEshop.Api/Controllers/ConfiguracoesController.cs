@@ -5,6 +5,7 @@ using FocusEshop.Api.Data;
 using FocusEshop.Api.DTOs;
 using FocusEshop.Api.Models;
 using FocusEshop.Api.Services;
+using FocusEshop.Api.Services.Pagamentos;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -236,6 +237,23 @@ namespace FocusEshop.Api.Controllers
                     return BadRequest(new { message = "Formato de impressão inválido. Use html, escpos ou zpl." });
 
                 config.ImpressaoFormatoPadrao = formato.Length > 0 ? formato : config.ImpressaoFormatoPadrao;
+            }
+
+            // Pagamento por cartão. O interruptor é bool?: nulo não mexe, como
+            // nos campos de etiqueta, porque esta mesma ação recebe o salvamento
+            // do tema e ele não sabe nada sobre cartão.
+            if (dto.PagamentoCartaoAtivo.HasValue)
+                config.PagamentoCartaoAtivo = dto.PagamentoCartaoAtivo.Value;
+
+            if (dto.MercadoPagoPublicKey != null)
+            {
+                var chave = dto.MercadoPagoPublicKey.Trim();
+                if (chave.Length > 120)
+                    return BadRequest(new { message = "Chave pública de pagamento muito longa." });
+
+                // String vazia é a única forma de limpar: nulo preserva o que
+                // está gravado, e o operador precisa poder remover a chave.
+                config.MercadoPagoPublicKey = chave.Length > 0 ? chave : null;
             }
 
             await _context.SaveChangesAsync();
@@ -970,7 +988,17 @@ namespace FocusEshop.Api.Controllers
                 etiquetaProdutoCampos = incluirSegredos ? config.EtiquetaProdutoCampos : null,
                 impressoraExpedicao = incluirSegredos ? config.ImpressoraExpedicao : null,
                 impressoraProduto = incluirSegredos ? config.ImpressoraProduto : null,
-                impressaoFormatoPadrao = config.ImpressaoFormatoPadrao
+                impressaoFormatoPadrao = config.ImpressaoFormatoPadrao,
+
+                // Pagamento por cartão. Os três saem também sem sessão, porque
+                // é a vitrine que precisa saber se pode oferecer cartão e com
+                // qual chave montar o formulário. Nenhum é segredo: a chave é
+                // pública por definição e a disponibilidade diz só se existe
+                // credencial no servidor. O Access Token - o que cobra - não
+                // passa por este método em hipótese nenhuma.
+                pagamentoCartaoAtivo = config.PagamentoCartaoAtivo,
+                mercadoPagoPublicKey = config.MercadoPagoPublicKey,
+                cartaoDisponivel = CredencialPagamento.Disponivel
             };
         }
 

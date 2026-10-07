@@ -501,6 +501,14 @@ namespace FocusEshop.Api.DTOs
 
         // html | escpos | zpl. Nulo = não mexer.
         public string? ImpressaoFormatoPadrao { get; set; }
+
+        // Pagamento por cartão na vitrine. true/false = ligar/desligar a
+        // oferta. Nulo = não mexer (mesmo acordo dos campos de etiqueta).
+        public bool? PagamentoCartaoAtivo { get; set; }
+
+        // Public Key do provedor, para o navegador montar o formulário.
+        // Nulo = não mexer. String vazia = apagar a chave gravada.
+        public string? MercadoPagoPublicKey { get; set; }
     }
 
     public class FaixaFreteDto

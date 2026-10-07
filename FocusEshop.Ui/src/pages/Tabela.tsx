@@ -778,6 +778,16 @@ export default function Tabela() {
   }, [valorEntregue]);
   const [enviando, setEnviando] = useState(false);
   const [pedidoCriado, setPedidoCriado] = useState(false);
+  // Pedido já criado e ainda não cobrado por cartão. A cobrança acontece por
+  // cima dele e nunca antes: quem desiste no meio do cartão deixa um pedido
+  // registrado em vez de um carrinho que o servidor nem chegou a ver.
+  const [pedidoCartao, setPedidoCartao] = useState<Pedido | null>(null);
+  const [etapaCartao, setEtapaCartao] = useState<'form' | null>(null);
+  const [carregandoSdkCartao, setCarregandoSdkCartao] = useState(false);
+  const [falhaSdkCartao, setFalhaSdkCartao] = useState(false);
+  const [cobrandoCartao, setCobrandoCartao] = useState(false);
+  const [erroCartao, setErroCartao] = useState<string | null>(null);
+  const [tentativaSdkCartao, setTentativaSdkCartao] = useState(0);
   const [buscandoCEP, setBuscandoCEP] = useState(false);
   const [freteCep, setFreteCep] = useState('');
   const [simulandoFrete, setSimulandoFrete] = useState(false);
@@ -828,7 +838,18 @@ const salvarCarrinhoRef = useRef<number | null>(null);
 
   const carrosselRef = useRef<HTMLDivElement>(null);
   const config = useSistemaStore((state) => state.config);
+  // Capacidade do servidor (existe credencial de cobrança no .env). Vem
+  // separado de config porque não é a loja quem decide.
+  const cartaoServidor = useSistemaStore((state) => state.cartaoDisponivel);
   const carregadaConfig = useSistemaStore((state) => state.carregada);
+  // Cartão só é opção quando a loja quer, o servidor consegue e existe chave
+  // pública para montar o formulário. Falhando qualquer uma das três, a opção
+  // não aparece na lista — aparecer e estourar na hora de pagar é o pior
+  // lugar para o comprador descobrir.
+  const cartaoOferecido =
+    config.pagamentoCartaoAtivo === true &&
+    cartaoServidor === true &&
+    (config.mercadoPagoPublicKey ?? '').trim().length > 0;
   const design = DESIGNS_ECOMMERCE[config.designEcommerce] ?? DESIGNS_ECOMMERCE.claro;
   const ds = design.estilos;
   const isWild = config.designEcommerce === 'wild';

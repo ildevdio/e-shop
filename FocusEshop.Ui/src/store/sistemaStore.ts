@@ -70,6 +70,10 @@ export interface ConfiguracaoSistema {
   impressoraProduto: string;
   /** Preferência de formato: html, escpos ou zpl (hoje ainda sem efeito na fila). */
   impressaoFormatoPadrao: string;
+  /** Oferece cartão de crédito/débito no checkout da vitrine. */
+  pagamentoCartaoAtivo: boolean;
+  /** Public Key do provedor, para o navegador montar o formulário de cartão. */
+  mercadoPagoPublicKey: string;
 }
 
 export const TIPOS_EMPRESA: Record<string, { nome: string; descricao: string }> = {
@@ -409,6 +413,8 @@ export const CONFIG_PADRAO: ConfiguracaoSistema = {
   impressoraExpedicao: '',
   impressoraProduto: '',
   impressaoFormatoPadrao: 'html',
+  pagamentoCartaoAtivo: false,
+  mercadoPagoPublicKey: '',
 };
 
 function luminancia(hex: string): number {
@@ -492,6 +498,15 @@ export function coresWild(cor: string, corSecundaria: string, corFonte?: string)
 
 interface SistemaStore {
   config: ConfiguracaoSistema;
+  /**
+   * true quando o servidor tem Access Token e consegue cobrar cartão.
+   *
+   * Fora de `config` de propósito: não é configuração da loja, não vai para o
+   * localStorage e não pode ser devolvido no salvamento. Um cliente que
+   * gravasse `cartaoDisponivel: true` no corpo do PUT estaria mentindo para
+   * o servidor sobre algo que o servidor só sabe por causa do .env.
+   */
+  cartaoDisponivel: boolean;
   carregada: boolean;
   carregando: boolean;
   carregar: () => Promise<void>;
@@ -512,6 +527,7 @@ interface SistemaStore {
 
 export const useSistemaStore = create<SistemaStore>((set, get) => ({
   config: lerConfigLocal() ?? CONFIG_PADRAO,
+  cartaoDisponivel: false,
   carregada: false,
   carregando: false,
 
@@ -588,8 +604,13 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
           impressoraExpedicao: data.impressoraExpedicao ?? '',
           impressoraProduto: data.impressoraProduto ?? '',
           impressaoFormatoPadrao: data.impressaoFormatoPadrao || 'html',
+          pagamentoCartaoAtivo: data.pagamentoCartaoAtivo === true,
+          mercadoPagoPublicKey: data.mercadoPagoPublicKey ?? '',
         };
-        set({ config, carregada: true });
+        // Capacidade do servidor, não gosto da loja: fica fora de `config`
+        // para não ser salvo de volta no PUT. Quem sabe se existe credencial
+        // é o ambiente do servidor, e a tela só relê.
+        set({ config, cartaoDisponivel: data.cartaoDisponivel === true, carregada: true });
         salvarConfigLocal(config);
         get().aplicarTema();
       }
@@ -672,6 +693,8 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
           impressoraExpedicao: config.impressoraExpedicao,
           impressoraProduto: config.impressoraProduto,
           impressaoFormatoPadrao: config.impressaoFormatoPadrao,
+          pagamentoCartaoAtivo: config.pagamentoCartaoAtivo,
+          mercadoPagoPublicKey: config.mercadoPagoPublicKey,
         }),
       });
       if (!resp.ok) return { ok: false, erros: await lerErros(resp) };
@@ -740,8 +763,10 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
         impressoraExpedicao: data.impressoraExpedicao ?? config.impressoraExpedicao,
         impressoraProduto: data.impressoraProduto ?? config.impressoraProduto,
         impressaoFormatoPadrao: data.impressaoFormatoPadrao || config.impressaoFormatoPadrao,
+        pagamentoCartaoAtivo: data.pagamentoCartaoAtivo ?? config.pagamentoCartaoAtivo,
+        mercadoPagoPublicKey: data.mercadoPagoPublicKey ?? config.mercadoPagoPublicKey,
       };
-      set({ config: atualizada });
+      set({ config: atualizada, cartaoDisponivel: data.cartaoDisponivel ?? get().cartaoDisponivel });
       salvarConfigLocal(atualizada);
       get().aplicarTema();
       return { ok: true, erros: [] };

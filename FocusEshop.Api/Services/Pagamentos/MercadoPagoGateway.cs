@@ -12,7 +12,7 @@ namespace FocusEshop.Api.Services.Pagamentos
     /// uma dependência de pagamento não compraria nada aqui.
     ///
     /// Credencial em <c>MP_ACCESS_TOKEN</c> (o mesmo <c>.env</c> que já traz
-    /// JWT_KEY e MASTER_PASSWORD). Sem ela, <see cref="Configurado"/> é false,
+    /// JWT_KEY e MASTER_PASSWORD), lida por <see cref="CredencialPagamento"/>. Sem ela, <see cref="Configurado"/> é false,
     /// nada é cobrado e a vitrine avisa que cartão não está disponível.
     ///
     /// O corpo da requisição contém o token do cartão - por isso este arquivo
@@ -38,7 +38,11 @@ namespace FocusEshop.Api.Services.Pagamentos
         {
             _http = http;
             _logger = logger;
-            _accessToken = Environment.GetEnvironmentVariable("MP_ACCESS_TOKEN");
+            // Captura na construção: o token não pode mudar no meio de uma
+            // chamada. A leitura da variável é uma só no projeto
+            // (CredencialPagamento), a mesma que responde cartaoDisponivel
+            // para a vitrine.
+            _accessToken = CredencialPagamento.AccessToken;
         }
 
         public string Provedor => "mercadopago";
