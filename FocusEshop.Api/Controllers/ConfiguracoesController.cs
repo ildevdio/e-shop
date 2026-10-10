@@ -38,7 +38,12 @@ namespace FocusEshop.Api.Controllers
         [AllowAnonymous]
         public async Task<IActionResult> GetConfiguracao()
         {
-            var config = await _context.ConfiguracoesSistema.FirstOrDefaultAsync();
+            // Usa o tenant resolvido pelo middleware (via header X-Tenant-Slug ou query slug)
+            // Se não houver tenant resolvido, tenta buscar pela primeira empresa ativa (fallback para compatibilidade)
+            var config = _tenant.EmpresaId > 0
+                ? await _context.ConfiguracoesSistema.FirstOrDefaultAsync(c => c.Id == _tenant.EmpresaId && c.Ativo)
+                : await _context.ConfiguracoesSistema.FirstOrDefaultAsync(c => c.Ativo);
+
             if (config == null)
                 return NotFound(new { message = "Empresa não encontrada." });
 

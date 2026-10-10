@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { ChevronDown, ChevronUp, Store, Package, Plus, X, Pencil, Trash2, ShoppingCart, ShoppingBag, Loader2, Star, Search, ArrowLeft, Download, Check } from 'lucide-react';
+import { ChevronDown, ChevronUp, Store, Package, Plus, X, Pencil, Trash2, ShoppingCart, ShoppingBag, Loader2, Star, Search, ArrowLeft, Download, Check, Upload } from 'lucide-react';
 import SearchAutocomplete, { type Sugestao } from '../components/SearchAutocomplete';
 import { useAuthStore } from '../store/authStore';
 import { useUiStore } from '../store/uiStore';
@@ -676,6 +676,11 @@ function GerenciarCatalogo({
   const [importErro, setImportErro] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const [uploadMassaFotos, setUploadMassaFotos] = useState(false);
+  const [uploadMassaResultado, setUploadMassaResultado] = useState<string | null>(null);
+  const [uploadMassaErro, setUploadMassaErro] = useState<string | null>(null);
+  const fileInputMassaRef = useRef<HTMLInputElement>(null);
+
   const importarCrm = async (arquivo: File) => {
     setImportando(true);
     setImportResultado(null);
@@ -688,6 +693,25 @@ function GerenciarCatalogo({
       setImportErro(e instanceof Error ? e.message : 'Falha ao importar produtos do ERP.');
     } finally {
       setImportando(false);
+    }
+  };
+
+  const handleUploadMassaFotos = async (arquivo: File) => {
+    setUploadMassaFotos(true);
+    setUploadMassaResultado(null);
+    setUploadMassaErro(null);
+    try {
+      const res = await produtoService.uploadMassaFotos(arquivo);
+      const msg = `${res.processados} arquivo(s) processado(s): ${res.produtosAtualizados} produtos, ${res.marcasAtualizadas} marcas, ${res.deptosAtualizados} departamentos`;
+      setUploadMassaResultado(msg);
+      if (res.erros.length > 0) {
+        setUploadMassaErro(res.erros.slice(0, 10).join('; ') + (res.erros.length > 10 ? ` ... e mais ${res.erros.length - 10}` : ''));
+      }
+      onSalvo();
+    } catch (e) {
+      setUploadMassaErro(e instanceof Error ? e.message : 'Falha no upload em massa de fotos.');
+    } finally {
+      setUploadMassaFotos(false);
     }
   };
 
@@ -723,14 +747,14 @@ function GerenciarCatalogo({
       <div className="flex-1 overflow-y-auto">
         {abaGerenciar === 'produtos' && (
           <div className="space-y-2">
-            <div className="flex items-center gap-2 mb-3">
+            <div className="flex items-center gap-2 mb-3 flex-wrap">
               <SearchAutocomplete
                 placeholder="Buscar produto..."
                 valor={filtroProdutos}
                 onChange={setFiltroProdutos}
                 sugestoes={sugestoesProdutos}
                 aoSelecionar={s => setFiltroProdutos(s.rotulo)}
-                className="flex-1"
+                className="flex-1 min-w-[200px]"
               />
               <button onClick={() => { setEditandoProduto({ nome: '', ativo: true }); setModalAberto(true); }} className="flex items-center gap-2 px-4 py-2.5 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary transition-colors shrink-0">
                 <Plus size={16} /> Novo
@@ -752,12 +776,32 @@ function GerenciarCatalogo({
                   e.target.value = '';
                 }}
               />
+              <button onClick={() => fileInputMassaRef.current?.click()} disabled={uploadMassaFotos} className="flex items-center gap-2 px-4 py-2.5 border border-amber-300 text-amber-700 bg-amber-50 rounded-lg text-sm font-medium hover:bg-amber-100 transition-colors shrink-0 disabled:opacity-50">
+                {uploadMassaFotos ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />} {uploadMassaFotos ? 'Enviando...' : 'Upload Fotos em Massa'}
+              </button>
+              <input
+                ref={fileInputMassaRef}
+                type="file"
+                accept=".zip"
+                className="hidden"
+                onChange={e => {
+                  const f = e.target.files?.[0];
+                  if (f) handleUploadMassaFotos(f);
+                  e.target.value = '';
+                }}
+              />
             </div>
             {importResultado && (
               <div className="mb-3 px-4 py-2.5 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm">{importResultado}</div>
             )}
             {importErro && (
               <div className="mb-3 px-4 py-2.5 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">{importErro}</div>
+            )}
+            {uploadMassaResultado && (
+              <div className="mb-3 px-4 py-2.5 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm">{uploadMassaResultado}</div>
+            )}
+            {uploadMassaErro && (
+              <div className="mb-3 px-4 py-2.5 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">{uploadMassaErro}</div>
             )}
             {produtosFiltrados.length === 0 ? (
               <p className="text-sm text-gray-400 text-center py-8">Nenhum produto encontrado.</p>
