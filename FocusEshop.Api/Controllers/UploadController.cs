@@ -114,6 +114,12 @@ namespace FocusEshop.Api.Controllers
                 await entryStream.CopyToAsync(imgMs);
                 var bytes = imgMs.ToArray();
 
+                if (bytes.Length == 0)
+                {
+                    erros.Add($"{entry.Name}: arquivo vazio");
+                    continue;
+                }
+
                 // Determina a pasta (primeiro segmento do caminho)
                 var partes = entry.FullName.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
                 if (partes.Length < 2)
