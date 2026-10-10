@@ -48,6 +48,20 @@ export default function NovaEmpresa() {
     logoUrl: '',
     videoUrl: '',
     corPrincipal: '#0a0a0a',
+    corSecundaria: '#f97316',
+    fonte: 'classica',
+    designEcommerce: 'claro',
+    tipoMenu: 'dock',
+    tipoCarrinho: 'pagina',
+    heroImagemTipo: 'produto',
+    tipoEmpresa: 'distribuidora',
+    separacaoAtiva: true,
+    conferenciaAtiva: true,
+    entregaTerceirizada: false,
+    usarRotas: true,
+    usarPeso: true,
+    carrinhoLembreteCanal: 'email',
+    impressaoFormatoPadrao: 'html',
     empresaMatrizId: 0,
     login: 'admin',
     senha: 'admin123',
@@ -118,6 +132,21 @@ export default function NovaEmpresa() {
           logoUrl: form.logoUrl,
           videoUrl: form.videoUrl,
           corPrincipal: form.corPrincipal,
+          corSecundaria: '#f97316',
+          fonte: 'classica',
+          corFonte: '',
+          designEcommerce: 'claro',
+          tipoMenu: 'dock',
+          tipoCarrinho: 'pagina',
+          heroImagemTipo: 'produto',
+          tipoEmpresa: 'distribuidora',
+          separacaoAtiva: true,
+          conferenciaAtiva: true,
+          entregaTerceirizada: false,
+          usarRotas: true,
+          usarPeso: true,
+          carrinhoLembreteCanal: 'email',
+          impressaoFormatoPadrao: 'html',
           empresaMatrizId: form.empresaMatrizId > 0 ? form.empresaMatrizId : null,
           login: form.login,
           senha: form.senha,
@@ -132,7 +161,7 @@ export default function NovaEmpresa() {
 
       const data = await response.json();
       setCriada(data);
-      setForm({ nomeEmpresa: '', cnpj: '', slogan: '', cep: '', logradouro: '', numero: '', bairro: '', cidade: '', estado: '', logoUrl: '', videoUrl: '', corPrincipal: '#0a0a0a', empresaMatrizId: 0, login: 'admin', senha: 'admin123' });
+      setForm({ nomeEmpresa: '', cnpj: '', slogan: '', cep: '', logradouro: '', numero: '', bairro: '', cidade: '', estado: '', logoUrl: '', videoUrl: '', corPrincipal: '#0a0a0a', corSecundaria: '#f97316', fonte: 'classica', designEcommerce: 'claro', tipoMenu: 'dock', tipoCarrinho: 'pagina', heroImagemTipo: 'produto', tipoEmpresa: 'distribuidora', separacaoAtiva: true, conferenciaAtiva: true, entregaTerceirizada: false, usarRotas: true, usarPeso: true, carrinhoLembreteCanal: 'email', impressaoFormatoPadrao: 'html', empresaMatrizId: 0, login: 'admin', senha: 'admin123' });
     } catch {
       setErro('Falha de conexão com o servidor.');
     } finally {
