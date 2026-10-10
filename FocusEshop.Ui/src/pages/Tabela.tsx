@@ -10,8 +10,7 @@ import { departamentoService, type Departamento } from '../services/departamento
 import { pedidoService, type Pedido, type Cotacao, type TipoRota } from '../services/pedidoService';
 import { clienteService, type Cliente } from '../services/clienteService';
 import { carrinhoService } from '../services/carrinhoService';
-import { imageUrl, produtoImagemUrl, midiaUrl } from '../utils/imageUrl';
-import { marcaService } from '../services/marcaService';
+import { imageUrl, produtoImagemUrl, midiaUrl, marcaImagemUrl } from '../utils/imageUrl';
 import { buscarCEP } from '../utils/buscarCEP';
 import { formatEstoque } from '../utils/formatEstoque';
 import { calcularTotais } from '../utils/totaisCarrinho';
@@ -23,13 +22,6 @@ const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:5050') + '/ap
 function useDesign() {
   const design = useSistemaStore((s) => s.config.designEcommerce);
   return (DESIGNS_ECOMMERCE[design] ?? DESIGNS_ECOMMERCE.claro).estilos;
-}
-
-function marcaImagemUrl(marca: { id: number; imagemUrl?: string | null; imagemContentType?: string | null } | null | undefined): string | undefined {
-  if (!marca) return undefined;
-  if (marca.imagemContentType && marca.id) return marcaService.getImagemUrl(marca.id);
-  if (marca.imagemUrl) return imageUrl(marca.imagemUrl);
-  return undefined;
 }
 
 function formatPreco(v: number) {

@@ -10,26 +10,12 @@ import { subCategoriaService, type SubCategoria } from '../services/subCategoria
 import { marcaService } from '../services/marcaService';
 import { pedidoService, type Cotacao } from '../services/pedidoService';
 import { registrarConsentimento, getPoliticaPrivacidade, type PoliticaPrivacidade } from '../services/privacidadeService';
-import { imageUrl, produtoImagemUrl } from '../utils/imageUrl';
+import { imageUrl, produtoImagemUrl, marcaImagemUrl, departamentoImagemUrl } from '../utils/imageUrl';
 import { resizeImage } from '../utils/resizeImage';
 import { formatEstoque } from '../utils/formatEstoque';
 import { getSlug } from '../services/tenantSetup';
 import { buscarCEP } from '../utils/buscarCEP';
 import { copiarTexto } from '../utils/clipboard';
-
-function marcaImagemUrl(marca: { id: number; imagemUrl?: string | null; imagemContentType?: string | null } | null | undefined): string | undefined {
-  if (!marca) return undefined;
-  if (marca.imagemContentType && marca.id) return marcaService.getImagemUrl(marca.id);
-  if (marca.imagemUrl) return imageUrl(marca.imagemUrl);
-  return undefined;
-}
-
-function fotoDepartamento(d: Departamento): string | undefined {
-  if (!d) return undefined;
-  if (d.fotoUrl) return imageUrl(d.fotoUrl);
-  if (d.id) return departamentoService.getImagemUrl(d.id);
-  return undefined;
-}
 
 interface ProdutoAgrupado {
   marca: Marca | null;
@@ -1316,8 +1302,8 @@ function DepartamentosList({ departamentos, onNovo, onEditar, onSalvo }: {
       {departamentos.map(d => (
         <div key={d.id} className="bg-white rounded-xl border border-gray-100 p-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            {fotoDepartamento(d) ? (
-              <img src={fotoDepartamento(d)} alt={d.nome} className="h-10 w-14 rounded-lg object-cover" onError={e => { e.currentTarget.style.display = 'none'; }} />
+            {departamentoImagemUrl(d) ? (
+              <img src={departamentoImagemUrl(d)} alt={d.nome} className="h-10 w-14 rounded-lg object-cover" onError={e => { e.currentTarget.style.display = 'none'; }} />
             ) : (
               <div className="h-10 w-14 rounded-lg bg-gray-100 flex items-center justify-center text-xs font-bold text-gray-400">{d.nome.charAt(0)}</div>
             )}
@@ -1422,7 +1408,7 @@ function DepartamentoForm({ departamento, onClose, onSalvo }: {
               </div>
               <input value={form.fotoUrl ?? ''} onChange={e => setForm({ ...form, fotoUrl: e.target.value || null })} className="flex-1 border border-gray-300 rounded-lg p-2.5 outline-none focus:border-primary text-sm" placeholder="Ou cole uma URL da imagem" />
             </div>
-            {(previewUrl || (form.id && form.fotoUrl)) && <img src={previewUrl ?? fotoDepartamento({ ...form, id: form.id } as Departamento)} alt="Preview" className="h-16 mt-2 object-contain border rounded-lg" />}
+            {(previewUrl || (form.id && form.fotoUrl)) && <img src={previewUrl ?? departamentoImagemUrl({ ...form, id: form.id } as any)} alt="Preview" className="h-16 mt-2 object-contain border rounded-lg" />}
           </div>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={form.ativo ?? true} onChange={e => setForm({ ...form, ativo: e.target.checked })} className="rounded" />
@@ -1508,7 +1494,7 @@ function MarcaForm({ marca, onClose, onSalvo }: {
             </div>
             <p className="text-[11px] text-gray-400 mt-1 italic">A logo deve conter o nome da marca. O nome da marca não será exibido como texto.</p>
             {previewUrl && <img src={previewUrl} alt="Preview" className="h-12 mt-2 object-contain border rounded-lg" />}
-            {!previewUrl && marca.id && marca.imagemContentType && <img src={marcaService.getImagemUrl(marca.id)} alt="Preview" className="h-12 mt-2 object-contain border rounded-lg" />}
+            {!previewUrl && marca.id && marca.imagemContentType && <img src={marcaImagemUrl(marca)} alt="Preview" className="h-12 mt-2 object-contain border rounded-lg" />}
           </div>
         </div>
         <div className="flex gap-3 justify-end mt-6">
