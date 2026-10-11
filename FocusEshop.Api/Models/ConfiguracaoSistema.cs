@@ -121,12 +121,6 @@ namespace FocusEshop.Api.Models
         public bool PagamentoCartaoAtivo { get; set; } = false;
 
         /// <summary>
-        /// Access Token do Mercado Pago (criptografado no banco).
-        /// Cada empresa tem o seu. Null = usa fallback do .env (MP_ACCESS_TOKEN).
-        /// </summary>
-        public string? MercadoPagoAccessToken { get; set; }
-
-        /// <summary>
         /// Public Key do Mercado Pago, para o formulário de cartão montar no
         /// navegador.
         ///

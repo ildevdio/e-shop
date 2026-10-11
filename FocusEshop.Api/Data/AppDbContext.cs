@@ -74,7 +74,6 @@ namespace FocusEshop.Api.Data
 
         public DbSet<Banner> Banners { get; set; }
 
-        public DbSet<PoliticaPrivacidade> PoliticasPrivacidade { get; set; }
         public DbSet<Consentimento> Consentimentos { get; set; }
         public DbSet<SolicitacaoTitular> SolicitacoesTitular { get; set; }
 
@@ -189,7 +188,6 @@ namespace FocusEshop.Api.Data
             // contexto ao dono logo em seguida.
             modelBuilder.Entity<PagamentoTentativa>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
 
-            modelBuilder.Entity<PoliticaPrivacidade>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<Consentimento>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<SolicitacaoTitular>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
 

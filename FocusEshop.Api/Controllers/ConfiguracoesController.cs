@@ -261,16 +261,6 @@ namespace FocusEshop.Api.Controllers
                 config.MercadoPagoPublicKey = chave.Length > 0 ? chave : null;
             }
 
-            if (dto.MercadoPagoAccessToken != null)
-            {
-                var token = dto.MercadoPagoAccessToken.Trim();
-                if (token.Length > 500)
-                    return BadRequest(new { message = "Access Token de pagamento muito longo." });
-
-                // String vazia limpa o token da empresa (volta a usar fallback do .env)
-                config.MercadoPagoAccessToken = token.Length > 0 ? token : null;
-            }
-
             await _context.SaveChangesAsync();
 
             return Ok(await ConfigDto(config));
@@ -1010,11 +1000,9 @@ namespace FocusEshop.Api.Controllers
                 // qual chave montar o formulário. Nenhum é segredo: a chave é
                 // pública por definição e a disponibilidade diz só se existe
                 // credencial no servidor. O Access Token - o que cobra - não
-                // passa por este método em hipótese nenhuma.
+                // passa por este método em hipótese nenhuma (fica só no .env).
                 pagamentoCartaoAtivo = config.PagamentoCartaoAtivo,
                 mercadoPagoPublicKey = config.MercadoPagoPublicKey,
-                // Access Token só para sessão autenticada (é segredo, como SMTP)
-                mercadoPagoAccessToken = incluirSegredos ? config.MercadoPagoAccessToken : null,
                 cartaoDisponivel = CredencialPagamento.Disponivel
             };
         }
