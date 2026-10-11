@@ -502,6 +502,10 @@ namespace FocusEshop.Api.DTOs
         // html | escpos | zpl. Nulo = não mexer.
         public string? ImpressaoFormatoPadrao { get; set; }
 
+        // Frete "ida e volta" (entrega + coleta/retorno). true = cobra ida+volta
+        // e registra TipoRota = "IdaEVolta" no pedido. Nulo = não mexer.
+        public bool? FreteIdaEVoltaAtivo { get; set; }
+
         // Pagamento por cartão na vitrine. true/false = ligar/desligar a
         // oferta. Nulo = não mexer (mesmo acordo dos campos de etiqueta).
         public bool? PagamentoCartaoAtivo { get; set; }

@@ -244,6 +244,10 @@ namespace FocusEshop.Api.Controllers
                 config.ImpressaoFormatoPadrao = formato.Length > 0 ? formato : config.ImpressaoFormatoPadrao;
             }
 
+            // Frete ida e volta. O interruptor é bool?: nulo não mexe.
+            if (dto.FreteIdaEVoltaAtivo.HasValue)
+                config.FreteIdaEVoltaAtivo = dto.FreteIdaEVoltaAtivo.Value;
+
             // Pagamento por cartão. O interruptor é bool?: nulo não mexe, como
             // nos campos de etiqueta, porque esta mesma ação recebe o salvamento
             // do tema e ele não sabe nada sobre cartão.
@@ -994,6 +998,9 @@ namespace FocusEshop.Api.Controllers
                 impressoraExpedicao = incluirSegredos ? config.ImpressoraExpedicao : null,
                 impressoraProduto = incluirSegredos ? config.ImpressoraProduto : null,
                 impressaoFormatoPadrao = config.ImpressaoFormatoPadrao,
+
+                // Frete ida e volta - a vitrine precisa saber para calcular o frete
+                freteIdaEVoltaAtivo = config.FreteIdaEVoltaAtivo,
 
                 // Pagamento por cartão. Os três saem também sem sessão, porque
                 // é a vitrine que precisa saber se pode oferecer cartão e com

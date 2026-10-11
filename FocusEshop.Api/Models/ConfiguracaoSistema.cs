@@ -110,6 +110,13 @@ namespace FocusEshop.Api.Models
         public string? ImpressaoFormatoPadrao { get; set; } = "html";
 
         /// <summary>
+        /// Se a loja oferece frete "ida e volta" (entrega + coleta/retorno).
+        /// Quando ativo, o frete é cobrado em dobro (ida + volta) e o pedido
+        /// registra TipoRota = "IdaEVolta". É decisão da operação, não do cliente.
+        /// </summary>
+        public bool FreteIdaEVoltaAtivo { get; set; } = false;
+
+        /// <summary>
         /// Oferece cartão de crédito/débito no checkout da vitrine.
         ///
         /// A chave é o desejo da loja; a capacidade é outra coisa e vem de

@@ -373,7 +373,7 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
   const salvarConfig = useSistemaStore((state) => state.salvar);
   const salvarFaixasFrete = useSistemaStore((state) => state.salvarFaixasFrete);
   const salvarRegioesFrete = useSistemaStore((state) => state.salvarRegioesFrete);
-  const [formEmpresa, setFormEmpresa] = useState({ nomeEmpresa: '', cnpj: '', slogan: '', endereco: '', cep: '', logradouro: '', numero: '', bairro: '', cidade: '', estado: '', logoUrl: '', telefone: '', videoUrl: '', tituloHero: '', subtextoHero: '', exibirNomeAbaixoLogo: true, logoEhLogotipo: false, tipoMenu: 'dock', tipoCarrinho: 'pagina', linksBio: '', redirecionamentos: '', heroImagemTipo: 'produto', mascoteUrl: '', freteAtivo: false });
+  const [formEmpresa, setFormEmpresa] = useState({ nomeEmpresa: '', cnpj: '', slogan: '', endereco: '', cep: '', logradouro: '', numero: '', bairro: '', cidade: '', estado: '', logoUrl: '', telefone: '', videoUrl: '', tituloHero: '', subtextoHero: '', exibirNomeAbaixoLogo: true, logoEhLogotipo: false, tipoMenu: 'dock', tipoCarrinho: 'pagina', linksBio: '', redirecionamentos: '', heroImagemTipo: 'produto', mascoteUrl: '', freteAtivo: false, freteIdaEVoltaAtivo: false });
   const [linktreeAparencia, setLinktreeAparencia] = useState<LinktreeAparencia>(LINKTREE_APARENCIA_PADRAO);
   const [faixasFrete, setFaixasFrete] = useState<FaixaFrete[]>([]);
   const [regioesFrete, setRegioesFrete] = useState<RegiaoFrete[]>([]);
@@ -443,6 +443,7 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
         heroImagemTipo: configSistema.heroImagemTipo || 'produto',
         mascoteUrl: configSistema.mascoteUrl || '',
         freteAtivo: configSistema.freteAtivo ?? false,
+      freteIdaEVoltaAtivo: configSistema.freteIdaEVoltaAtivo ?? false,
       });
       setFaixasFrete(configSistema.faixasFrete ?? []);
       setRegioesFrete(configSistema.regioesFrete ?? []);
@@ -726,6 +727,7 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
       heroImagemTipo: formEmpresa.heroImagemTipo,
       mascoteUrl: formEmpresa.mascoteUrl,
       freteAtivo: formEmpresa.freteAtivo,
+      freteIdaEVoltaAtivo: formEmpresa.freteIdaEVoltaAtivo,
       ...smtpForm,
       ...carrinhoForm,
       ...fluxoOperacional,
@@ -1271,6 +1273,16 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
                   </div>
                   <input type="checkbox" checked={formEmpresa.freteAtivo} onChange={e => setFormEmpresa({ ...formEmpresa, freteAtivo: e.target.checked })} className="h-5 w-5 accent-primary" />
                 </label>
+
+                {formEmpresa.freteAtivo && (
+                  <label className="ml-8 mt-3 flex items-center justify-between bg-white border border-gray-200 rounded-xl px-4 py-3 cursor-pointer">
+                    <div>
+                      <div className="text-sm font-medium text-gray-900">Frete ida e volta (entrega + coleta/retorno)</div>
+                      <div className="text-xs text-gray-500">Cobra frete em dobro (ida + volta). O pedido registra TipoRota = "IdaEVolta". É decisão da operação, não do cliente.</div>
+                    </div>
+                    <input type="checkbox" checked={formEmpresa.freteIdaEVoltaAtivo} onChange={e => setFormEmpresa({ ...formEmpresa, freteIdaEVoltaAtivo: e.target.checked })} className="h-5 w-5 accent-primary" />
+                  </label>
+                )}
 
                 {formEmpresa.freteAtivo && (
                   <div className="mt-4 space-y-2">

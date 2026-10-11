@@ -743,7 +743,8 @@ export default function Tabela() {
   const [abrirExclusao, setAbrirExclusao] = useState<number | null>(null);
   const [solicitante, setSolicitante] = useState({ nome: '', telefone: '', cpfCnpj: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', estado: '' });
   const [tipoEntrega, setTipoEntrega] = useState<'Entrega' | 'Retirada'>('Entrega');
-  const [tipoRota, setTipoRota] = useState<TipoRota>('Ida');
+  // tipoRota agora vem da config da loja (freteIdaEVoltaAtivo), não é escolha do cliente
+  const tipoRota = config.freteIdaEVoltaAtivo && tipoEntrega === 'Entrega' ? 'IdaEVolta' : 'Ida';
   const [pagamento, setPagamento] = useState('');
 
   /**
@@ -1509,6 +1510,15 @@ const salvarCarrinhoRef = useRef<number | null>(null);
     if (carrinho.size === 0) {
       setCotacao(null);
       setFreteBloqueado(false);
+      return;
+    }
+    // Só tenta cotar se tiver CEP válido (8 dígitos) ou se for retirada
+    const cepLimpo = solicitante.cep.replace(/\D/g, '');
+    if (tipoEntrega === 'Entrega' && cepLimpo.length !== 8) {
+      setCotacao(null);
+      setFreteBloqueado(false);
+      setErroCotacao('');
+      setCarregandoCotacao(false);
       return;
     }
     setCarregandoCotacao(true);
