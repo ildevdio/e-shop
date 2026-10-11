@@ -8,6 +8,7 @@ import { bannerService, type Banner } from '../services/bannerService';
 import { categoriaService } from '../services/categoriaService';
 import { departamentoService, type Departamento } from '../services/departamentoService';
 import { pedidoService, type Pedido, type Cotacao, type TipoRota } from '../services/pedidoService';
+import { cobrar } from '../services/pagamentoService';
 import { clienteService, type Cliente } from '../services/clienteService';
 import { carrinhoService } from '../services/carrinhoService';
 import { imageUrl, produtoImagemUrl, midiaUrl, marcaImagemUrl } from '../utils/imageUrl';
@@ -637,8 +638,8 @@ function FaixaMarca({ marca, total }: { marca: Marca | null; total: number }) {
     <div className="relative flex items-center justify-between gap-4 px-5 sm:px-8 py-5 rounded-2xl border-2 border-ecom-strong overflow-hidden shadow-sm" style={{ backgroundColor: bandBg }}>
       <div className={`flex items-center gap-4 min-w-0 ${bandClara ? 'text-ecom-text' : 'text-white'}`}>
         <div className="flex items-center justify-center shrink-0">
-          {logoMarca ? (
-            <img src={logoMarca} alt={marca.nome} className="h-16 sm:h-20 w-auto object-contain" />
+          {marcaImagemUrl(marca) ? (
+            <img src={marcaImagemUrl(marca)} alt={marca.nome} className="h-16 sm:h-20 w-auto object-contain" />
           ) : (
             <span className={`font-heading font-bold text-2xl ${bandClara ? 'text-ecom-text' : 'text-white'}`}>{marca.nome?.[0] ?? 'M'}</span>
           )}
@@ -1361,6 +1362,16 @@ const salvarCarrinhoRef = useRef<number | null>(null);
     });
     setEnviando(false);
     if (!pedido) return;
+
+    // Se for cartão, abre o overlay de pagamento em vez de mostrar sucesso
+    const ehCartao = pagamento === 'Cartão de Crédito' || pagamento === 'Cartão de Débito';
+    if (ehCartao) {
+      setPedidoCartao(pedido);
+      setEtapaCartao('form');
+      setErroCartao(null);
+      return;
+    }
+
     setPedidoCriado(true);
     setSolicitante(solicitanteDeCliente(clienteAcesso));
     setTipoEntrega('Entrega');
@@ -1376,11 +1387,124 @@ const salvarCarrinhoRef = useRef<number | null>(null);
     if (cpfAcessado) carrinhoService.limparCarrinho(cpfAcessado);
   };
 
+  // --- Pagamento com cartão (overlay) ---
+
+  /** Carrega o SDK do Mercado Pago (js/v2) sob demanda. */
+  const carregarSdkCartao = async (): Promise<void> => {
+    if (typeof window !== 'undefined' && (window as unknown as { MercadoPago?: unknown }).MercadoPago) return;
+    await new Promise<void>((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://sdk.mercadopago.com/js/v2';
+      script.async = true;
+      script.onload = () => resolve();
+      script.onerror = () => {
+        script.remove();
+        reject(new Error('Não foi possível carregar o provedor de pagamento.'));
+      };
+      document.head.appendChild(script);
+    });
+  };
+
+  /** Fecha a etapa de cartão sem cobrar (voltar / pagar depois). */
+  const fecharEtapaCartao = () => {
+    setEtapaCartao(null);
+    setPedidoCartao(null);
+    setErroCartao(null);
+    setFalhaSdkCartao(false);
+    setPedidoCriado(true); // mostra tela de sucesso com aviso de "pagar depois"
+  };
+
+  /** Envia o token do MP para o servidor cobrar. */
+  const cobrarCartao = async (dados: { token: string; installments?: number; payment_method_id?: string; issuer_id?: string }) => {
+    if (!pedidoCartao) return;
+    setCobrandoCartao(true);
+    setErroCartao(null);
+    const parcelas = Number(dados.installments);
+    const r = await cobrar(pedidoCartao.id, {
+      tokenCartao: dados.token,
+      formaProvedor: dados.payment_method_id,
+      parcelas: Number.isFinite(parcelas) && parcelas > 0 ? parcelas : undefined,
+    });
+    setCobrandoCartao(false);
+    if (r.ok) {
+      setEtapaCartao(null);
+      setPedidoCartao(null);
+      setPedidoCriado(true); // sucesso
+      return;
+    }
+    setErroCartao(r.mensagem);
+  };
+
   /**
-   * Pede os totais ao servidor sempre que o pedido muda. É esta resposta que a
-   * tela usa para mostrar valores e que o servidor usa para cobrar — por isso não
-   * pode haver dois cálculos diferentes.
+   * Efeito que monta o formulário do cartão (MP.js CardForm) quando a etapa abre.
+   * O SDK substitui os inputs por iframes hospedados pelo provedor.
    */
+  useEffect(() => {
+    if (etapaCartao !== 'form' || !pedidoCartao || !cartaoOferecido) return;
+
+    let cancelado = false;
+    let formulario: unknown = null;
+
+    const montar = async () => {
+      try {
+        await carregarSdkCartao();
+        if (cancelado) return;
+        const Sdk = (window as unknown as { MercadoPago?: new (key: string, options?: { locale?: string }) => unknown }).MercadoPago;
+        if (!Sdk) throw new Error('SDK não disponível');
+
+        const mp = new Sdk(config.mercadoPagoPublicKey, { locale: 'pt-BR' });
+        // @ts-expect-error — tipagem dinâmica do MP.js v2
+        formulario = mp.cardForm({
+          amount: pedidoCartao.valorFinal.toFixed(2),
+          autoMount: true,
+          form: {
+            id: 'form-cartao',
+            cardholderName: { id: 'cartao-titular', placeholder: 'Nome impresso no cartão' },
+            cardholderEmail: { id: 'cartao-email', placeholder: 'E-mail para o comprovante' },
+            cardNumber: { id: 'cartao-numero', placeholder: 'Número do cartão' },
+            cardExpiration: { id: 'cartao-validade', placeholder: 'MM/AA' },
+            securityCode: { id: 'cartao-cvv', placeholder: 'CVV' },
+            installments: { id: 'cartao-parcelas', placeholder: 'Parcelas' },
+            identificationType: { id: 'cartao-tipo-documento', placeholder: 'CPF/CNPJ' },
+            identificationNumber: { id: 'cartao-documento', placeholder: 'Número do documento' },
+          },
+          callbacks: {
+            onSubmit: (evento: { preventDefault: () => void }) => {
+              evento.preventDefault();
+              // @ts-expect-error — API do MP.js
+              const formData = formulario?.getCardFormData?.();
+              if (!formData?.token) {
+                setErroCartao('Confira os dados do cartão e tente novamente.');
+                return;
+              }
+              void cobrarCartao(formData);
+            },
+            onReady: () => { if (!cancelado) setCarregandoSdkCartao(false); },
+            onError: (erros: Array<{ message?: string }>) => {
+              if (cancelado) return;
+              const primeiro = Array.isArray(erros) ? erros[0] : undefined;
+              setErroCartao(primeiro?.message || 'Não foi possível ler os dados do cartão.');
+            },
+          },
+        });
+
+        if (!cancelado) setCarregandoSdkCartao(false);
+      } catch {
+        if (cancelado) return;
+        setCarregandoSdkCartao(false);
+        setFalhaSdkCartao(true);
+      }
+    };
+
+    void montar();
+
+    return () => {
+      cancelado = true;
+      try { (formulario as { destroy?: () => void })?.destroy?.(); } catch { /* SDK já descarregado */ }
+    };
+    // `tentativaSdkCartao` força remontagem ao clicar "tentar de novo"
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [etapaCartao, pedidoCartao, cartaoOferecido, config.mercadoPagoPublicKey, tentativaSdkCartao]);
   const recotar = useCallback(async () => {
     if (carrinho.size === 0) {
       setCotacao(null);
@@ -2033,6 +2157,112 @@ const salvarCarrinhoRef = useRef<number | null>(null);
             </button>
             <h1 className="font-heading text-2xl text-ecom-text">Seu Pedido</h1>
           </div>
+          {/* Overlay de pagamento com cartão — abre após criar o pedido, antes do sucesso */}
+          {etapaCartao === 'form' && pedidoCartao && (
+            <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+              <div className="bg-ecom-surface p-6 rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto">
+                <div className="flex items-start justify-between gap-4 mb-4">
+                  <div>
+                    <h2 className="text-lg font-bold text-ecom-text">Pagamento com cartão</h2>
+                    <p className="text-xs text-ecom-muted mt-1">
+                      Pedido <strong>{pedidoCartao.numero || `#${pedidoCartao.id}`}</strong> · R$ {pedidoCartao.valorFinal.toFixed(2)}
+                    </p>
+                  </div>
+                </div>
+
+                {erroCartao && (
+                  <p className="mb-4 text-xs rounded-xl bg-red-500/10 border border-red-500/40 text-red-400 p-3">{erroCartao}</p>
+                )}
+
+                {falhaSdkCartao ? (
+                  <div className="rounded-xl border border-ecom-border p-4">
+                    <p className="text-sm text-ecom-text">
+                      Não conseguimos carregar o formulário do cartão. Isso costuma ser conexão ou bloqueio de extensão do navegador.
+                    </p>
+                    <button
+                      onClick={() => { setErroCartao(null); setTentativaSdkCartao(n => n + 1); }}
+                      className="mt-3 w-full py-3 rounded-xl text-sm font-bold border border-ecom-border text-ecom-text hover:bg-ecom-card transition-colors"
+                    >
+                      Tentar carregar de novo
+                    </button>
+                  </div>
+                ) : (
+                  <form
+                    id="form-cartao"
+                    className="space-y-3"
+                    onSubmit={e => e.preventDefault()}
+                  >
+                    <div>
+                      <label htmlFor="cartao-numero" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">Número do cartão</label>
+                      <input id="cartao-numero" type="text" inputMode="numeric" autoComplete="cc-number" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="cartao-validade" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">Validade</label>
+                        <input id="cartao-validade" type="text" placeholder="MM/AA" autoComplete="cc-exp" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text" />
+                      </div>
+                      <div>
+                        <label htmlFor="cartao-cvv" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">CVV</label>
+                        <input id="cartao-cvv" type="text" inputMode="numeric" autoComplete="cc-csc" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text" />
+                      </div>
+                    </div>
+                    <div>
+                      <label htmlFor="cartao-titular" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">Nome impresso no cartão</label>
+                      <input id="cartao-titular" type="text" autoComplete="cc-name" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text" />
+                    </div>
+                    <div>
+                      <label htmlFor="cartao-email" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">E-mail para o comprovante</label>
+                      <input id="cartao-email" type="email" autoComplete="email" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="cartao-tipo-documento" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">Documento</label>
+                        <select id="cartao-tipo-documento" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text">
+                          <option value="">—</option>
+                          <option value="CPF">CPF</option>
+                          <option value="CNPJ">CNPJ</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="cartao-documento" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">Número</label>
+                        <input id="cartao-documento" type="text" inputMode="numeric" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text" />
+                      </div>
+                    </div>
+                    <div>
+                      <label htmlFor="cartao-parcelas" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">Parcelas</label>
+                      <select id="cartao-parcelas" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text">
+                        <option value="">—</option>
+                      </select>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={carregandoSdkCartao || cobrandoCartao}
+                      className={`w-full py-3 rounded-xl font-bold text-sm transition-colors ${carregandoSdkCartao || cobrandoCartao ? 'bg-ecom-card text-ecom-muted border border-ecom-border cursor-wait' : 'bg-primary text-primary-foreground hover:bg-primary/90'}`}
+                    >
+                      {cobrandoCartao ? 'Cobrando...' : carregandoSdkCartao ? 'Carregando...' : `Pagar R$ ${pedidoCartao.valorFinal.toFixed(2)}`}
+                    </button>
+                  </form>
+                )}
+
+                <p className="text-[11px] text-ecom-muted mt-3">
+                  Seus dados do cartão são preenchidos dentro do provedor, em campos que não pertencem a esta loja. Nós recebemos apenas a autorização da compra.
+                </p>
+
+                <button
+                  onClick={fecharEtapaCartao}
+                  disabled={cobrandoCartao}
+                  className="w-full mt-2 py-2 text-xs font-semibold text-ecom-muted hover:text-ecom-text transition-colors"
+                >
+                  Pagar depois
+                </button>
+                <p className="text-[11px] text-ecom-muted mt-1 text-center">
+                  O pedido fica aguardando pagamento. Se não for pago em até 24 horas, ele é cancelado sozinho.
+                </p>
+              </div>
+            </div>
+          )}
+
           <div className="max-w-6xl mx-auto w-full px-4 py-6 flex-1 min-h-0">
             {pedidoCriado ? (
               <div className="text-center py-16">

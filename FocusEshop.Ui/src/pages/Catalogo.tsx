@@ -10,7 +10,7 @@ import { subCategoriaService, type SubCategoria } from '../services/subCategoria
 import { marcaService } from '../services/marcaService';
 import { pedidoService, type Cotacao } from '../services/pedidoService';
 import { registrarConsentimento, getPoliticaPrivacidade, type PoliticaPrivacidade } from '../services/privacidadeService';
-import { imageUrl, produtoImagemUrl, marcaImagemUrl, departamentoImagemUrl } from '../utils/imageUrl';
+import { produtoImagemUrl, marcaImagemUrl, departamentoImagemUrl } from '../utils/imageUrl';
 import { resizeImage } from '../utils/resizeImage';
 import { formatEstoque } from '../utils/formatEstoque';
 import { getSlug } from '../services/tenantSetup';
