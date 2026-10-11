@@ -2,110 +2,155 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using FocusEshop.Api.Data;
+using FocusEshop.Api.Services;
 
 namespace FocusEshop.Api.Services.Pagamentos
 {
     /// <summary>
-    /// Fala com o Mercado Pago pela API REST, sem SDK adicional: o projeto já
-    /// usa <c>IHttpClientFactory</c> para o CEP e para o Google Maps, e mais
-    /// uma dependência de pagamento não compraria nada aqui.
+    /// Fala com o Mercado Pago pela API Orders (nova), sem SDK adicional.
     ///
-    /// Credencial em <c>MP_ACCESS_TOKEN</c> (o mesmo <c>.env</c> que já traz
-    /// JWT_KEY e MASTER_PASSWORD), lida por <see cref="CredencialPagamento"/>. Sem ela, <see cref="Configurado"/> é false,
-    /// nada é cobrado e a vitrine avisa que cartão não está disponível.
+    /// Fluxo Orders API:
+    /// 1. POST /v1/orders           -> cria ordem (retorna order_id)
+    /// 2. POST /v1/orders/{id}/payments -> cria pagamento na ordem (usa token do Bricks)
+    /// 3. GET  /v1/orders/{id}      -> consulta status da ordem (inclui pagamentos)
     ///
-    /// O corpo da requisição contém o token do cartão - por isso este arquivo
-    /// não loga corpo de requisição em lugar nenhum.
+    /// Credencial: cada empresa pode ter seu Access Token em ConfiguracaoSistema.MercadoPagoAccessToken.
+    /// Fallback: variável de ambiente MP_ACCESS_TOKEN (para a empresa Focus/demo).
     /// </summary>
     public class MercadoPagoGateway : IPagamentoGateway
     {
         public const string NomeClienteHttp = "mercadopago";
 
         /// <summary>
-        /// Endereço completo de propósito: o gateway não depende de o client
-        /// registrado no contêiner ter BaseAddress - se alguém trocar o
-        /// registro por acidente, o pior que acontece é timeout, não uma
-        /// requisição para lugar errado.
+        /// Endereço base da API Mercado Pago.
         /// </summary>
         private static readonly Uri Origem = new("https://api.mercadopago.com/");
 
         private readonly IHttpClientFactory _http;
         private readonly ILogger<MercadoPagoGateway> _logger;
-        private readonly string? _accessToken;
+        private readonly AppDbContext _db;
+        private readonly ITenantContext _tenant;
 
-        public MercadoPagoGateway(IHttpClientFactory http, ILogger<MercadoPagoGateway> logger)
+        public MercadoPagoGateway(IHttpClientFactory http, ILogger<MercadoPagoGateway> logger, AppDbContext db, ITenantContext tenant)
         {
             _http = http;
             _logger = logger;
-            // Captura na construção: o token não pode mudar no meio de uma
-            // chamada. A leitura da variável é uma só no projeto
-            // (CredencialPagamento), a mesma que responde cartaoDisponivel
-            // para a vitrine.
-            _accessToken = CredencialPagamento.AccessToken;
+            _db = db;
+            _tenant = tenant;
         }
 
         public string Provedor => "mercadopago";
 
-        public bool Configurado => !string.IsNullOrWhiteSpace(_accessToken);
+        public bool Configurado => !string.IsNullOrWhiteSpace(ObterAccessToken());
+
+        private string? ObterAccessToken()
+        {
+            // 1) Tenta buscar token da empresa atual (tenant resolvido)
+            if (_tenant.EmpresaId > 0)
+            {
+                var config = _db.ConfiguracoesSistema
+                    .AsNoTracking()
+                    .IgnoreQueryFilters()
+                    .FirstOrDefault(c => c.Id == _tenant.EmpresaId);
+
+                if (config != null && !string.IsNullOrWhiteSpace(config.MercadoPagoAccessToken))
+                    return config.MercadoPagoAccessToken;
+            }
+
+            // 2) Fallback: variável de ambiente (empresa Focus / demo)
+            return CredencialPagamento.AccessToken;
+        }
 
         public async Task<RespostaGateway> CriarPagamentoAsync(ComandoPagamento comando, CancellationToken ct = default)
         {
+            var accessToken = ObterAccessToken();
             if (!Configurado)
-                return RespostaGateway.Falha("MP_ACCESS_TOKEN não configurado no servidor.");
+                return RespostaGateway.Falha("Access Token do Mercado Pago não configurado para esta empresa.");
 
             if (string.IsNullOrWhiteSpace(comando.TokenCartao))
                 return RespostaGateway.Falha("Token do cartão ausente.");
 
-            var corpo = new CorpoPagamento
-            {
-                Valor = comando.Valor,
-                Token = comando.TokenCartao,
-                // Mesma referência em toda tentativa do mesmo pedido: o provedor
-                // usa isso para detectar cobrança duplicada.
-                Referencia = $"pedido-{comando.PedidoId}/tentativa-{comando.TentativaId}",
-                Descricao = $"Pedido #{comando.PedidoId}",
-                Parcelas = 1,
-                MetodoProvedor = comando.MetodoProvedor,
-                Pagador = MontarPagador(comando),
-            };
-
-            using var req = new HttpRequestMessage(HttpMethod.Post, new Uri(Origem, "v1/payments"));
-            // Repetição do mesmo clique não vira segunda cobrança: o provedor
-            // responde a mesma tentativa em vez de criar outra.
-            req.Headers.Add("X-Idempotency-Key", $"pedido-{comando.PedidoId}/tentativa-{comando.TentativaId}");
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _accessToken);
-            req.Content = JsonContent.Create(corpo, options: Opcoes);
+            var idempotencyKey = $"pedido-{comando.PedidoId}/tentativa-{comando.TentativaId}";
 
             try
             {
                 var cliente = _http.CreateClient(NomeClienteHttp);
-                using var resp = await cliente.SendAsync(req, ct);
-                var texto = await resp.Content.ReadAsStringAsync(ct);
 
-                if (!resp.IsSuccessStatusCode)
+                // --- 1) Cria a Order ---
+                var orderBody = new
                 {
-                    // HTTP 4xx/5xx aqui não é recusa de cartão: recusa vem 201 com
-                    // status "rejected". É erro nosso ou do provedor, então a
-                    // tentativa fica pendente - não dá para afirmar que não cobrou.
-                    var descricao = ExtrairErro(texto) ?? $"HTTP {(int)resp.StatusCode} na criação do pagamento.";
-                    _logger.LogWarning("Mercado Pago recusou a requisição de pagamento do pedido {PedidoId}: {Erro}",
+                    type = "online",
+                    processing_mode = "automatic",
+                    external_reference = idempotencyKey,
+                    total_amount = comando.Valor,
+                    description = $"Pedido #{comando.PedidoId}",
+                    payer = MontarPagadorJson(comando),
+                };
+
+                using var orderReq = new HttpRequestMessage(HttpMethod.Post, new Uri(Origem, "v1/orders"));
+                orderReq.Headers.Add("X-Idempotency-Key", idempotencyKey);
+                orderReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+                orderReq.Content = JsonContent.Create(orderBody, options: Opcoes);
+
+                using var orderResp = await cliente.SendAsync(orderReq, ct);
+                var orderTexto = await orderResp.Content.ReadAsStringAsync(ct);
+
+                if (!orderResp.IsSuccessStatusCode)
+                {
+                    var descricao = ExtrairErro(orderTexto) ?? $"HTTP {(int)orderResp.StatusCode} ao criar ordem.";
+                    _logger.LogWarning("Mercado Pago recusou criação de ordem do pedido {PedidoId}: {Erro}",
                         comando.PedidoId, descricao);
                     return RespostaGateway.Falha(descricao);
                 }
 
-                var pagamento = LerResposta(texto);
-                if (pagamento == null)
-                    return RespostaGateway.Falha("Resposta inesperada do Mercado Pago.");
+                var ordem = JsonSerializer.Deserialize<RespostaOrdem>(orderTexto, Opcoes);
+                if (ordem?.Id == null)
+                    return RespostaGateway.Falha("Resposta inesperada ao criar ordem no Mercado Pago.");
 
+                var orderId = ordem.Id.Value.ToString();
+
+                // --- 2) Cria o Payment na Order ---
+                var paymentBody = new
+                {
+                    payment_method = new
+                    {
+                        id = "credit_card",
+                        token = comando.TokenCartao,
+                        installments = 1,
+                        payment_method_id = string.IsNullOrWhiteSpace(comando.MetodoProvedor) ? null : comando.MetodoProvedor,
+                    },
+                };
+
+                using var payReq = new HttpRequestMessage(HttpMethod.Post,
+                    new Uri(Origem, $"v1/orders/{Uri.EscapeDataString(orderId)}/payments"));
+                payReq.Headers.Add("X-Idempotency-Key", idempotencyKey + "-payment");
+                payReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+                payReq.Content = JsonContent.Create(paymentBody, options: Opcoes);
+
+                using var payResp = await cliente.SendAsync(payReq, ct);
+                var payTexto = await payResp.Content.ReadAsStringAsync(ct);
+
+                if (!payResp.IsSuccessStatusCode)
+                {
+                    var descricao = ExtrairErro(payTexto) ?? $"HTTP {(int)payResp.StatusCode} ao criar pagamento.";
+                    _logger.LogWarning("Mercado Pago recusou pagamento da ordem {OrderId} (pedido {PedidoId}): {Erro}",
+                        orderId, comando.PedidoId, descricao);
+                    return RespostaGateway.Falha(descricao);
+                }
+
+                var pagamento = LerRespostaPagamento(payTexto);
+                if (pagamento == null)
+                    return RespostaGateway.Falha("Resposta inesperada do Mercado Pago ao criar pagamento.");
+
+                // O ExternoId guardado é o order_id (para consultas futuras via GET /v1/orders/{id})
                 return new RespostaGateway
                 {
                     Sucesso = true,
-                    ExternoId = pagamento.Id?.ToString(),
+                    ExternoId = orderId,
                     StatusProvedor = pagamento.Status,
-                    // "Motivo" é o porquê de não ter passado. Aprovado não tem
-                    // porquê - gravar o detail do provedor aqui encheria a tela
-                    // do cliente com texto de sistema ("accredited").
                     Motivo = pagamento.Status == "rejected"
                         ? PagamentoCartao.MotivoLegivel(pagamento.StatusDetail, pagamento.Mensagem)
                         : null,
@@ -129,31 +174,46 @@ namespace FocusEshop.Api.Services.Pagamentos
 
         public async Task<RespostaGateway?> ConsultarPagamentoAsync(string externoId, CancellationToken ct = default)
         {
+            var accessToken = ObterAccessToken();
             if (!Configurado) return null;
 
             try
             {
                 var cliente = _http.CreateClient(NomeClienteHttp);
                 using var req = new HttpRequestMessage(HttpMethod.Get,
-                    new Uri(Origem, $"v1/payments/{Uri.EscapeDataString(externoId)}"));
-                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _accessToken);
+                    new Uri(Origem, $"v1/orders/{Uri.EscapeDataString(externoId)}"));
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
                 using var resp = await cliente.SendAsync(req, ct);
 
                 if (resp.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
                 if (!resp.IsSuccessStatusCode)
                 {
-                    _logger.LogWarning("Consulta de pagamento {Id} respondeu {Status}.", externoId, (int)resp.StatusCode);
+                    _logger.LogWarning("Consulta de ordem {Id} respondeu {Status}.", externoId, (int)resp.StatusCode);
                     return null;
                 }
 
                 var texto = await resp.Content.ReadAsStringAsync(ct);
-                var pagamento = LerResposta(texto);
-                if (pagamento == null) return null;
+                var ordem = JsonSerializer.Deserialize<RespostaOrdem>(texto, Opcoes);
+                if (ordem == null) return null;
+
+                // A ordem pode ter vários pagamentos; pega o último/principal
+                var pagamento = ordem.Payments?.FirstOrDefault();
+                if (pagamento == null)
+                {
+                    // Ordem criada mas sem pagamento ainda
+                    return new RespostaGateway
+                    {
+                        Sucesso = true,
+                        ExternoId = externoId,
+                        StatusProvedor = ordem.Status ?? "pending",
+                        Motivo = null,
+                    };
+                }
 
                 return new RespostaGateway
                 {
                     Sucesso = true,
-                    ExternoId = pagamento.Id?.ToString() ?? externoId,
+                    ExternoId = externoId,
                     StatusProvedor = pagamento.Status,
                     Motivo = pagamento.Status == "rejected"
                         ? PagamentoCartao.MotivoLegivel(pagamento.StatusDetail, pagamento.Mensagem)
@@ -166,35 +226,35 @@ namespace FocusEshop.Api.Services.Pagamentos
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Falha ao consultar pagamento {Id} no Mercado Pago.", externoId);
+                _logger.LogError(ex, "Falha ao consultar ordem {Id} no Mercado Pago.", externoId);
                 return null;
             }
         }
 
-        private static Pagador? MontarPagador(ComandoPagamento comando)
+        private static object? MontarPagadorJson(ComandoPagamento comando)
         {
             var documento = LimparDigitos(comando.DocumentoPagador);
-            Identificacao? identificacao = documento.Length switch
+            object? identificacao = documento.Length switch
             {
-                11 => new Identificacao { Tipo = "CPF", Numero = documento },
-                14 => new Identificacao { Tipo = "CNPJ", Numero = documento },
+                11 => new { type = "CPF", number = documento },
+                14 => new { type = "CNPJ", number = documento },
                 _ => null,
             };
 
             if (identificacao == null && string.IsNullOrWhiteSpace(comando.EmailPagador))
                 return null;
 
-            return new Pagador
+            return new
             {
-                Email = string.IsNullOrWhiteSpace(comando.EmailPagador) ? null : comando.EmailPagador,
-                Identificacao = identificacao,
+                email = string.IsNullOrWhiteSpace(comando.EmailPagador) ? null : comando.EmailPagador,
+                identification = identificacao,
             };
         }
 
         private static string LimparDigitos(string? documento)
             => new string((documento ?? "").Where(char.IsDigit).ToArray());
 
-        private static RespostaPagamento? LerResposta(string texto)
+        private static RespostaPagamento? LerRespostaPagamento(string texto)
             => JsonSerializer.Deserialize<RespostaPagamento>(texto, Opcoes);
 
         private static string? ExtrairErro(string texto)
@@ -202,7 +262,7 @@ namespace FocusEshop.Api.Services.Pagamentos
             try
             {
                 var erro = JsonSerializer.Deserialize<RespostaErro>(texto, Opcoes);
-                var causa = erro?.Causa?.FirstOrDefault()?.Description ?? erro?.Mensagem;
+                var causa = erro?.Cause?.FirstOrDefault()?.Description ?? erro?.Message;
                 return string.IsNullOrWhiteSpace(causa) ? null : causa;
             }
             catch (JsonException)
@@ -216,27 +276,13 @@ namespace FocusEshop.Api.Services.Pagamentos
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         };
 
-        private sealed class CorpoPagamento
-        {
-            [JsonPropertyName("transaction_amount")] public decimal Valor { get; init; }
-            [JsonPropertyName("token")] public string Token { get; init; } = string.Empty;
-            [JsonPropertyName("external_reference")] public string Referencia { get; init; } = string.Empty;
-            [JsonPropertyName("description")] public string Descricao { get; init; } = string.Empty;
-            [JsonPropertyName("installments")] public int Parcelas { get; init; }
-            [JsonPropertyName("payment_method_id")] public string? MetodoProvedor { get; init; }
-            [JsonPropertyName("payer")] public Pagador? Pagador { get; init; }
-        }
+        // --- DTOs para Orders API ---
 
-        private sealed class Pagador
+        private sealed class RespostaOrdem
         {
-            [JsonPropertyName("email")] public string? Email { get; init; }
-            [JsonPropertyName("identification")] public Identificacao? Identificacao { get; init; }
-        }
-
-        private sealed class Identificacao
-        {
-            [JsonPropertyName("type")] public string Tipo { get; init; } = string.Empty;
-            [JsonPropertyName("number")] public string Numero { get; init; } = string.Empty;
+            [JsonPropertyName("id")] public long? Id { get; init; }
+            [JsonPropertyName("status")] public string? Status { get; init; }
+            [JsonPropertyName("payments")] public List<RespostaPagamento>? Payments { get; init; }
         }
 
         private sealed class RespostaPagamento
@@ -249,8 +295,8 @@ namespace FocusEshop.Api.Services.Pagamentos
 
         private sealed class RespostaErro
         {
-            [JsonPropertyName("message")] public string? Mensagem { get; init; }
-            [JsonPropertyName("cause")] public List<CausaErro>? Causa { get; init; }
+            [JsonPropertyName("message")] public string? Message { get; init; }
+            [JsonPropertyName("cause")] public List<CausaErro>? Cause { get; init; }
         }
 
         private sealed class CausaErro

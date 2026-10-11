@@ -397,13 +397,12 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
     impressoraProduto: '',
     impressaoFormatoPadrao: 'html',
   });
-  // Formulário da sub-aba "Pagamentos". Só dois campos de propósito: o que
-  // decide se a loja pode receber cartão por um só lugar (o Access Token
-  // do servidor) não é editável aqui, e fingir que seria - num campo de
-  // senha, por exemplo - daria ao operador um controle que não faz efeito.
+  // Formulário da sub-aba "Pagamentos". O Access Token é sensível (como senha SMTP):
+  // só admin autenticado vê/edit. O servidor valida se tem credencial (fallback .env).
   const [pagamentoForm, setPagamentoForm] = useState({
     pagamentoCartaoAtivo: false,
     mercadoPagoPublicKey: '',
+    mercadoPagoAccessToken: '',
   });
   // Erros que o servidor devolveu ao recusar a página de links. A regra de
   // endereço mora no servidor de propósito — reescrevê-la aqui criaria duas
@@ -488,6 +487,7 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
       setPagamentoForm({
         pagamentoCartaoAtivo: configSistema.pagamentoCartaoAtivo === true,
         mercadoPagoPublicKey: configSistema.mercadoPagoPublicKey ?? '',
+        mercadoPagoAccessToken: configSistema.mercadoPagoAccessToken ?? '',
       });
     }
   }, [carregada, configSistema]);
@@ -743,6 +743,7 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
       // o que ela quer.
       pagamentoCartaoAtivo: pagamentoForm.pagamentoCartaoAtivo,
       mercadoPagoPublicKey: pagamentoForm.mercadoPagoPublicKey.trim(),
+      mercadoPagoAccessToken: pagamentoForm.mercadoPagoAccessToken.trim(),
     });
     if (ok) {
       await salvarFaixasFrete(faixasFrete.filter(f => f.ateKm > 0));
@@ -2048,6 +2049,27 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
                 </p>
               )}
             </div>
+
+            {/* Access Token - sensível, só admin vê */}
+            {cartaoDisponivel && (
+            <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100 mt-4">
+              <h3 className="font-semibold text-gray-800 mb-1 flex items-center gap-2"><KeyRound size={18} className="text-black" /> Access Token do Mercado Pago</h3>
+              <p className="text-xs text-gray-400 mb-4">Credencial de cobrança (privada). Cada empresa deve ter a sua. Deixe vazio para usar o fallback global do servidor (<code>MP_ACCESS_TOKEN</code> no .env). <strong>Só administradores veem este campo.</strong></p>
+
+              <label htmlFor="mp-access-token" className="block text-xs font-semibold text-gray-500 mb-1">Access Token (Mercado Pago)</label>
+              <input
+                id="mp-access-token"
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                value={pagamentoForm.mercadoPagoAccessToken}
+                onChange={e => setPagamentoForm({ ...pagamentoForm, mercadoPagoAccessToken: e.target.value })}
+                placeholder="APP_USR-... (deixe vazio para remover)"
+                className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white"
+              />
+              <p className="text-xs text-gray-400 mt-1">Painel do Mercado Pago → Desenvolvedores → Aplicação → Credenciais. A chave de produção é outra da de teste. Deixe vazio para apagar o token desta empresa (volta ao fallback global).</p>
+            </div>
+            )}
             </>
             )}
 

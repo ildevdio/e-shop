@@ -509,6 +509,10 @@ namespace FocusEshop.Api.DTOs
         // Public Key do provedor, para o navegador montar o formulário.
         // Nulo = não mexer. String vazia = apagar a chave gravada.
         public string? MercadoPagoPublicKey { get; set; }
+
+        // Access Token do Mercado Pago (criptografado no banco).
+        // Nulo = não mexer. String vazia = apagar o token gravado.
+        public string? MercadoPagoAccessToken { get; set; }
     }
 
     public class FaixaFreteDto
