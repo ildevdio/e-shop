@@ -74,6 +74,8 @@ export interface ConfiguracaoSistema {
   pagamentoCartaoAtivo: boolean;
   /** Public Key do provedor, para o navegador montar o formulário de cartão. */
   mercadoPagoPublicKey: string;
+  /** Se a loja oferece frete ida e volta (entrega + coleta/retorno). */
+  freteIdaEVoltaAtivo: boolean;
 }
 
 export const TIPOS_EMPRESA: Record<string, { nome: string; descricao: string }> = {
@@ -415,6 +417,7 @@ export const CONFIG_PADRAO: ConfiguracaoSistema = {
   impressaoFormatoPadrao: 'html',
   pagamentoCartaoAtivo: false,
   mercadoPagoPublicKey: '',
+  freteIdaEVoltaAtivo: false,
 };
 
 function luminancia(hex: string): number {
@@ -606,6 +609,7 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
           impressaoFormatoPadrao: data.impressaoFormatoPadrao || 'html',
           pagamentoCartaoAtivo: data.pagamentoCartaoAtivo === true,
           mercadoPagoPublicKey: data.mercadoPagoPublicKey ?? '',
+          freteIdaEVoltaAtivo: data.freteIdaEVoltaAtivo === true,
         };
         // Capacidade do servidor, não gosto da loja: fica fora de `config`
         // para não ser salvo de volta no PUT. Quem sabe se existe credencial
@@ -695,6 +699,7 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
           impressaoFormatoPadrao: config.impressaoFormatoPadrao,
           pagamentoCartaoAtivo: config.pagamentoCartaoAtivo,
           mercadoPagoPublicKey: config.mercadoPagoPublicKey,
+          freteIdaEVoltaAtivo: config.freteIdaEVoltaAtivo,
         }),
       });
       if (!resp.ok) return { ok: false, erros: await lerErros(resp) };
@@ -765,6 +770,7 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
         impressaoFormatoPadrao: data.impressaoFormatoPadrao || config.impressaoFormatoPadrao,
         pagamentoCartaoAtivo: data.pagamentoCartaoAtivo ?? config.pagamentoCartaoAtivo,
         mercadoPagoPublicKey: data.mercadoPagoPublicKey ?? config.mercadoPagoPublicKey,
+        freteIdaEVoltaAtivo: data.freteIdaEVoltaAtivo ?? config.freteIdaEVoltaAtivo,
       };
       set({ config: atualizada, cartaoDisponivel: data.cartaoDisponivel ?? get().cartaoDisponivel });
       salvarConfigLocal(atualizada);

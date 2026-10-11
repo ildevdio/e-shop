@@ -7,7 +7,7 @@ import { promocaoService, precoPromocional, pctDesconto, type PromocaoAtiva } fr
 import { bannerService, type Banner } from '../services/bannerService';
 import { categoriaService } from '../services/categoriaService';
 import { departamentoService, type Departamento } from '../services/departamentoService';
-import { pedidoService, type Pedido, type Cotacao, type TipoRota } from '../services/pedidoService';
+import { pedidoService, type Pedido, type Cotacao } from '../services/pedidoService';
 import { cobrar } from '../services/pagamentoService';
 import { clienteService, type Cliente } from '../services/clienteService';
 import { carrinhoService } from '../services/carrinhoService';
@@ -743,8 +743,6 @@ export default function Tabela() {
   const [abrirExclusao, setAbrirExclusao] = useState<number | null>(null);
   const [solicitante, setSolicitante] = useState({ nome: '', telefone: '', cpfCnpj: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', estado: '' });
   const [tipoEntrega, setTipoEntrega] = useState<'Entrega' | 'Retirada'>('Entrega');
-  // tipoRota agora vem da config da loja (freteIdaEVoltaAtivo), não é escolha do cliente
-  const tipoRota = config.freteIdaEVoltaAtivo && tipoEntrega === 'Entrega' ? 'IdaEVolta' : 'Ida';
   const [pagamento, setPagamento] = useState('');
 
   /**
@@ -843,6 +841,8 @@ const salvarCarrinhoRef = useRef<number | null>(null);
     config.pagamentoCartaoAtivo === true &&
     cartaoServidor === true &&
     (config.mercadoPagoPublicKey ?? '').trim().length > 0;
+  // tipoRota vem da config da loja (freteIdaEVoltaAtivo), não é escolha do cliente
+  const tipoRota = config.freteIdaEVoltaAtivo && tipoEntrega === 'Entrega' ? 'IdaEVolta' : 'Ida';
   const design = DESIGNS_ECOMMERCE[config.designEcommerce] ?? DESIGNS_ECOMMERCE.claro;
   const ds = design.estilos;
   const isWild = config.designEcommerce === 'wild';
@@ -1376,7 +1376,6 @@ const salvarCarrinhoRef = useRef<number | null>(null);
     setPedidoCriado(true);
     setSolicitante(solicitanteDeCliente(clienteAcesso));
     setTipoEntrega('Entrega');
-    setTipoRota('Ida');
     setPagamento('');
     setPrecisaTroco(false);
     setValorEntregue('');
@@ -2491,7 +2490,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                   </div>
 
                   {/* Ida e volta: só faz sentido quando há deslocamento até o cliente. */}
-                  {tipoEntrega === 'Entrega' && config.freteAtivo && (
+                  {tipoEntrega === 'Entrega' && config.freteAtivo && config.freteIdaEVoltaAtivo && (
                     <div>
                       <label className="text-sm font-bold block mb-2 text-ecom-text uppercase text-[11px] tracking-[0.15em]">
                         Rota
@@ -2499,17 +2498,17 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                       <div className="flex gap-3">
                         <button
                           type="button"
-                          onClick={() => setTipoRota('Ida')}
+                          disabled
                           aria-pressed={tipoRota === 'Ida'}
-                          className={`flex-1 py-3 text-sm font-bold transition-all border rounded-full ${tipoRota === 'Ida' ? primaryBorderActive : 'bg-ecom-card text-ecom-muted border-ecom-border hover:border-ecom-text'}`}
+                          className={`flex-1 py-3 text-sm font-bold transition-all border rounded-full ${tipoRota === 'Ida' ? primaryBorderActive : 'bg-ecom-card text-ecom-muted border-ecom-border hover:border-ecom-text'} opacity-50 cursor-not-allowed`}
                         >
                           Só ida
                         </button>
                         <button
                           type="button"
-                          onClick={() => setTipoRota('IdaEVolta')}
+                          disabled
                           aria-pressed={tipoRota === 'IdaEVolta'}
-                          className={`flex-1 py-3 text-sm font-bold transition-all border rounded-full ${tipoRota === 'IdaEVolta' ? primaryBorderActive : 'bg-ecom-card text-ecom-muted border-ecom-border hover:border-ecom-text'}`}
+                          className={`flex-1 py-3 text-sm font-bold transition-all border rounded-full ${tipoRota === 'IdaEVolta' ? primaryBorderActive : 'bg-ecom-card text-ecom-muted border-ecom-border hover:border-ecom-text'} opacity-50 cursor-not-allowed`}
                         >
                           Ida e volta
                         </button>

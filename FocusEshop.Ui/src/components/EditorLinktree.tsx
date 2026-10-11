@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Building2,
   ChevronDown,
@@ -81,15 +81,16 @@ export default function EditorLinktree({
   // `null` significa "nunca configurado" e o editor precisa saber disso: é a
   // diferença entre mostrar o link padrão e mostrar a lista vazia na prévia.
   const [blocos, setBlocos] = useState<LinktreeBloco[] | null>(() => parseLinktreeBlocos(linksBio));
+  // Ref para evitar loop de sincronização: true quando a mudança veio do parent
+  const syncFromParent = useRef(false);
   const [filiais, setFiliais] = useState<LinktreeFilial[]>([]);
   const [filiaisCarregando, setFiliaisCarregando] = useState(true);
   const [mostrarPrevia, setMostrarPrevia] = useState(true);
 
-  // O texto vem do pai, que pode ter recarregado a configuração por fora
-  // (troca de loja, recarregar a tela). Reconciliar por aqui evita que o
-  // editor passe a discordar do que está salvo sem que ninguém tenha tocado
-  // em nada.
+  // Sincroniza do parent apenas na montagem ou quando o parent muda "por fora"
+  // (ex: troca de loja). Mudanças locais não disparam este effect.
   useEffect(() => {
+    if (!syncFromParent.current) return;
     setBlocos(parseLinktreeBlocos(linksBio));
   }, [linksBio]);
 
@@ -110,7 +111,11 @@ export default function EditorLinktree({
 
   const gravar = (proximos: LinktreeBloco[] | null) => {
     setBlocos(proximos);
+    // Marca que a mudança veio daqui para evitar loop no useEffect de sincronização
+    syncFromParent.current = true;
     onLinksChange(serializarLinktreeBlocos(proximos));
+    // Reseta após o parent processar (próximo tick)
+    queueMicrotask(() => { syncFromParent.current = false; });
   };
 
   const trocar = (indice: number, mudanca: Partial<LinktreeBloco>) => {
@@ -140,7 +145,9 @@ export default function EditorLinktree({
   const adicionarLink = () => {
     const atuais = blocos ?? [];
     if (atuais.length >= LINKTREE_MAXIMO_BLOCOS) return;
-    gravar([...atuais, { tipo: 'link', titulo: '', url: '' }]);
+    // Inicializa com placeholder para sobreviver ao round-trip serializar/parse
+    // (parseLinktreeBlocos descarta links sem título OU sem url)
+    gravar([...atuais, { tipo: 'link', titulo: 'Novo link', url: '#' }]);
   };
 
   const alternarBlocoFilial = () => {

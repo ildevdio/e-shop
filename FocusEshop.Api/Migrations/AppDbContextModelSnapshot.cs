@@ -848,6 +848,9 @@ namespace FocusEshop.Api.Migrations
                     b.Property<bool>("FreteAtivo")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("FreteIdaEVoltaAtivo")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("GoogleMapsApiKey")
                         .HasColumnType("text");
 
@@ -998,6 +1001,7 @@ namespace FocusEshop.Api.Migrations
                             ExibirNomeAbaixoLogo = true,
                             Fonte = "classica",
                             FreteAtivo = false,
+                            FreteIdaEVoltaAtivo = false,
                             HeroImagemTipo = "produto",
                             ImpressaoFormatoPadrao = "html",
                             LogoEhLogotipo = false,
@@ -1038,6 +1042,7 @@ namespace FocusEshop.Api.Migrations
                             ExibirNomeAbaixoLogo = true,
                             Fonte = "classica",
                             FreteAtivo = false,
+                            FreteIdaEVoltaAtivo = false,
                             HeroImagemTipo = "produto",
                             ImpressaoFormatoPadrao = "html",
                             LogoEhLogotipo = false,
