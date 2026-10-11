@@ -24,21 +24,6 @@ namespace FocusEshop.Api.Controllers
             return Ok(p);
         }
 
-        [HttpPut("politica")]
-        [Authorize]
-        public async Task<IActionResult> SalvarPolitica([FromBody] SalvarPoliticaDto dto)
-        {
-            try
-            {
-                var p = await _service.SalvarPoliticaAsync(dto);
-                return Ok(p);
-            }
-            catch (RegraDeNegocioException ex)
-            {
-                return StatusCode(ex.StatusCode, new { message = ex.Message });
-            }
-        }
-
         [HttpPost("consentimentos")]
         [AllowAnonymous]
         public async Task<IActionResult> RegistrarConsentimento([FromBody] RegistrarConsentimentoDto dto)

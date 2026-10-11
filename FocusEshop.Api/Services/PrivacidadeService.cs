@@ -6,6 +6,108 @@ using FocusEshop.Api.Models;
 namespace FocusEshop.Api.Services
 {
     /// <summary>
+    /// Política de privacidade padrão da plataforma (LGPD arts. 9º e 18º).
+    /// </summary>
+    public static class PoliticaPadrao
+    {
+        /// <summary>Versão do template — sobe quando o texto base muda.</summary>
+        public const string Versao = "2.0";
+
+        /// <summary>
+        /// Texto base do aviso de privacidade. Placeholders:
+        /// {EmpresaNome}, {EmpresaContato}, {EncarregadoNome}, {EncarregadoEmail}, {EncarregadoTelefone}
+        /// </summary>
+        public const string TextoBase = @"Aviso de Privacidade — {EmpresaNome}
+
+1. Controlador dos Dados
+{EmpresaNome}, inscrita no CNPJ sob o nº {EmpresaCNPJ}, com sede em {EmpresaEndereco}, é a controladora dos seus dados pessoais.
+Contato do controlador: {EmpresaContato}.
+
+2. Encarregado pelo Tratamento (DPO) — Art. 41 LGPD
+Nome: {EncarregadoNome}
+E-mail: {EncarregadoEmail}
+Telefone: {EncarregadoTelefone}
+
+3. Quais Dados Coletamos
+• Dados de identificação: nome, CPF/CNPJ, telefone, e-mail, endereço.
+• Dados de pedido: produtos, quantidades, valores, forma de pagamento, endereço de entrega.
+• Dados de navegação: IP, navegador, páginas visitadas, tempo de permanência (cookies analíticos, se autorizados).
+
+4. Finalidades e Bases Legais — Art. 7º LGPD
+• Execução de contrato (pedido, entrega, pagamento) — Art. 7º, V.
+• Cumprimento de obrigação legal (notas fiscais, registros contábeis) — Art. 7º, II.
+• Legítimo interesse (melhoria da loja, prevenção de fraude) — Art. 7º, IX.
+• Consentimento (cookies analíticos/marketing, comunicações promocionais) — Art. 7º, I.
+
+5. Compartilhamento
+• Transportadoras e Correios (entrega).
+• Meios de pagamento (Mercado Pago, bancos) — apenas dados necessários à cobrança.
+• Órgãos públicos (notas fiscais, auditoria) — quando exigido por lei.
+• Provedores de nuvem e analytics (Google, Meta) — apenas se você autorizar cookies.
+
+6. Retenção — Art. 16 LGPD
+• Dados de cadastro e pedidos: 5 anos após última compra (obrigação fiscal/contábil).
+• Cookies analíticos/marketing: conforme sua escolha no banner (máx. 1 ano).
+• Logs de acesso: 6 meses (segurança e prevenção de fraude).
+
+7. Seus Direitos — Art. 18 LGPD
+• Confirmação e acesso aos dados.
+• Correção de dados incompletos/inexatos.
+• Anonimização, bloqueio ou eliminação de dados desnecessários/excessivos.
+• Portabilidade dos dados a outro fornecedor.
+• Eliminação dos dados tratados com consentimento (exceto hipóteses do art. 16).
+• Informação sobre compartilhamento e possibilidade de não consentir.
+• Revogação do consentimento a qualquer momento.
+
+8. Como Exercer Seus Direitos
+Abra uma solicitação no painel do cliente ou envie e-mail para {EncarregadoEmail}. Responderemos em até 15 dias (Art. 19º, II LGPD).
+
+9. Segurança
+Criptografia em trânsito (TLS 1.2+), acesso restrito por função, logs de auditoria.
+
+10. Alterações neste Aviso
+Versão {Versao} — {DataAtualizacao}. Mudanças de finalidade exigem novo consentimento (art. 8º §6º).
+
+— {EmpresaNome}";
+
+        /// <summary>
+        /// Preenche o template com os dados da loja.
+        /// </summary>
+        public static string MontarTexto(ConfiguracaoSistema config)
+        {
+            var texto = TextoBase
+                .Replace("{EmpresaNome}", config.NomeEmpresa ?? "")
+                .Replace("{EmpresaCNPJ}", !string.IsNullOrWhiteSpace(config.Cnpj) ? MascararCnpj(config.Cnpj) : "")
+                .Replace("{EmpresaEndereco}", MontarEndereco(config))
+                .Replace("{EmpresaContato}", config.Telefone ?? config.SmtpEmailRemetente ?? "")
+                .Replace("{EncarregadoNome}", config.SmtpNomeRemetente ?? "")
+                .Replace("{EncarregadoEmail}", config.SmtpEmailRemetente ?? "")
+                .Replace("{EncarregadoTelefone}", config.Telefone ?? "")
+                .Replace("{Versao}", Versao)
+                .Replace("{DataAtualizacao}", DateTime.UtcNow.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture));
+
+            return texto;
+        }
+
+        private static string MascararCnpj(string cnpj)
+        {
+            var d = cnpj.Replace("\\D", "").Trim();
+            if (d.Length != 14) return cnpj;
+            return $"{d.Substring(0, 2)}.{d.Substring(2, 3)}.{d.Substring(5, 3)}/{d.Substring(8, 4)}-{d.Substring(12, 2)}";
+        }
+
+        private static string MontarEndereco(ConfiguracaoSistema c)
+        {
+            var partes = new List<string>();
+            if (!string.IsNullOrWhiteSpace(c.Logradouro)) partes.Add($"{c.Logradouro}, {c.Numero}");
+            if (!string.IsNullOrWhiteSpace(c.Bairro)) partes.Add(c.Bairro);
+            if (!string.IsNullOrWhiteSpace(c.Cidade)) partes.Add(c.Cidade);
+            if (!string.IsNullOrWhiteSpace(c.Estado)) partes.Add(c.Estado);
+            if (!string.IsNullOrWhiteSpace(c.Cep)) partes.Add($"CEP {c.Cep}");
+            return string.Join(" ", partes);
+        }
+    }
+    /// <summary>
     /// Vocabulário controlado de LGPD. O frontend pode exibir esses rótulos,
     /// mas nunca escolher o valor: nome e base legal chega do servidor ou não
     /// chega. Uma base legal escrita em campo livre na tela de cadastro é o
@@ -65,17 +167,6 @@ namespace FocusEshop.Api.Services
     // -------------------------------------------------------------------
     // Entradas
     // -------------------------------------------------------------------
-
-    public class SalvarPoliticaDto
-    {
-        public string Versao { get; set; } = string.Empty;
-        public string Texto { get; set; } = string.Empty;
-        public string? ControladorNome { get; set; }
-        public string? ControladorContato { get; set; }
-        public string? EncarregadoNome { get; set; }
-        public string? EncarregadoEmail { get; set; }
-        public string? EncarregadoTelefone { get; set; }
-    }
 
     public class RegistrarConsentimentoDto
     {
@@ -145,8 +236,7 @@ namespace FocusEshop.Api.Services
 
     public interface IPrivacidadeService
     {
-        Task<PoliticaPrivacidade?> ObterPoliticaAsync();
-        Task<PoliticaPrivacidade> SalvarPoliticaAsync(SalvarPoliticaDto dto);
+        Task<PoliticaPrivacidade> ObterPoliticaAsync();
         Task<Consentimento> RegistrarConsentimentoAsync(RegistrarConsentimentoDto dto);
         Task<int> RevogarConsentimentoAsync(int clienteId, string finalidade);
         Task<List<Consentimento>> ListarConsentimentosAsync(int clienteId);
@@ -166,11 +256,33 @@ namespace FocusEshop.Api.Services
             _context = context;
         }
 
-        public async Task<PoliticaPrivacidade?> ObterPoliticaAsync()
+        public async Task<PoliticaPrivacidade> ObterPoliticaAsync()
         {
-            return await _context.PoliticasPrivacidade
-                .OrderByDescending(p => p.Id)
-                .FirstOrDefaultAsync();
+            // Política padrão da plataforma — não editável pelo lojista.
+            // O texto vem do template PoliticaPadrao preenchido com dados da ConfiguracaoSistema.
+            var config = await _context.ConfiguracoesSistema.FirstOrDefaultAsync();
+            if (config == null)
+            {
+                // Fallback mínimo se não houver configuração
+                return new PoliticaPrivacidade
+                {
+                    Versao = PoliticaPadrao.Versao,
+                    Texto = PoliticaPadrao.TextoBase.Replace("""{Versao}""", PoliticaPadrao.Versao),
+                    AtualizadoEm = DateTime.UtcNow
+                };
+            }
+
+            return new PoliticaPrivacidade
+            {
+                Versao = PoliticaPadrao.Versao,
+                Texto = PoliticaPadrao.MontarTexto(config),
+                ControladorNome = config.NomeEmpresa,
+                ControladorContato = config.Telefone ?? config.SmtpEmailRemetente,
+                EncarregadoNome = config.SmtpNomeRemetente,
+                EncarregadoEmail = config.SmtpEmailRemetente,
+                EncarregadoTelefone = config.Telefone,
+                AtualizadoEm = DateTime.UtcNow
+            };
         }
 
         /// <summary>
@@ -186,40 +298,6 @@ namespace FocusEshop.Api.Services
         ///
         /// Por isso texto diferente com a mesma versão é recusado com 409.
         /// </summary>
-        public async Task<PoliticaPrivacidade> SalvarPoliticaAsync(SalvarPoliticaDto dto)
-        {
-            if (string.IsNullOrWhiteSpace(dto.Versao))
-                throw new RegraDeNegocioException(400, "Informe a versão da política.");
-            if (dto.Versao.Length > 20)
-                throw new RegraDeNegocioException(400, "A versão da política deve ter no máximo 20 caracteres.");
-            if (string.IsNullOrWhiteSpace(dto.Texto))
-                throw new RegraDeNegocioException(400, "O texto da política é obrigatório.");
-
-            var existente = await ObterPoliticaAsync();
-
-            if (existente == null)
-            {
-                existente = new PoliticaPrivacidade();
-                _context.PoliticasPrivacidade.Add(existente);
-            }
-            else if (existente.Texto != dto.Texto && existente.Versao == dto.Versao)
-            {
-                throw new RegraDeNegocioException(409,
-                    "O texto mudou mas a versão é a mesma. Altere a versão para que os consentimentos já registrados continuem apontando para o texto que o titular realmente aceitou.");
-            }
-
-            existente.Versao = dto.Versao;
-            existente.Texto = dto.Texto;
-            existente.ControladorNome = dto.ControladorNome;
-            existente.ControladorContato = dto.ControladorContato;
-            existente.EncarregadoNome = dto.EncarregadoNome;
-            existente.EncarregadoEmail = dto.EncarregadoEmail;
-            existente.EncarregadoTelefone = dto.EncarregadoTelefone;
-            existente.AtualizadoEm = DateTime.UtcNow;
-
-            await _context.SaveChangesAsync();
-            return existente;
-        }
 
         /// <summary>
         /// Registra o aceite (art. 8º). O que é recusado aqui:

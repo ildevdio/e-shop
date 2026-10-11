@@ -1,10 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Settings, Users, Shield, Palette, Plus, Edit3, Trash2, X, Check, Save, Bell, Bot, Clock, Lock, Building2, Store, LayoutGrid, ShoppingCart, UploadCloud, Loader2, ImageIcon, Eye, Menu, SlidersHorizontal, User, ChevronLeft, ChevronDown, Search, ExternalLink, Route, Truck, Mail, MessageSquare, Package, CheckSquare, Scale, MapPin, Printer, CreditCard, KeyRound, FileText, ShieldCheck } from 'lucide-react';
+import { Settings, Users, Shield, Palette, Plus, Edit3, Trash2, X, Check, Save, Bell, Bot, Clock, Lock, Building2, Store, LayoutGrid, ShoppingCart, UploadCloud, Loader2, ImageIcon, Eye, Menu, SlidersHorizontal, User, ChevronLeft, ChevronDown, Search, ExternalLink, Route, Truck, Mail, MessageSquare, Package, CheckSquare, Scale, MapPin, Printer, CreditCard, KeyRound } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useUiStore } from '../store/uiStore';
 import { useSistemaStore, FONTES_ECOMMERCE, DESIGNS_ECOMMERCE, coresWild, TIPOS_EMPRESA, PRESET_TIPO_EMPRESA, UFS, type FaixaFrete, type RegiaoFrete } from '../store/sistemaStore';
 import { tenantHeaders, authHeaders, getSlug } from '../services/tenantSetup';
-import { getPoliticaPrivacidade, salvarPolitica, type SalvarPoliticaDto } from '../services/privacidadeService';
 import { mascaraCep, buscarCep } from '../services/cep';
 import { CORES_GRADE } from '../services/cores';
 import { midiaUrl } from '../utils/imageUrl';
@@ -348,7 +347,7 @@ function PreviewLoja({
 export default function Configuracoes() {  const { role, senhaMestreVerificada, setSenhaMestreVerificada } = useAuthStore();
   const { setModalAberto } = useUiStore();
   const [activeTab, setActiveTab] = useState<'usuarios' | 'permissoes' | 'sistema'>(getSlug() === 'focus' ? 'sistema' : 'usuarios');
-  const [sistemaTab, setSistemaTab] = useState<'empresa' | 'loja' | 'aparencia' | 'banners' | 'bots' | 'notificacoes' | 'regras' | 'email' | 'carrinho' | 'etiquetas' | 'pagamentos' | 'privacidade'>('empresa');
+  const [sistemaTab, setSistemaTab] = useState<'empresa' | 'loja' | 'aparencia' | 'banners' | 'bots' | 'notificacoes' | 'regras' | 'email' | 'carrinho' | 'etiquetas' | 'pagamentos'>('empresa');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [usuarioEditando, setUsuarioEditando] = useState<Usuario | null>(null);
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
@@ -405,19 +404,6 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
   const [pagamentoForm, setPagamentoForm] = useState({
     pagamentoCartaoAtivo: false,
     mercadoPagoPublicKey: '',
-  });
-  // Formulário da sub-aba "Privacidade". A política é versionada: se o texto
-  // mudar sem mudar a versão, o backend recusa (409) para não invalidar
-  // consentimentos já registrados. O front carrega a política atual no boot
-  // e salva via PUT /api/Privacidade/politica.
-  const [privacidadeForm, setPrivacidadeForm] = useState({
-    versao: '1.0',
-    texto: '',
-    controladorNome: '',
-    controladorContato: '',
-    encarregadoNome: '',
-    encarregadoEmail: '',
-    encarregadoTelefone: '',
   });
   // Erros que o servidor devolveu ao recusar a página de links. A regra de
   // endereço mora no servidor de propósito — reescrevê-la aqui criaria duas
@@ -503,26 +489,6 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
         pagamentoCartaoAtivo: configSistema.pagamentoCartaoAtivo === true,
         mercadoPagoPublicKey: configSistema.mercadoPagoPublicKey ?? '',
       });
-      // Privacidade: carrega a política via endpoint dedicado (não vem no /api/Configuracoes)
-      // Se não houver política, deixa os campos vazios para o operador preencher.
-      (async () => {
-        try {
-          const politica = await getPoliticaPrivacidade();
-          if (politica) {
-            setPrivacidadeForm({
-              versao: politica.versao,
-              texto: politica.texto,
-              controladorNome: politica.controladorNome ?? '',
-              controladorContato: politica.controladorContato ?? '',
-              encarregadoNome: politica.encarregadoNome ?? '',
-              encarregadoEmail: politica.encarregadoEmail ?? '',
-              encarregadoTelefone: politica.encarregadoTelefone ?? '',
-            });
-          }
-        } catch {
-          // Se falhar, mantém o estado inicial vazio
-        }
-      })();
     }
   }, [carregada, configSistema]);
 
@@ -565,7 +531,6 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
     etiquetas: Printer,
     pagamentos: CreditCard,
     bots: Bot,
-    privacidade: ShieldCheck,
   } as const;
   const IconeSubAba = ICONES_SUB_ABA[sistemaTab];
 
@@ -794,30 +759,6 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
     if (ok) {
       setCorSalva(true);
       setTimeout(() => setCorSalva(false), 2000);
-    }
-  };
-
-  const salvarPrivacidade = async () => {
-    setSalvandoConfig(true);
-    try {
-      const dto: SalvarPoliticaDto = {
-        versao: privacidadeForm.versao.trim(),
-        texto: privacidadeForm.texto,
-        controladorNome: privacidadeForm.controladorNome.trim() || undefined,
-        controladorContato: privacidadeForm.controladorContato.trim() || undefined,
-        encarregadoNome: privacidadeForm.encarregadoNome.trim() || undefined,
-        encarregadoEmail: privacidadeForm.encarregadoEmail.trim() || undefined,
-        encarregadoTelefone: privacidadeForm.encarregadoTelefone.trim() || undefined,
-      };
-      const politica = await salvarPolitica(dto);
-      setPrivacidadeForm(p => ({ ...p, versao: politica.versao, texto: politica.texto }));
-      setCorSalva(true);
-      setTimeout(() => setCorSalva(false), 2000);
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : 'Erro ao salvar política';
-      alert(msg);
-    } finally {
-      setSalvandoConfig(false);
     }
   };
 
@@ -1150,7 +1091,6 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
                     <option value="carrinho">Carrinho</option>
                     <option value="etiquetas">Etiquetas e Impressoras</option>
                     <option value="pagamentos">Pagamentos</option>
-                    <option value="privacidade">Privacidade</option>
                     <option value="bots">Bots de Atendimento</option>
                   </select>
 
@@ -2111,85 +2051,12 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
             </>
             )}
 
-            {/* Privacidade - aviso de privacidade versionado.
-                O backend recusa se o texto mudar sem mudar a versão (409),
-                pois isso invalidaria consentimentos já registrados (art. 8º §6º). */}
-            {sistemaTab === 'privacidade' && (
-            <>
-            <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100">
-              <h3 className="font-semibold text-gray-800 mb-1 flex items-center gap-2"><ShieldCheck size={18} className="text-black" /> Aviso de Privacidade (LGPD art. 9º)</h3>
-              <p className="text-xs text-gray-400 mb-4">Texto que o titular lê antes de aceitar cookies e consentimentos. Deve conter: finalidade, forma, duração, compartilhamento, direitos do titular e contatos.</p>
-
-              <label htmlFor="versao-politica" className="block text-xs font-semibold text-gray-500 mb-1">Versão da política <span className="text-red-500">*</span></label>
-              <input
-                id="versao-politica"
-                type="text"
-                maxLength={20}
-                value={privacidadeForm.versao}
-                onChange={e => setPrivacidadeForm({ ...privacidadeForm, versao: e.target.value })}
-                placeholder="Ex.: 1.0"
-                className="w-full max-w-xs border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white"
-              />
-              <p className="text-xs text-gray-400 mt-1">Mude a versão sempre que alterar o texto. Versão igual + texto diferente = erro 409 (protege consentimentos já dados).</p>
-
-              <label htmlFor="texto-politica" className="block text-xs font-semibold text-gray-500 mb-1 mt-4">Texto do aviso <span className="text-red-500">*</span></label>
-              <textarea
-                id="texto-politica"
-                value={privacidadeForm.texto}
-                onChange={e => setPrivacidadeForm({ ...privacidadeForm, texto: e.target.value })}
-                rows={8}
-                placeholder="Descreva: quais dados coleta, para que finalidades, por quanto tempo, com quem compartilha, direitos do titular (acesso, correção, eliminação, portabilidade, revogação), e contatos do controlador e encarregado."
-                className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white resize-y"
-              />
-            </div>
-
-            <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100">
-              <h3 className="font-semibold text-gray-800 mb-1 flex items-center gap-2"><FileText size={18} className="text-black" /> Identificação do Controlador e Encarregado (art. 9º IV e art. 41)</h3>
-              <p className="text-xs text-gray-400 mb-4">Opcional mas recomendado: o titular precisa saber quem decide o tratamento e com quem falar.</p>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="controlador-nome" className="block text-xs font-semibold text-gray-500 mb-1">Nome do Controlador</label>
-                  <input id="controlador-nome" type="text" value={privacidadeForm.controladorNome} onChange={e => setPrivacidadeForm({ ...privacidadeForm, controladorNome: e.target.value })} placeholder="Nome da empresa/responsável" className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white" />
-                </div>
-                <div>
-                  <label htmlFor="controlador-contato" className="block text-xs font-semibold text-gray-500 mb-1">Contato do Controlador</label>
-                  <input id="controlador-contato" type="text" value={privacidadeForm.controladorContato} onChange={e => setPrivacidadeForm({ ...privacidadeForm, controladorContato: e.target.value })} placeholder="E-mail/telefone do canal de atendimento" className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white" />
-                </div>
-                <div>
-                  <label htmlFor="encarregado-nome" className="block text-xs font-semibold text-gray-500 mb-1">Nome do Encarregado (DPO)</label>
-                  <input id="encarregado-nome" type="text" value={privacidadeForm.encarregadoNome} onChange={e => setPrivacidadeForm({ ...privacidadeForm, encarregadoNome: e.target.value })} placeholder="Nome do encarregado" className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white" />
-                </div>
-                <div>
-                  <label htmlFor="encarregado-email" className="block text-xs font-semibold text-gray-500 mb-1">E-mail do Encarregado</label>
-                  <input id="encarregado-email" type="email" value={privacidadeForm.encarregadoEmail} onChange={e => setPrivacidadeForm({ ...privacidadeForm, encarregadoEmail: e.target.value })} placeholder="dpo@empresa.com" className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white" />
-                </div>
-                <div className="md:col-span-2">
-                  <label htmlFor="encarregado-telefone" className="block text-xs font-semibold text-gray-500 mb-1">Telefone do Encarregado</label>
-                  <input id="encarregado-telefone" type="tel" value={privacidadeForm.encarregadoTelefone} onChange={e => setPrivacidadeForm({ ...privacidadeForm, encarregadoTelefone: e.target.value })} placeholder="(11) 99999-9999" className="w-full max-w-xs border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white" />
-                </div>
-              </div>
-            </div>
-
-            {privacidadeForm.versao.trim().length === 0 && (
-              <p className="text-xs mt-3 rounded-xl bg-red-50 border border-red-200 text-red-800 p-3">
-                <span className="font-semibold">Versão obrigatória:</span> sem versão o backend recusa o salvamento (400).
-              </p>
-            )}
-            {privacidadeForm.texto.trim().length === 0 && (
-              <p className="text-xs mt-3 rounded-xl bg-red-50 border border-red-200 text-red-800 p-3">
-                <span className="font-semibold">Texto obrigatório:</span> o aviso de privacidade não pode ser vazio (400).
-              </p>
-            )}
-            </>
-            )}
-
             {sistemaTab !== 'bots' && (
             <button
-              onClick={sistemaTab === 'privacidade' ? salvarPrivacidade : salvarConfigSistema}
-              disabled={salvandoConfig || (sistemaTab === 'privacidade' ? !privacidadeForm.versao.trim() || !privacidadeForm.texto.trim() : !formEmpresa.nomeEmpresa.trim())}
+              onClick={salvarConfigSistema}
+              disabled={salvandoConfig || !formEmpresa.nomeEmpresa.trim()}
               className={`px-6 py-3 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 shadow-sm ${
-                corSalva ? 'bg-gray-800 text-white shadow-black/20' : salvandoConfig || (sistemaTab === 'privacidade' ? !privacidadeForm.versao.trim() || !privacidadeForm.texto.trim() : !formEmpresa.nomeEmpresa.trim()) ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-primary text-white hover:bg-primary shadow-black/20'
+                corSalva ? 'bg-gray-800 text-white shadow-black/20' : salvandoConfig || !formEmpresa.nomeEmpresa.trim() ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-primary text-white hover:bg-primary shadow-black/20'
               }`}
             >
               {corSalva ? <><Check size={16} /> Salvo!</> : salvandoConfig ? 'Salvando...' : <><Save size={16} /> Salvar Configurações</>}
