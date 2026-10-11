@@ -15,6 +15,16 @@ export interface PoliticaPrivacidade {
   atualizadoEm: string;
 }
 
+export interface SalvarPoliticaDto {
+  versao: string;
+  texto: string;
+  controladorNome?: string;
+  controladorContato?: string;
+  encarregadoNome?: string;
+  encarregadoEmail?: string;
+  encarregadoTelefone?: string;
+}
+
 export interface ConsentimentoDto {
   clienteId?: number;
   pedidoId?: number;
@@ -37,6 +47,15 @@ export async function getPoliticaPrivacidade(): Promise<PoliticaPrivacidade | nu
   } catch {
     return null;
   }
+}
+
+/**
+ * Salva/atualiza o aviso de privacidade da loja.
+ * Endpoint autenticado — só admin da loja pode mudar.
+ */
+export async function salvarPolitica(dto: SalvarPoliticaDto): Promise<PoliticaPrivacidade> {
+  const response = await axios.put(`${API_URL}/politica`, dto);
+  return response.data;
 }
 
 /**

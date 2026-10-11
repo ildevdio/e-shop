@@ -621,7 +621,6 @@ function CampoQuantidade({
 function FaixaMarca({ marca, total }: { marca: Marca | null; total: number }) {
   const bandClara = corClara(marca?.cor);
   const bandBg = marca?.cor ?? '#18181b';
-  const logoMarca = marcaImagemUrl(marca);
   if (!marca) {
     return (
       <div className="flex items-center gap-3 px-5 sm:px-8 py-4 rounded-2xl border border-ecom-border bg-ecom-card">
