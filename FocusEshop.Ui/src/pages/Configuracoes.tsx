@@ -373,7 +373,7 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
   const salvarConfig = useSistemaStore((state) => state.salvar);
   const salvarFaixasFrete = useSistemaStore((state) => state.salvarFaixasFrete);
   const salvarRegioesFrete = useSistemaStore((state) => state.salvarRegioesFrete);
-  const [formEmpresa, setFormEmpresa] = useState({ nomeEmpresa: '', cnpj: '', slogan: '', endereco: '', cep: '', logradouro: '', numero: '', bairro: '', cidade: '', estado: '', logoUrl: '', telefone: '', videoUrl: '', tituloHero: '', subtextoHero: '', exibirNomeAbaixoLogo: true, logoEhLogotipo: false, tipoMenu: 'dock', tipoCarrinho: 'pagina', linksBio: '', redirecionamentos: '', heroImagemTipo: 'produto', mascoteUrl: '', freteAtivo: false, freteIdaEVoltaAtivo: false });
+  const [formEmpresa, setFormEmpresa] = useState({ nomeEmpresa: '', cnpj: '', slogan: '', endereco: '', cep: '', logradouro: '', numero: '', bairro: '', cidade: '', estado: '', logoUrl: '', telefone: '', videoUrl: '', tituloHero: '', subtextoHero: '', exibirNomeAbaixoLogo: true, logoEhLogotipo: false, tipoMenu: 'dock', tipoCarrinho: 'pagina', linksBio: '', redirecionamentos: '', heroImagemTipo: 'produto', mascoteUrl: '', freteAtivo: false });
   const [linktreeAparencia, setLinktreeAparencia] = useState<LinktreeAparencia>(LINKTREE_APARENCIA_PADRAO);
   const [faixasFrete, setFaixasFrete] = useState<FaixaFrete[]>([]);
   const [regioesFrete, setRegioesFrete] = useState<RegiaoFrete[]>([]);
@@ -397,12 +397,13 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
     impressoraProduto: '',
     impressaoFormatoPadrao: 'html',
   });
-  // Formulário da sub-aba "Pagamentos". O Access Token é sensível (como senha SMTP):
-  // só admin autenticado vê/edit. O servidor valida se tem credencial (fallback .env).
+  // Formulário da sub-aba "Pagamentos". Só dois campos de propósito: o que
+  // decide se a loja pode receber cartão por um só lugar (o Access Token
+  // do servidor) não é editável aqui, e fingir que seria - num campo de
+  // senha, por exemplo - daria ao operador um controle que não faz efeito.
   const [pagamentoForm, setPagamentoForm] = useState({
     pagamentoCartaoAtivo: false,
     mercadoPagoPublicKey: '',
-    mercadoPagoAccessToken: '',
   });
   // Erros que o servidor devolveu ao recusar a página de links. A regra de
   // endereço mora no servidor de propósito — reescrevê-la aqui criaria duas
@@ -443,7 +444,6 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
         heroImagemTipo: configSistema.heroImagemTipo || 'produto',
         mascoteUrl: configSistema.mascoteUrl || '',
         freteAtivo: configSistema.freteAtivo ?? false,
-      freteIdaEVoltaAtivo: configSistema.freteIdaEVoltaAtivo ?? false,
       });
       setFaixasFrete(configSistema.faixasFrete ?? []);
       setRegioesFrete(configSistema.regioesFrete ?? []);
@@ -488,7 +488,6 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
       setPagamentoForm({
         pagamentoCartaoAtivo: configSistema.pagamentoCartaoAtivo === true,
         mercadoPagoPublicKey: configSistema.mercadoPagoPublicKey ?? '',
-        mercadoPagoAccessToken: configSistema.mercadoPagoAccessToken ?? '',
       });
     }
   }, [carregada, configSistema]);
@@ -530,8 +529,8 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
     email: Mail,
     carrinho: ShoppingCart,
     etiquetas: Printer,
-    pagamentos: CreditCard,
     bots: Bot,
+    pagamentos: CreditCard,
   } as const;
   const IconeSubAba = ICONES_SUB_ABA[sistemaTab];
 
@@ -727,7 +726,6 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
       heroImagemTipo: formEmpresa.heroImagemTipo,
       mascoteUrl: formEmpresa.mascoteUrl,
       freteAtivo: formEmpresa.freteAtivo,
-      freteIdaEVoltaAtivo: formEmpresa.freteIdaEVoltaAtivo,
       ...smtpForm,
       ...carrinhoForm,
       ...fluxoOperacional,
@@ -745,7 +743,6 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
       // o que ela quer.
       pagamentoCartaoAtivo: pagamentoForm.pagamentoCartaoAtivo,
       mercadoPagoPublicKey: pagamentoForm.mercadoPagoPublicKey.trim(),
-      mercadoPagoAccessToken: pagamentoForm.mercadoPagoAccessToken.trim(),
     });
     if (ok) {
       await salvarFaixasFrete(faixasFrete.filter(f => f.ateKm > 0));
@@ -1273,16 +1270,6 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
                   </div>
                   <input type="checkbox" checked={formEmpresa.freteAtivo} onChange={e => setFormEmpresa({ ...formEmpresa, freteAtivo: e.target.checked })} className="h-5 w-5 accent-primary" />
                 </label>
-
-                {formEmpresa.freteAtivo && (
-                  <label className="ml-8 mt-3 flex items-center justify-between bg-white border border-gray-200 rounded-xl px-4 py-3 cursor-pointer">
-                    <div>
-                      <div className="text-sm font-medium text-gray-900">Frete ida e volta (entrega + coleta/retorno)</div>
-                      <div className="text-xs text-gray-500">Cobra frete em dobro (ida + volta). O pedido registra TipoRota = "IdaEVolta". É decisão da operação, não do cliente.</div>
-                    </div>
-                    <input type="checkbox" checked={formEmpresa.freteIdaEVoltaAtivo} onChange={e => setFormEmpresa({ ...formEmpresa, freteIdaEVoltaAtivo: e.target.checked })} className="h-5 w-5 accent-primary" />
-                  </label>
-                )}
 
                 {formEmpresa.freteAtivo && (
                   <div className="mt-4 space-y-2">
@@ -2061,18 +2048,13 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
                 </p>
               )}
             </div>
-
-            {/* Access Token removido: o Access Token agora fica só no .env do servidor */}
-            <></>
+            </>
+            )}
 
             {sistemaTab !== 'bots' && (
-            <button
-              onClick={salvarConfigSistema}
-              disabled={salvandoConfig || !formEmpresa.nomeEmpresa.trim()}
-              className={`px-6 py-3 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 shadow-sm ${
-                corSalva ? 'bg-gray-800 text-white shadow-black/20' : salvandoConfig || !formEmpresa.nomeEmpresa.trim() ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-primary text-white hover:bg-primary shadow-black/20'
-              }`}
-            >
+            <button onClick={salvarConfigSistema} disabled={salvandoConfig || !formEmpresa.nomeEmpresa.trim()} className={`px-6 py-3 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 shadow-sm ${
+              corSalva ? 'bg-gray-800 text-white shadow-black/20' : salvandoConfig || !formEmpresa.nomeEmpresa.trim() ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-primary text-white hover:bg-primary shadow-black/20'
+            }`}>
               {corSalva ? <><Check size={16} /> Salvo!</> : salvandoConfig ? 'Salvando...' : <><Save size={16} /> Salvar Configurações</>}
             </button>
             )}
@@ -2081,7 +2063,7 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
         )}
       </div>
 
-      {isModalOpen && (
+      {isModalOpen &&
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl w-full max-w-xl p-6 shadow-xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-6">
@@ -2144,7 +2126,7 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
             </div>
           </div>
         </div>
-      )}
+      }
     </div>
   );
 }
