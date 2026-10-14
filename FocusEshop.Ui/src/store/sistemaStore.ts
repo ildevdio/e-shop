@@ -74,6 +74,8 @@ export interface ConfiguracaoSistema {
   pagamentoCartaoAtivo: boolean;
   /** Public Key do provedor, para o navegador montar o formulário de cartão. */
   mercadoPagoPublicKey: string;
+  /** Access Token do Mercado Pago (sensível, só admin vê). */
+  mercadoPagoAccessToken: string;
   /** Se a loja oferece frete ida e volta (entrega + coleta/retorno). */
   freteIdaEVoltaAtivo: boolean;
 }
@@ -417,6 +419,7 @@ export const CONFIG_PADRAO: ConfiguracaoSistema = {
   impressaoFormatoPadrao: 'html',
   pagamentoCartaoAtivo: false,
   mercadoPagoPublicKey: '',
+  mercadoPagoAccessToken: '',
   freteIdaEVoltaAtivo: false,
 };
 
@@ -609,6 +612,7 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
           impressaoFormatoPadrao: data.impressaoFormatoPadrao || 'html',
           pagamentoCartaoAtivo: data.pagamentoCartaoAtivo === true,
           mercadoPagoPublicKey: data.mercadoPagoPublicKey ?? '',
+          mercadoPagoAccessToken: data.mercadoPagoAccessToken ?? '',
           freteIdaEVoltaAtivo: data.freteIdaEVoltaAtivo === true,
         };
         // Capacidade do servidor, não gosto da loja: fica fora de `config`
@@ -699,6 +703,7 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
           impressaoFormatoPadrao: config.impressaoFormatoPadrao,
           pagamentoCartaoAtivo: config.pagamentoCartaoAtivo,
           mercadoPagoPublicKey: config.mercadoPagoPublicKey,
+          mercadoPagoAccessToken: config.mercadoPagoAccessToken,
           freteIdaEVoltaAtivo: config.freteIdaEVoltaAtivo,
         }),
       });
@@ -770,6 +775,7 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
         impressaoFormatoPadrao: data.impressaoFormatoPadrao || config.impressaoFormatoPadrao,
         pagamentoCartaoAtivo: data.pagamentoCartaoAtivo ?? config.pagamentoCartaoAtivo,
         mercadoPagoPublicKey: data.mercadoPagoPublicKey ?? config.mercadoPagoPublicKey,
+        mercadoPagoAccessToken: data.mercadoPagoAccessToken ?? config.mercadoPagoAccessToken,
         freteIdaEVoltaAtivo: data.freteIdaEVoltaAtivo ?? config.freteIdaEVoltaAtivo,
       };
       set({ config: atualizada, cartaoDisponivel: data.cartaoDisponivel ?? get().cartaoDisponivel });

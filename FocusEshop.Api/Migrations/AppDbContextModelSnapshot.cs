@@ -893,6 +893,9 @@ namespace FocusEshop.Api.Migrations
                     b.Property<string>("MascoteUrl")
                         .HasColumnType("text");
 
+                    b.Property<string>("MercadoPagoAccessToken")
+                        .HasColumnType("text");
+
                     b.Property<string>("MercadoPagoPublicKey")
                         .HasColumnType("text");
 

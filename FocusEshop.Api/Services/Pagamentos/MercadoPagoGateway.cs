@@ -2,7 +2,10 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using FocusEshop.Api.Data;
+using FocusEshop.Api.Models;
 using FocusEshop.Api.Services;
 
 namespace FocusEshop.Api.Services.Pagamentos
@@ -15,9 +18,9 @@ namespace FocusEshop.Api.Services.Pagamentos
     /// 2. POST /v1/orders/{id}/payments -> cria pagamento na ordem (usa token do Bricks)
     /// 3. GET  /v1/orders/{id}      -> consulta status da ordem (inclui pagamentos)
     ///
-    /// Credencial: <c>MP_ACCESS_TOKEN</c> via <see cref="CredencialPagamento"/>.
-    /// Ponto único de verdade - evita divergência entre o que a vitrine vê
-    /// e o que o servidor consegue cobrar.
+    /// Credencial: 
+    /// 1. Access Token da empresa logada (ConfiguracaoSistema.MercadoPagoAccessToken)
+    /// 2. Fallback: variável de ambiente MP_ACCESS_TOKEN (empresa Focus/demo)
     /// </summary>
     public class MercadoPagoGateway : IPagamentoGateway
     {
@@ -30,22 +33,38 @@ namespace FocusEshop.Api.Services.Pagamentos
 
         private readonly IHttpClientFactory _http;
         private readonly ILogger<MercadoPagoGateway> _logger;
-        private readonly string _accessToken;
+        private readonly AppDbContext _db;
+        private readonly ITenantContext _tenant;
 
-        public MercadoPagoGateway(IHttpClientFactory http, ILogger<MercadoPagoGateway> logger)
+        public MercadoPagoGateway(IHttpClientFactory http, ILogger<MercadoPagoGateway> logger, AppDbContext db, ITenantContext tenant)
         {
             _http = http;
             _logger = logger;
-            // Captura na construção: o token não pode mudar no meio de uma
-            // chamada. A leitura da variável é uma só no projeto
-            // (CredencialPagamento), a mesma que responde cartaoDisponivel
-            // para a vitrine.
-            _accessToken = CredencialPagamento.AccessToken;
+            _db = db;
+            _tenant = tenant;
         }
 
         public string Provedor => "mercadopago";
 
-        public bool Configurado => !string.IsNullOrWhiteSpace(_accessToken);
+        public bool Configurado => !string.IsNullOrWhiteSpace(ObterAccessToken());
+
+        private string? ObterAccessToken()
+        {
+            // 1) Tenta buscar token da empresa atual (tenant resolvido)
+            if (_tenant.EmpresaId > 0)
+            {
+                var config = _db.ConfiguracoesSistema
+                    .AsNoTracking()
+                    .IgnoreQueryFilters()
+                    .FirstOrDefault(c => c.Id == _tenant.EmpresaId);
+
+                if (config != null && !string.IsNullOrWhiteSpace(config.MercadoPagoAccessToken))
+                    return config.MercadoPagoAccessToken;
+            }
+
+            // 2) Fallback: variável de ambiente (empresa Focus / demo)
+            return CredencialPagamento.AccessToken;
+        }
 
         public async Task<RespostaGateway> CriarPagamentoAsync(ComandoPagamento comando, CancellationToken ct = default)
         {
@@ -74,7 +93,7 @@ namespace FocusEshop.Api.Services.Pagamentos
 
                 using var orderReq = new HttpRequestMessage(HttpMethod.Post, new Uri(Origem, "v1/orders"));
                 orderReq.Headers.Add("X-Idempotency-Key", idempotencyKey);
-                orderReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _accessToken);
+                orderReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ObterAccessToken());
                 orderReq.Content = JsonContent.Create(orderBody, options: Opcoes);
 
                 using var orderResp = await cliente.SendAsync(orderReq, ct);
@@ -109,7 +128,7 @@ namespace FocusEshop.Api.Services.Pagamentos
                 using var payReq = new HttpRequestMessage(HttpMethod.Post,
                     new Uri(Origem, $"v1/orders/{Uri.EscapeDataString(orderId)}/payments"));
                 payReq.Headers.Add("X-Idempotency-Key", idempotencyKey + "-payment");
-                payReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _accessToken);
+                payReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ObterAccessToken());
                 payReq.Content = JsonContent.Create(paymentBody, options: Opcoes);
 
                 using var payResp = await cliente.SendAsync(payReq, ct);
@@ -163,7 +182,7 @@ namespace FocusEshop.Api.Services.Pagamentos
                 var cliente = _http.CreateClient(NomeClienteHttp);
                 using var req = new HttpRequestMessage(HttpMethod.Get,
                     new Uri(Origem, $"v1/orders/{Uri.EscapeDataString(externoId)}"));
-                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _accessToken);
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ObterAccessToken());
                 using var resp = await cliente.SendAsync(req, ct);
 
                 if (resp.StatusCode == System.Net.HttpStatusCode.NotFound) return null;

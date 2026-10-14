@@ -132,9 +132,14 @@ namespace FocusEshop.Api.Models
         /// navegador.
         ///
         /// É chave pública mesmo e vai para a vitrine de propósito: identifica
-        /// a aplicação, não autentica, não cobra. O Access Token - o que cobra
-        /// - fica fora do banco, em <c>MP_ACCESS_TOKEN</c>.
+        /// a aplicação, não autentica, não cobra.
         /// </summary>
         public string? MercadoPagoPublicKey { get; set; }
+
+        /// <summary>
+        /// Access Token do Mercado Pago (criptografado no banco).
+        /// Cada empresa tem o seu. Null = usa fallback do .env (MP_ACCESS_TOKEN).
+        /// </summary>
+        public string? MercadoPagoAccessToken { get; set; }
     }
 }
