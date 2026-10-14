@@ -18,9 +18,8 @@ namespace FocusEshop.Api.Services.Pagamentos
     /// 2. POST /v1/orders/{id}/payments -> cria pagamento na ordem (usa token do Bricks)
     /// 3. GET  /v1/orders/{id}      -> consulta status da ordem (inclui pagamentos)
     ///
-    /// Credencial: 
-    /// 1. Access Token da empresa logada (ConfiguracaoSistema.MercadoPagoAccessToken)
-    /// 2. Fallback: variável de ambiente MP_ACCESS_TOKEN (empresa Focus/demo)
+    /// Credencial: Access Token por empresa (ConfiguracaoSistema.MercadoPagoAccessToken).
+    /// Sem token da empresa, o gateway responde "não configurado".
     /// </summary>
     public class MercadoPagoGateway : IPagamentoGateway
     {
@@ -50,7 +49,7 @@ namespace FocusEshop.Api.Services.Pagamentos
 
         private string? ObterAccessToken()
         {
-            // 1) Tenta buscar token da empresa atual (tenant resolvido)
+            // Busca token da empresa atual (tenant resolvido)
             if (_tenant.EmpresaId > 0)
             {
                 var config = _db.ConfiguracoesSistema
@@ -62,8 +61,7 @@ namespace FocusEshop.Api.Services.Pagamentos
                     return config.MercadoPagoAccessToken;
             }
 
-            // 2) Fallback: variável de ambiente (empresa Focus / demo)
-            return CredencialPagamento.AccessToken;
+            return null; // Sem token = não configurado para esta empresa
         }
 
         public async Task<RespostaGateway> CriarPagamentoAsync(ComandoPagamento comando, CancellationToken ct = default)

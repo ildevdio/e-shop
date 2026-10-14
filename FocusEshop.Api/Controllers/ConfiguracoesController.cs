@@ -1017,13 +1017,13 @@ namespace FocusEshop.Api.Controllers
                 // Pagamento por cartão. Os três saem também sem sessão, porque
                 // é a vitrine que precisa saber se pode oferecer cartão e com
                 // qual chave montar o formulário. Nenhum é segredo: a chave é
-                // pública por definição e a disponibilidade diz só se existe
-                // credencial no servidor. O Access Token - o que cobra - 
-                // só sai para sessão autenticada (é segredo, como SMTP).
+                // pública por definição e a disponibilidade diz se a empresa
+                // tem token configurado no banco. O Access Token só sai
+                // para sessão autenticada (é segredo, como SMTP).
                 pagamentoCartaoAtivo = config.PagamentoCartaoAtivo,
                 mercadoPagoPublicKey = config.MercadoPagoPublicKey,
                 mercadoPagoAccessToken = incluirSegredos ? config.MercadoPagoAccessToken : null,
-                cartaoDisponivel = CredencialPagamento.Disponivel
+                cartaoDisponivel = !string.IsNullOrWhiteSpace(config.MercadoPagoAccessToken)
             };
         }
 
