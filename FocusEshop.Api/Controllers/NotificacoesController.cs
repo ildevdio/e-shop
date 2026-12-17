@@ -95,6 +95,28 @@ namespace FocusEshop.Api.Controllers
             return CreatedAtAction(nameof(GetNotificacoes), new { id = notificacao.Id }, notificacao);
         }
 
+        /// <summary>
+        /// Limpa as notificações visíveis para o usuário/setor informado.
+        /// Usa o mesmo filtro da listagem para "Limpar tudo" apagar exatamente
+        /// o que a pessoa vê na gaveta - nem mais, nem menos.
+        /// </summary>
+        [HttpDelete("limpar")]
+        public async Task<IActionResult> LimparTodas(
+            [FromQuery] int? usuarioId,
+            [FromQuery] string? setor)
+        {
+            var query = _context.Notificacoes.AsQueryable();
+
+            if (usuarioId.HasValue)
+                query = query.Where(n => n.UsuarioDestinoId == usuarioId || n.UsuarioDestinoId == null);
+
+            if (!string.IsNullOrEmpty(setor))
+                query = query.Where(n => n.SetorAlvo == null || n.SetorAlvo == setor);
+
+            await query.ExecuteDeleteAsync();
+            return NoContent();
+        }
+
         [HttpDelete("{id}")]
         public async Task<IActionResult> ExcluirNotificacao(int id)
         {

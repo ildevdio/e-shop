@@ -12,7 +12,7 @@ export interface PromocaoProduto {
 }
 
 export type AplicacaoPromocao = 'produto' | 'frete';
-export type TipoRegra = 'percentual' | 'valor' | 'frete_gratis' | 'valor_minimo';
+export type TipoRegra = 'percentual' | 'valor' | 'frete_gratis' | 'valor_minimo' | 'distancia_maxima';
 export type OperadorRegra = 'subtrai' | 'sobreposicao';
 
 export interface PromocaoRegra {

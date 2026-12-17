@@ -1,5 +1,39 @@
 namespace FocusEshop.Api.Models
 {
+    public class MeioPagamento
+    {
+        public int Id { get; set; }
+        public int EmpresaId { get; set; }
+        public ConfiguracaoSistema? Empresa { get; set; }
+
+        /// <summary>Nome exibido ao cliente (ex.: "Cartão de Crédito", "PIX", "Boleto", "Dinheiro").</summary>
+        public string Nome { get; set; } = string.Empty;
+
+        /// <summary>Tipo interno (ex.: "Cartao", "Pix", "Boleto", "Dinheiro").</summary>
+        public string Tipo { get; set; } = string.Empty;
+
+        /// <summary>Se permite parcelamento (apenas para cartões).</summary>
+        public bool PermiteParcelamento { get; set; } = false;
+
+        /// <summary>Parcelas máximas permitidas (0 = ilimitado / conforme configuração do provedor).</summary>
+        public int ParcelasMaximas { get; set; } = 0;
+
+        /// <summary>Taxa percentual cobrada do lojista (ex.: 3.99 = 3,99%).</summary>
+        public decimal TaxaPercentual { get; set; } = 0;
+
+        /// <summary>Taxa fixa por transação (ex.: 0.50 = R$ 0,50).</summary>
+        public decimal TaxaFixa { get; set; } = 0;
+
+        /// <summary>Se o meio de pagamento está ativo e visível ao cliente.</summary>
+        public bool Ativo { get; set; } = true;
+
+        /// <summary>Ordem de exibição no checkout.</summary>
+        public int Ordem { get; set; } = 999;
+
+        /// <summary>Configurações extras em JSON (ex.: bandeiras aceitas, regras de parcelamento).</summary>
+        public string? ConfigExtras { get; set; }
+    }
+
     public class ConfiguracaoSistema
     {
         public int Id { get; set; }
@@ -17,7 +51,7 @@ namespace FocusEshop.Api.Models
         public string? LogoUrl { get; set; }
         public string? Telefone { get; set; }
         public string? VideoUrl { get; set; }
-        public string CorPrincipal { get; set; } = "#0a0a0a";
+        public string CorPrincipal { get; set; } = "#5500b2";
         public string Fonte { get; set; } = "classica";
         public string CorSecundaria { get; set; } = "#f97316";
         public string? CorFonte { get; set; }
@@ -78,5 +112,85 @@ namespace FocusEshop.Api.Models
 
         // Google Maps (Prospecção)
         public string? GoogleMapsApiKey { get; set; }
+
+        // Etiquetas - campos a imprimir (JSON com flags por tipo)
+        /// <summary>
+        /// JSON com flags de quais campos imprimir na etiqueta de Expedição.
+        /// Ex.: {"mostrarLogo":true,"mostrarEndereco":true,"mostrarTelefone":true,"mostrarPeso":true,"mostrarValor":true,"mostrarCodigoBarras":true}
+        /// </summary>
+        public string? EtiquetaExpedicaoCampos { get; set; }
+
+        /// <summary>
+        /// JSON com flags de quais campos imprimir na etiqueta de Produto.
+        /// Ex.: {"mostrarNome":true,"mostrarCodigo":true,"mostrarCodigoBarras":true,"mostrarPreco":true,"mostrarPedido":true,"mostrarMarca":true}
+        /// </summary>
+        public string? EtiquetaProdutoCampos { get; set; }
+
+        // Impressoras (nome do Windows / agente)
+        /// <summary>Nome da impressora Windows para etiquetas de Expedição.</summary>
+        public string? ImpressoraExpedicao { get; set; }
+
+        /// <summary>Nome da impressora Windows para etiquetas de Produto.</summary>
+        public string? ImpressoraProduto { get; set; }
+
+        /// <summary>
+        /// Formato de saída padrão: "html", "escpos" ou "zpl".
+        ///
+        /// Pendente: gravado e validado, mas ainda não lido por nenhum caminho
+        /// de emissão - a tela de impressão abre HTML e o agente ainda não
+        /// existe, então hoje cada destino escolhe o formato por conta própria.
+        /// A preferência fica guardada para quando a emissão passar a respeitá-la.
+        /// </summary>
+        public string? ImpressaoFormatoPadrao { get; set; } = "html";
+
+        /// <summary>
+        /// Se a loja oferece frete "ida e volta" (entrega + coleta/retorno).
+        /// Quando ativo, o frete é cobrado em dobro (ida + volta) e o pedido
+        /// registra TipoRota = "IdaEVolta". É decisão da operação, não do cliente.
+        /// </summary>
+        public bool FreteIdaEVoltaAtivo { get; set; } = false;
+
+        /// <summary>
+        /// Oferece cartão de crédito/débito no checkout da vitrine.
+        ///
+        /// A chave é o desejo da loja; a capacidade é outra coisa e vem de
+        /// <c>cartaoDisponivel</c> (existe Access Token no servidor). Só o
+        /// primeiro é lido pelo comprador, e o cartão só aparece quando os
+        /// dois forem verdade - um interruptor ligado sem credencial
+        /// mostraria um formulário que não pode ser cobrado.
+        /// </summary>
+        public bool PagamentoCartaoAtivo { get; set; } = false;
+
+        /// <summary>
+        /// Public Key do Mercado Pago, para o formulário de cartão montar no
+        /// navegador.
+        ///
+        /// É chave pública mesmo e vai para a vitrine de propósito: identifica
+        /// a aplicação, não autentica, não cobra.
+        /// </summary>
+        public string? MercadoPagoPublicKey { get; set; }
+
+        /// <summary>
+        /// Access Token do Mercado Pago (criptografado no banco).
+        /// Cada empresa tem o seu. Null = usa fallback do .env (MP_ACCESS_TOKEN).
+        /// </summary>
+        public string? MercadoPagoAccessToken { get; set; }
+
+        /// <summary>
+        /// Meios de pagamento configurados para esta empresa.
+        /// </summary>
+        public ICollection<MeioPagamento> MeiosPagamento { get; set; } = new List<MeioPagamento>();
+
+        // Módulos opcionais por empresa.
+        //
+        // São ligados pela Focus no cadastro da empresa, não pela própria loja:
+        // funcionam como licença/contrato e por isso não entram no DTO de
+        // configuração que a empresa pode salvar. O servidor é a fonte da
+        // verdade — a UI só esconde o que está desligado.
+        public bool ModuloFinanceiroAtivo { get; set; }
+        public bool ModuloMercadoPagoAtivo { get; set; }
+        public bool ModuloWhatsappAtivo { get; set; }
+        public bool ModuloIfoodAtivo { get; set; }
+        public bool ModuloBancoExternoAtivo { get; set; }
     }
 }

@@ -3,11 +3,60 @@ import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { ArrowLeft, Eye, EyeOff, KeyRound, Loader2, Wheat } from 'lucide-react';
 import Grainient from '../components/ui/Grainient';
+import TechGridPattern from '../components/TechGridPattern';
 import { useSistemaStore, CONFIG_PADRAO } from '../store/sistemaStore';
 import { getSlug, tenantHeaders } from '../services/tenantSetup';
-import { midiaUrl } from '../utils/imageUrl';
+import { logoFocusPorFundo } from '../utils/imageUrl';
 
 const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:5050') + '/api';
+
+/**
+ * Calcula a paleta de 3 cores para o degradê animado de fundo (Grainient)
+ * respeitando a identidade visual da loja e garantindo contraste e legibilidade.
+ *
+ * Conforme a Etapa 17:
+ * - Se a cor da loja for preta ou muito escura, o início do efeito utiliza branco
+ *   para manter contraste e evitar que a interface fique visualmente perdida.
+ * - Para cores vivas (ex.: azul, verde, laranja), o degradê deriva tons harmônicos da identidade.
+ */
+function calcularCoresDegradeLoja(corPrincipal?: string, corSecundaria?: string) {
+  const corHex = (corPrincipal || '#0a0a0a').trim();
+  const hexLimpo = corHex.replace('#', '');
+
+  let r = 10, g = 10, b = 10;
+  if (hexLimpo.length === 6) {
+    r = parseInt(hexLimpo.substring(0, 2), 16) || 0;
+    g = parseInt(hexLimpo.substring(2, 4), 16) || 0;
+    b = parseInt(hexLimpo.substring(4, 6), 16) || 0;
+  } else if (hexLimpo.length === 3) {
+    r = parseInt(hexLimpo[0] + hexLimpo[0], 16) || 0;
+    g = parseInt(hexLimpo[1] + hexLimpo[1], 16) || 0;
+    b = parseInt(hexLimpo[2] + hexLimpo[2], 16) || 0;
+  }
+
+  // Luminância perceptual (fórmula WCAG / ITU-R BT.709)
+  const luminancia = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+  // Se a cor for preta ou escura demais (luminância < 0.15): usa branco no início para contraste
+  if (luminancia < 0.15) {
+    return {
+      color1: '#ffffff',
+      color2: '#27272a',
+      color3: '#09090b',
+    };
+  }
+
+  // Se for colorida: base escura matizada, tom principal da loja e cor de destaque/secundária
+  const tomEscuro = `#${Math.floor(r * 0.15).toString(16).padStart(2, '0')}${Math.floor(g * 0.15).toString(16).padStart(2, '0')}${Math.floor(b * 0.15).toString(16).padStart(2, '0')}`;
+  const tomPrincipal = corHex.startsWith('#') ? corHex : `#${corHex}`;
+  const tomDestaque = corSecundaria && corSecundaria.startsWith('#') ? corSecundaria : `#${Math.min(255, Math.floor(r * 1.35)).toString(16).padStart(2, '0')}${Math.min(255, Math.floor(g * 1.35)).toString(16).padStart(2, '0')}${Math.min(255, Math.floor(b * 1.35)).toString(16).padStart(2, '0')}`;
+
+  return {
+    color1: tomEscuro,
+    color2: tomPrincipal,
+    color3: tomDestaque,
+  };
+}
 
 export default function Login() {
   const [usuario, setUsuario] = useState('');
@@ -20,11 +69,18 @@ export default function Login() {
   const setAuth = useAuthStore((state) => state.setAuth);
   const config = useSistemaStore((state) => state.config);
 
-  useEffect(() => {
-    if (getSlug()) useSistemaStore.getState().carregar();
-  }, []);
+  const slug = getSlug();
+  const ehFocus = slug === 'focus';
+  const coresDegrade = ehFocus
+    ? { color1: '#000000', color2: '#141414', color3: '#5500b2' }
+    : calcularCoresDegradeLoja(config.corPrincipal, config.corSecundaria);
 
-  const logo = midiaUrl(config.logoUrl || CONFIG_PADRAO.logoUrl);
+  useEffect(() => {
+    if (slug) useSistemaStore.getState().carregar();
+  }, [slug]);
+
+  const logo = logoFocusPorFundo(config.logoUrl || CONFIG_PADRAO.logoUrl, 'escuro');
+  const usarEstiloGraos = !ehFocus && (config.tipoEmpresa === 'naturais' || config.tipoEmpresa === 'distribuidora');
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,9 +125,9 @@ export default function Login() {
       {/* ── Fundo animado (Grainient) ── */}
       <div className="absolute inset-0">
         <Grainient
-          color1="#000000"
-          color2="#141414"
-          color3="#3a0d63"
+          color1={coresDegrade.color1}
+          color2={coresDegrade.color2}
+          color3={coresDegrade.color3}
           timeSpeed={0.25}
           colorBalance={0}
           warpStrength={1}
@@ -94,6 +150,7 @@ export default function Login() {
         />
       </div>
       <div className="absolute inset-0 bg-black/25" />
+      {ehFocus && <TechGridPattern opacity={0.26} color="#5500B2" size={56} />}
 
       {/* ── Botão voltar para /login ── */}
       <button
@@ -110,13 +167,21 @@ export default function Login() {
           <div className="w-full max-w-xl text-center anim-fade-in-up">
             {/* ── Marca da empresa ── */}
             <div className="flex flex-col items-center anim-fade-in-up">
-              <img src={logo} alt={config.nomeEmpresa} className="h-28 w-28 object-contain sm:h-36 sm:w-36" />
-              <div className="mt-4 flex items-center gap-2">
-                <Wheat size={12} className="text-white/30" />
-                <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-white/30 sm:text-[11px]">
+              <img src={logo} alt={config.nomeEmpresa} className="h-28 w-28 p-2 object-contain sm:h-36 sm:w-36" />
+              <div className="mt-4 flex items-center gap-2.5">
+                {usarEstiloGraos ? (
+                  <Wheat size={12} className="text-white/30" />
+                ) : (
+                  <span className="h-px w-5 bg-white/25" />
+                )}
+                <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-white/40 sm:text-[11px]">
                   {config.slogan}
                 </p>
-                <Wheat size={12} className="text-white/30" />
+                {usarEstiloGraos ? (
+                  <Wheat size={12} className="text-white/30" />
+                ) : (
+                  <span className="h-px w-5 bg-white/25" />
+                )}
               </div>
             </div>
 

@@ -1,37 +1,14 @@
-import { useEffect, useState } from 'react';
-import { Building2, Check, ChevronDown, LogOut } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Building2, Check, ChevronDown, Loader2, LogOut, X } from 'lucide-react';
 import { useAuthStore, type EmpresaInfo } from '../store/authStore';
 import { useUiStore } from '../store/uiStore';
 import { useNavigate, useLocation } from 'react-router-dom';
 import NotificationBell from './NotificationBell';
 import { getSlug, isShopDomain, tenantHeaders, authHeaders } from '../services/tenantSetup';
+import { useAbasStore } from '../store/abasStore';
+import { infoDaRota } from '../constants/rotas';
 
 const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:5050') + '/api';
-
-const SECTOR_LABELS: Record<string, string> = {
-  '/': 'Dashboard',
-  '/comercial': 'Comercial — Atendimento',
-  '/comercial/pedidos': 'Comercial — Pedidos',
-  '/comercial/clientes': 'Comercial — Clientes',
-  '/comercial/contatos': 'Comercial — Contatos',
-  '/comercial/lista-atendimentos': 'Comercial — Atendimentos',
-  '/comercial/promocoes': 'Comercial — Promoções',
-  '/comercial/cupons': 'Comercial — Cupons',
-  '/relatorios': 'Relatórios',
-  '/separacao': 'Separação',
-  '/logistica': 'Logística',
-  '/conferencia': 'Conferência',
-  '/entregas': 'Entregas',
-  '/chat': 'Chat Interno',
-  '/catalogo': 'Catálogo',
-  '/financeiro': 'Financeiro',
-  '/empresa': 'Mural da Empresa',
-  '/empresa/avisos': 'Empresa — Avisos',
-  '/empresa/enquetes': 'Empresa — Enquetes',
-  '/configuracoes': 'Configurações',
-  '/empresas': 'Cadastro de Empresas',
-  '/empresas/nova': 'Cadastro de Empresas — Nova',
-};
 
 interface TopbarProps {
   className?: string;
@@ -44,6 +21,11 @@ export default function Topbar({ className }: TopbarProps) {
   const location = useLocation();
   const [seletorAberto, setSeletorAberto] = useState(false);
   const [trocando, setTrocando] = useState(false);
+
+  // Gestor de abas estilo navegador: cada rota visitada vira uma aba.
+  const { abas, ativa, abrir, ativar, fechar, reordenar } = useAbasStore();
+  const abaAtivaRef = useRef<HTMLDivElement>(null);
+  const [arrastando, setArrastando] = useState<number | null>(null);
 
   useEffect(() => {
     const sincronizarEmpresas = async () => {
@@ -69,7 +51,21 @@ export default function Topbar({ className }: TopbarProps) {
 
   const slug = getSlug();
   const pathSemSlug = slug ? location.pathname.replace(`/${slug}`, '') || '/' : location.pathname;
-  const sectorLabel = SECTOR_LABELS[pathSemSlug] || 'Sistema';
+
+  // Abre (ou ativa) a aba da rota atual a cada navegação.
+  useEffect(() => {
+    abrir({ path: location.pathname, titulo: infoDaRota(pathSemSlug).titulo });
+  }, [location.pathname, pathSemSlug, abrir]);
+
+  // Mantém a aba ativa visível quando a faixa rola.
+  useEffect(() => {
+    abaAtivaRef.current?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }, [ativa]);
+
+  const fecharAba = (path: string) => {
+    const proxima = fechar(path);
+    if (proxima) navigate(proxima);
+  };
 
   const empresaAtual = empresas.find(e => e.slug === slug) ?? null;
   const matrizIdAtual = empresaAtual ? (empresaAtual.empresaMatrizId ?? empresaAtual.id) : null;
@@ -104,9 +100,73 @@ export default function Topbar({ className }: TopbarProps) {
   };
 
   return (
+    <>
     <header className={`sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b px-3 backdrop-blur transition-all duration-300 sm:px-6 ${modalAberto ? 'pointer-events-none border-transparent bg-transparent' : 'border-border bg-secondary/50'} ${className ?? ''}`.trim()}>
-      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-        <h1 className={`truncate text-sm font-heading font-semibold transition-colors ${modalAberto ? 'text-white' : 'text-foreground'}`}>{sectorLabel}</h1>
+      {/* Faixa de abas: substitui o título da página atual. Rola na
+          horizontal quando passa da largura disponível. */}
+      <div
+        role="tablist"
+        aria-label="Abas abertas"
+        className="flex h-full min-w-0 flex-1 items-end gap-1 self-stretch overflow-x-auto pr-2 pt-2 [scrollbar-width:none]"
+      >
+        {abas.map((aba, i) => {
+          const pathAba = slug ? aba.path.replace(`/${slug}`, '') || '/' : aba.path;
+          const Icone = infoDaRota(pathAba).icone;
+          const ehAtiva = aba.path === ativa;
+          return (
+            <div
+              key={aba.path}
+              ref={ehAtiva ? abaAtivaRef : undefined}
+              role="tab"
+              aria-selected={ehAtiva}
+              tabIndex={ehAtiva ? 0 : -1}
+              draggable
+              onDragStart={() => setArrastando(i)}
+              onDragEnd={() => setArrastando(null)}
+              onDragOver={e => e.preventDefault()}
+              onDrop={() => {
+                if (arrastando !== null) reordenar(arrastando, i);
+                setArrastando(null);
+              }}
+              onClick={() => { ativar(aba.path); navigate(aba.path); }}
+              onAuxClick={e => {
+                if (e.button === 1) { e.preventDefault(); fecharAba(aba.path); }
+              }}
+              onKeyDown={e => {
+                if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                  e.preventDefault();
+                  const vizinha = abas[e.key === 'ArrowRight' ? i + 1 : i - 1];
+                  if (vizinha) { ativar(vizinha.path); navigate(vizinha.path); }
+                }
+                if (e.key === 'Delete') { e.preventDefault(); fecharAba(aba.path); }
+              }}
+              title={aba.titulo}
+              className={`group relative flex h-9 min-w-[110px] max-w-[180px] shrink-0 cursor-pointer select-none items-center gap-1.5 rounded-t-lg border border-b-0 px-2.5 text-xs transition-colors ${
+                arrastando === i ? 'opacity-50' : ''
+              } ${
+                ehAtiva
+                  ? 'border-border bg-background text-foreground'
+                  : 'border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+              }`}
+            >
+              <Icone className="h-3.5 w-3.5 shrink-0" />
+              <span className="min-w-0 flex-1 truncate">{aba.titulo}</span>
+              {abas.length > 1 && (
+                <button
+                  type="button"
+                  onClick={e => { e.stopPropagation(); fecharAba(aba.path); }}
+                  className={`ml-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full hover:bg-muted ${
+                    ehAtiva ? 'opacity-70 hover:opacity-100' : 'opacity-0 group-hover:opacity-70 group-hover:hover:opacity-100'
+                  }`}
+                  title="Fechar aba"
+                  aria-label={`Fechar aba ${aba.titulo}`}
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+          );
+        })}
       </div>
 
       <div className="flex items-center gap-2 border-l border-border pl-2 sm:gap-3 sm:pl-4">
@@ -185,5 +245,18 @@ export default function Topbar({ className }: TopbarProps) {
         </button>
       </div>
     </header>
+
+    {trocando && (
+      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/30 backdrop-blur-[2px]">
+        <div className="flex items-center gap-3 rounded-2xl border border-white/40 bg-white px-5 py-4 shadow-xl">
+          <Loader2 className="h-5 w-5 animate-spin text-primary" />
+          <div>
+            <p className="text-sm font-semibold text-gray-800">Trocando de empresa...</p>
+            <p className="text-xs text-gray-500">Carregando os dados da base consultada.</p>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   );
 }

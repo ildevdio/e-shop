@@ -3,10 +3,13 @@ import { useEffect } from 'react';
 import Layout from './components/Layout';
 import LayoutPublico from './components/LayoutPublico';
 import WakeUpBanner from './components/WakeUpBanner';
+import AlertaGlobal from './components/AlertaGlobal';
 import Login from './pages/Login';
 import LoginEmpresa from './pages/LoginEmpresa';
 import Dashboard from './pages/Dashboard';
+import Inicio from './pages/Inicio';
 import Empresas from './pages/Empresas';
+import EmpresaDetalhe from './pages/EmpresaDetalhe';
 import NovaEmpresa from './pages/NovaEmpresa';
 import Configuracoes from './pages/Configuracoes';
 import Chat from './pages/Chat';
@@ -28,6 +31,8 @@ import Separacao from './pages/Separacao';
 import Logistica from './pages/Logistica';
 import Entregas from './pages/Entregas';
 import Conferencia from './pages/Conferencia';
+import Impressao from './pages/Impressao';
+import Transferencias from './pages/Transferencias';
 import Financeiro from './pages/Financeiro';
 import Links from './pages/Links';
 import RedirectLink from './pages/RedirectLink';
@@ -61,12 +66,21 @@ function HomeRoute() {
 function IndexRoute() {
   const { slug } = useParams();
   if (slug === 'focus') return <Navigate to={`/focus/empresas`} replace />;
-  return <Dashboard />;
+  return <Inicio />;
 }
 
 function CommerceRoute({ children }: { children: React.ReactNode }) {
   const { slug } = useParams();
   if (slug === 'focus') return <Navigate to={`/${slug ?? ''}`} replace />;
+  return <>{children}</>;
+}
+
+function ModuloWhatsAppRoute({ children }: { children: React.ReactNode }) {
+  const { slug } = useParams();
+  const moduloWhatsAppAtivo = useSistemaStore((state) => state.config.moduloWhatsappAtivo);
+  if (!moduloWhatsAppAtivo) {
+    return <Navigate to={`/${slug ?? ''}`} replace />;
+  }
   return <>{children}</>;
 }
 
@@ -99,11 +113,15 @@ function App() {
 
   useEffect(() => {
     const url = logoUrl || CONFIG_PADRAO.logoUrl;
-    const href = midiaUrl(url);
+    const usaLogoPadraoFocus = !url || url === '/focus-eshop-logo.png' || url === '/focus-logo-roxo.png';
+    const hrefIcone = usaLogoPadraoFocus ? '/favicon.svg' : midiaUrl(url);
     const link = document.querySelector<HTMLLinkElement>("link[rel='icon']");
-    if (link && href) link.href = href;
-    if (href) {
-      const absoluto = /^https?:\/\//i.test(href) ? href : new URL(href, window.location.origin).href;
+    if (link && hrefIcone) link.href = hrefIcone;
+
+    // Para og:image (compartilhamento), a versão roxa da lupa garante contraste em cards claros.
+    const hrefOg = usaLogoPadraoFocus ? '/focus-logo-roxo.png' : midiaUrl(url);
+    if (hrefOg) {
+      const absoluto = /^https?:\/\//i.test(hrefOg) ? hrefOg : new URL(hrefOg, window.location.origin).href;
       setMeta('meta[property="og:image"]', absoluto);
     }
   }, [logoUrl]);
@@ -111,6 +129,7 @@ function App() {
   return (
     <BrowserRouter>
       <WakeUpBanner />
+      <AlertaGlobal />
       <Routes>
         <Route path="/" element={<HomeRoute />} />
 
@@ -120,8 +139,10 @@ function App() {
         
         <Route path="/:slug" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
           <Route index element={<IndexRoute />} />
-          <Route path="empresas" element={<Empresas />} />
+          <Route path="painel" element={<Dashboard />} />
+        <Route path="empresas" element={<Empresas />} />
           <Route path="empresas/nova" element={<NovaEmpresa />} />
+        <Route path="empresas/:id" element={<EmpresaDetalhe />} />
           <Route path="configuracoes" element={<Configuracoes />} />
           <Route path="chat" element={<Chat />} />
 
@@ -129,11 +150,14 @@ function App() {
           <Route path="empresa/avisos" element={<EmpresaAvisos />} />
           <Route path="empresa/enquetes" element={<EmpresaEnquetes />} />
 
-          <Route path="comercial" element={<Comercial />} />
+          {/* Só as telas que dependem do WhatsApp ficam atrás do módulo.
+              Pedidos, clientes, contatos, promoções, cupons e prospecção
+              continuam acessíveis com a integração desligada. */}
+          <Route path="comercial" element={<ModuloWhatsAppRoute><Comercial /></ModuloWhatsAppRoute>} />
           <Route path="comercial/pedidos" element={<ComercialPedidos />} />
           <Route path="comercial/clientes" element={<ComercialClientes />} />
-          <Route path="comercial/contatos" element={<ComercialContatos />} />
-          <Route path="comercial/lista-atendimentos" element={<ComercialListaAtendimentos />} />
+          <Route path="comercial/contatos" element={<ModuloWhatsAppRoute><ComercialContatos /></ModuloWhatsAppRoute>} />
+          <Route path="comercial/lista-atendimentos" element={<ModuloWhatsAppRoute><ComercialListaAtendimentos /></ModuloWhatsAppRoute>} />
           <Route path="comercial/promocoes" element={<ComercialPromocoes />} />
           <Route path="comercial/cupons" element={<ComercialCupons />} />
           <Route path="comercial/prospeccao" element={<ComercialProspeccao />} />
@@ -146,8 +170,10 @@ function App() {
           <Route path="logistica" element={<Logistica />} />
 
           <Route path="conferencia" element={<Conferencia />} />
+          <Route path="impressao" element={<Impressao />} />
           <Route path="entregas" element={<Entregas />} />
           <Route path="financeiro" element={<Financeiro />} />
+          <Route path="transferencias" element={<Transferencias />} />
         </Route>
 
         <Route path="/:slug/commerce" element={<CommerceRoute><LayoutPublico /></CommerceRoute>}>

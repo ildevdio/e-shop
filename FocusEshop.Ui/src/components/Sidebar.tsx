@@ -1,16 +1,19 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   Home, Settings, MessageSquare, Package, Map, CheckSquare, Truck,
-  Bell, Users, Contact, ClipboardList, Wheat, BookOpen, ShieldCheck, Building2, X, BadgePercent, Tag, BarChart3, MapPin,
+  Bell, Users, ClipboardList, Wheat, BookOpen, ShieldCheck, Building2, X,
+  BadgePercent, Tag, BarChart3, MapPin, ArrowRightLeft, CreditCard,
+  ShieldAlert, ChevronDown, Contact,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import GrainPattern from './GrainPattern';
+import TechGridPattern from './TechGridPattern';
 import { entregaService } from '../services/entregaService';
 import { useSistemaStore, CONFIG_PADRAO } from '../store/sistemaStore';
 import { useUiStore } from '../store/uiStore';
 import { getSlug } from '../services/tenantSetup';
-import { midiaUrl } from '../utils/imageUrl';
+import { logoFocusPorFundo } from '../utils/imageUrl';
 
 interface NavItem {
   icon: LucideIcon;
@@ -18,14 +21,23 @@ interface NavItem {
   path: string;
 }
 
+interface NavSection {
+  label: string;
+  icon?: LucideIcon;
+  items: NavItem[];
+  condition?: boolean;
+}
+
 interface SidebarProps {
   role: string | null;
   setores: string[];
   usuarioId: number | null;
   className?: string;
+  variant?: 'sidebar' | 'dock';
+  onClose?: () => void;
 }
 
-export default function Sidebar({ role, setores, usuarioId, className }: SidebarProps) {
+export default function Sidebar({ role, setores, usuarioId, className, variant = 'sidebar', onClose }: SidebarProps) {
   const isAdmin = role === 'AdminMaster' || role === 'SuperAdmin';
   const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const hasSetor = (nome: string) => setores.some(s => normalize(s) === normalize(nome));
@@ -41,174 +53,383 @@ export default function Sidebar({ role, setores, usuarioId, className }: Sidebar
     entregaService.temEntregasPendentes(usuarioId).then(setTemEntregasPendentes);
   }, [usuarioId]);
 
-  const generalNav: NavItem[] = [
-    { icon: Home, label: 'Início', path: '/' },
-    { icon: BookOpen, label: 'Catálogo', path: '/catalogo' },
-  ];
-
-  const sectorNav: NavItem[] = [];
-  if (isAdmin || hasSetor('Comercial')) {
-    sectorNav.push({ icon: MessageSquare, label: 'Atendimento', path: '/comercial' });
-  }
-  if (isAdmin || hasSetor('Comercial') || hasSetor('Vendedor')) {
-    sectorNav.push(
-      { icon: Contact, label: 'Contatos', path: '/comercial/contatos' },
-      { icon: Users, label: 'Clientes', path: '/comercial/clientes' },
-      { icon: ClipboardList, label: 'Pedidos', path: '/comercial/pedidos' },
-      { icon: BadgePercent, label: 'Promoções', path: '/comercial/promocoes' },
-      { icon: Tag, label: 'Cupons', path: '/comercial/cupons' },
-    );
-  }
-  if (isAdmin || hasSetor('Comercial')) {
-    sectorNav.push(
-      { icon: ClipboardList, label: 'Atendimentos', path: '/comercial/lista-atendimentos' },
-      { icon: MapPin, label: 'Prospecção', path: '/comercial/prospeccao' },
-    );
-  }
   const separacaoAtiva = config.separacaoAtiva ?? true;
   const conferenciaAtiva = config.conferenciaAtiva ?? true;
   const usarRotas = config.usarRotas ?? true;
 
-  if ((isAdmin || hasSetor('Separação')) && separacaoAtiva) sectorNav.push({ icon: Package, label: 'Separação', path: '/separacao' });
-  if ((isAdmin || hasSetor('Conferência')) && conferenciaAtiva) sectorNav.push({ icon: CheckSquare, label: 'Conferência', path: '/conferencia' });
-  if ((isAdmin || hasSetor('Logística')) && usarRotas) {
-    sectorNav.push(
-      { icon: Map, label: 'Logística', path: '/logistica' },
-    );
-  }
-  if (isAdmin || hasSetor('Entregas') || temEntregasPendentes) {
-    if (!sectorNav.some(i => i.path === '/entregas')) {
-      sectorNav.push({ icon: Truck, label: 'Entregas', path: '/entregas' });
+  const financeiroAtivo = isAdmin || hasSetor('Financeiro');
+  const moduloFinanceiro = config.moduloFinanceiroAtivo;
+  const moduloWhatsappAtivo = config.moduloWhatsappAtivo;
+
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+  const toggleSection = (label: string) => {
+    setExpandedSections(prev => ({ ...prev, [label]: !prev[label] }));
+  };
+  const isExpanded = (label: string) => expandedSections[label] ?? true;
+  const initialMount = useRef(true);
+
+  const buildSections = useCallback((): NavSection[] => {
+    const sections: NavSection[] = [];
+
+    if (slug === 'focus') {
+      sections.push({
+        label: 'FOCUS ADMIN',
+        icon: Building2,
+        items: [
+          { icon: Building2, label: 'Cadastro de Empresas', path: '/empresas' },
+          { icon: Settings, label: 'Configurações', path: '/configuracoes' },
+        ],
+      });
+      return sections;
     }
-  }
-  if (isAdmin || hasSetor('Financeiro')) {
-    sectorNav.push({ icon: ShieldCheck, label: 'Financeiro', path: '/financeiro' });
-  }
-  if (isAdmin || hasSetor('Financeiro') || hasSetor('Comercial')) {
-    sectorNav.push({ icon: BarChart3, label: 'Relatórios', path: '/relatorios' });
-  }
 
-  const comNav: NavItem[] = [
-    { icon: MessageSquare, label: 'Chat Interno', path: '/chat' },
-    { icon: Bell, label: 'Mural da Empresa', path: '/empresa' },
-  ];
+    const geralItems: NavItem[] = [
+      { icon: Home, label: 'Início', path: '/' },
+      { icon: BarChart3, label: 'Painel', path: '/painel' },
+      { icon: BookOpen, label: 'Catálogo', path: '/catalogo' },
+    ];
+    sections.push({ label: 'GERAL', items: geralItems });
 
-  const sysNav: NavItem[] = [];
-  if (isAdmin || hasSetor('Compras')) {
-    sysNav.push({ icon: Settings, label: 'Configurações', path: '/configuracoes' });
-  }
+    const atendimentoItems: NavItem[] = [];
+    // Todos os itens de ATENDIMENTO vêm do WhatsApp (inclusive os contatos,
+    // que são os números das conversas): sem o módulo, a seção some inteira.
+    if (moduloWhatsappAtivo) {
+      if (isAdmin || hasSetor('Comercial')) {
+        atendimentoItems.push(
+          { icon: MessageSquare, label: 'Atendimento', path: '/comercial' },
+          { icon: ClipboardList, label: 'Atendimentos', path: '/comercial/lista-atendimentos' },
+        );
+      }
+      if (isAdmin || hasSetor('Comercial') || hasSetor('Vendedor')) {
+        atendimentoItems.push({ icon: Contact, label: 'Contatos', path: '/comercial/contatos' });
+      }
+    }
+    sections.push({
+      label: 'ATENDIMENTO',
+      items: atendimentoItems,
+    });
 
-  const focusNav: NavItem[] = [
-    { icon: Building2, label: 'Cadastro de Empresas', path: '/empresas' },
-    { icon: Settings, label: 'Configurações', path: '/configuracoes' },
-  ];
+    const comercialItems: NavItem[] = [];
+    if (isAdmin || hasSetor('Comercial') || hasSetor('Vendedor')) {
+      comercialItems.push(
+        { icon: BadgePercent, label: 'Promoções', path: '/comercial/promocoes' },
+        { icon: Tag, label: 'Cupons', path: '/comercial/cupons' },
+        { icon: ClipboardList, label: 'Pedidos', path: '/comercial/pedidos' },
+        { icon: Users, label: 'Clientes', path: '/comercial/clientes' },
+      );
+    }
+    if (isAdmin || hasSetor('Comercial')) {
+      comercialItems.push({ icon: MapPin, label: 'Prospecção', path: '/comercial/prospeccao' });
+    }
+    sections.push({
+      label: 'COMERCIAL / VENDAS',
+      items: comercialItems,
+      condition: comercialItems.length > 0,
+    });
 
-  const isActive = (path: string) => {
+    if ((isAdmin || hasSetor('Separação')) && separacaoAtiva) {
+      sections.push({
+        label: 'SEPARAÇÃO',
+        items: [{ icon: Package, label: 'Separação', path: '/separacao' }],
+      });
+    }
+
+    const conferenciaItems: NavItem[] = [];
+    if ((isAdmin || hasSetor('Conferência')) && conferenciaAtiva) {
+      conferenciaItems.push({ icon: CheckSquare, label: 'Conferência', path: '/conferencia' });
+    }
+    if (isAdmin || hasSetor('Conferência') || hasSetor('Separação')) {
+
+    }
+    if (conferenciaItems.length > 0) {
+      sections.push({ label: 'CONFERÊNCIA', items: conferenciaItems });
+    }
+
+    const logisticaItems: NavItem[] = [];
+    if ((isAdmin || hasSetor('Logística')) && usarRotas) {
+      logisticaItems.push({ icon: Map, label: 'Logística', path: '/logistica' });
+    }
+    if (isAdmin || hasSetor('Entregas') || temEntregasPendentes) {
+      if (!logisticaItems.some(i => i.path === '/entregas')) {
+        logisticaItems.push({ icon: Truck, label: 'Entregas', path: '/entregas' });
+      }
+    }
+    if (logisticaItems.length > 0) {
+      sections.push({ label: 'LOGÍSTICA / ENTREGAS', items: logisticaItems });
+    }
+
+    if (isAdmin) {
+      sections.push({
+        label: 'TRANSFERÊNCIAS',
+        items: [{ icon: ArrowRightLeft, label: 'Transferências', path: '/transferencias' }],
+      });
+    }
+
+    const financeiroItems: NavItem[] = [];
+    if (financeiroAtivo && moduloFinanceiro) {
+      financeiroItems.push(
+        { icon: ShieldCheck, label: 'Financeiro', path: '/financeiro' },
+        { icon: CreditCard, label: 'Títulos', path: '/financeiro/titulos' },
+        { icon: ShieldAlert, label: 'Bloqueio de Clientes', path: '/financeiro/sugestoes-bloqueio' },
+      );
+    }
+    if (financeiroItems.length > 0) {
+      sections.push({ label: 'FINANCEIRO', items: financeiroItems });
+    }
+
+    if (isAdmin || hasSetor('Financeiro') || hasSetor('Comercial')) {
+      sections.push({
+        label: 'RELATÓRIOS',
+        items: [{ icon: BarChart3, label: 'Relatórios', path: '/relatorios' }],
+      });
+    }
+
+    const comItems: NavItem[] = [
+      { icon: MessageSquare, label: 'Chat Interno', path: '/chat' },
+      { icon: Bell, label: 'Mural da Empresa', path: '/empresa' },
+    ];
+    sections.push({ label: 'COMUNICAÇÃO', items: comItems });
+
+    const sysItems: NavItem[] = [];
+    if (isAdmin || hasSetor('Compras')) {
+      sysItems.push({ icon: Settings, label: 'Configurações', path: '/configuracoes' });
+    }
+    if (sysItems.length > 0) {
+      sections.push({ label: 'SISTEMA / CONFIGURAÇÕES', items: sysItems });
+    }
+
+    return sections.filter(s => !s.condition || s.items.length > 0);
+  }, [isAdmin, hasSetor, separacaoAtiva, conferenciaAtiva, usarRotas, financeiroAtivo, moduloFinanceiro, moduloWhatsappAtivo, slug, temEntregasPendentes, config]);
+
+  const sections = buildSections();
+
+  const isActive = useCallback((path: string) => {
     const full = `${base}${path === '/' ? '' : path}`;
     if (path === '/') return location.pathname === full;
     return location.pathname === full || location.pathname.startsWith(full + '/');
-  };
+  }, [base, location.pathname]);
 
   const { sidebarAberta, setSidebarAberta } = useUiStore();
 
+  const isDock = variant === 'dock';
+  const ehFocus = slug === 'focus';
+  const usarEstiloGraos = !ehFocus && (config.tipoEmpresa === 'naturais' || config.tipoEmpresa === 'distribuidora');
+  const logoSidebar = logoFocusPorFundo(config.logoUrl || CONFIG_PADRAO.logoUrl, 'escuro');
+
   useEffect(() => {
-    setSidebarAberta(false);
-  }, [location.pathname, setSidebarAberta]);
+    if (initialMount.current) {
+      initialMount.current = false;
+      return;
+    }
+    if (isDock) {
+      onClose?.();
+    } else {
+      setSidebarAberta(false);
+    }
+  }, [location.pathname, isDock, setSidebarAberta, onClose]);
 
   return (
     <>
-      {/* Overlay mobile */}
-      <div
-        className={`fixed inset-0 z-40 bg-black/60 backdrop-blur-sm transition-opacity duration-300 lg:hidden ${
-          sidebarAberta ? 'opacity-100' : 'pointer-events-none opacity-0'
-        }`}
-        onClick={() => setSidebarAberta(false)}
-        aria-hidden="true"
-      />
-
-      <aside
-        className={`fixed left-0 top-0 z-50 flex h-screen w-64 shrink-0 flex-col bg-sidebar text-sidebar-foreground transition-all duration-300 lg:static lg:translate-x-0 ${
-          sidebarAberta ? 'translate-x-0 shadow-2xl' : '-translate-x-full lg:translate-x-0'
-        } ${className ?? ''}`.trim()}
-      >
-        <GrainPattern opacity={0.05} color="#404040" className="inset-0 w-full h-full" animated />
-
-        <div className="relative z-10 flex h-16 items-center border-b border-sidebar-border px-5">
-          <div className="flex items-center gap-3">
-            <img src={midiaUrl(config.logoUrl || CONFIG_PADRAO.logoUrl)} alt={config.nomeEmpresa} className="h-10 w-10 object-contain" />
-            <div className="flex flex-col leading-tight">
-              <span className="font-heading font-semibold tracking-wide text-sidebar-foreground">{config.nomeEmpresa}</span>
-              <span className="text-[10px] text-sidebar-muted uppercase tracking-wider">{config.slogan}</span>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSidebarAberta(false)}
-            className="ml-auto flex h-8 w-8 items-center justify-center rounded-md text-sidebar-muted transition-colors hover:bg-sidebar-active/60 hover:text-sidebar-foreground lg:hidden"
-            title="Fechar menu"
+      {isDock ? (
+        <>
+          <div
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm transition-opacity duration-300"
+            onClick={() => onClose?.()}
+            aria-hidden="true"
+          />
+          <aside
+            className={`fixed inset-0 z-50 flex h-screen w-full flex-col bg-sidebar text-sidebar-foreground ${className ?? ''}`.trim()}
           >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-      <nav className="relative z-10 flex-1 overflow-y-auto sidebar-scrollbar px-3 py-4">
-        {slug === 'focus' ? (
-          <NavGroup label="Plataforma" items={focusNav} isActive={isActive} />
-        ) : (
-          <>
-            <NavGroup label="Geral" items={generalNav} isActive={isActive} />
-            {sectorNav.length > 0 && (
-              <NavGroup label="Setores" items={sectorNav} isActive={isActive} className="mt-5" />
+            {usarEstiloGraos ? (
+              <GrainPattern opacity={0.05} color="#404040" className="inset-0 w-full h-full" animated />
+            ) : (
+              <TechGridPattern opacity={0.14} color="#FFFFFF" size={40} className="inset-0 w-full h-full" />
             )}
-            <NavGroup label="Comunicação" items={comNav} isActive={isActive} className="mt-5" />
-            <NavGroup label="Sistema" items={sysNav} isActive={isActive} className="mt-5" />
-          </>
-        )}
-      </nav>
 
-      <div className="relative z-10 border-t border-sidebar-border px-5 py-3">
-        <div className="flex items-center gap-2">
-          <Wheat size={10} className="text-sidebar-muted" />
-          <p className="text-[10px] text-sidebar-muted uppercase tracking-wider">v0.1 — Fase 1</p>
-        </div>
-      </div>
-      </aside>
-    </>
-  );
-}
-
-function NavGroup({ label, items, isActive, className }: {
-  label: string; items: NavItem[]; isActive: (path: string) => boolean; className?: string;
-}) {
-  const slug = getSlug();
-  const base = slug ? `/${slug}` : '';
-  return (
-    <div className={className}>
-      <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-wider text-sidebar-muted">{label}</p>
-      <ul className="flex flex-col gap-0.5">
-        {items.map((item, i) => {
-          const active = isActive(item.path);
-          const Icon = item.icon;
-          return (
-            <li key={item.path} className={`anim-slide-in-left anim-delay-${Math.min(i + 1, 6)}`}>
-              <NavLink
-                to={`${base}${item.path === '/' ? '' : item.path}`}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-all duration-200 outline-none ${
-                  active
-                    ? 'bg-sidebar-active font-medium text-sidebar-foreground shadow-sm'
-                    : 'text-sidebar-muted hover:bg-sidebar-active/60 hover:text-sidebar-foreground'
-                }`}
+            <div className="relative z-10 flex h-16 items-center border-b border-sidebar-border px-5">
+              <div className="flex items-center gap-3 flex-1">
+                <img src={logoSidebar} alt={config.nomeEmpresa} className="h-10 w-10 p-1 object-contain" />
+                <div className="flex flex-col leading-tight">
+                  <span className="font-heading font-semibold tracking-wide text-sidebar-foreground">{config.nomeEmpresa}</span>
+                  <span className="text-[10px] text-sidebar-muted uppercase tracking-wider">{config.slogan}</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onClose?.()}
+                className="flex h-8 w-8 items-center justify-center rounded-md text-sidebar-muted transition-colors hover:bg-sidebar-active/60 hover:text-sidebar-foreground"
+                title="Fechar menu"
               >
-                <span className={`flex h-5 w-1 shrink-0 rounded-full transition-all duration-300 ${
-                  active ? 'bg-primary-foreground' : 'bg-transparent'
-                }`} />
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </NavLink>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <nav className="relative z-10 flex-1 overflow-y-auto sidebar-scrollbar px-3 py-4">
+              {sections.map((section) => {
+                const expanded = isExpanded(section.label);
+                const hasActiveChild = section.items.some(i => isActive(i.path));
+                return (
+                  <div key={section.label} className="mb-2 overflow-hidden">
+                    <button
+                      onClick={() => toggleSection(section.label)}
+                      className="flex w-full items-center gap-2 px-3 py-2.5 text-sidebar-muted hover:text-sidebar-foreground hover:bg-sidebar-active/60 transition-colors"
+                      aria-expanded={expanded}
+                      aria-label={section.label}
+                    >
+                      {section.icon && <section.icon className="w-4 h-4 shrink-0" />}
+                      <span className="text-[10px] font-semibold uppercase tracking-wider truncate">
+                        {section.label}
+                      </span>
+                      <ChevronDown className={`w-3 h-3 shrink-0 transition-transform duration-200 ${expanded ? '' : 'rotate-90'}`} />
+                    </button>
+                    {expanded && (
+                      <ul className="flex flex-col gap-0.5">
+                        {section.items.map((item, i) => {
+                          const active = isActive(item.path);
+                          const Icon = item.icon;
+                          return (
+                            <li key={item.path} className={`anim-slide-in-left anim-delay-${Math.min(i + 1, 6)}`}>
+                              <NavLink
+                                to={`${base}${item.path === '/' ? '' : item.path}`}
+                                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-all duration-200 outline-none ${
+                                  active
+                                    ? 'bg-sidebar-active font-medium text-sidebar-foreground shadow-sm'
+                                    : hasActiveChild
+                                      ? 'text-sidebar-foreground/70 hover:bg-sidebar-active/60 hover:text-sidebar-foreground'
+                                      : 'text-sidebar-muted hover:bg-sidebar-active/60 hover:text-sidebar-foreground'
+                                }`}
+                              >
+                                <span className={`flex h-5 w-1 shrink-0 rounded-full transition-all duration-300 ${
+                                  active ? 'bg-primary-foreground' : 'bg-transparent'
+                                }`} />
+                                <Icon className="h-4 w-4 shrink-0" />
+                                <span className="truncate">{item.label}</span>
+                              </NavLink>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
+            </nav>
+
+            <div className="relative z-10 border-t border-sidebar-border px-5 py-3">
+              <div className="flex items-center gap-2">
+                {usarEstiloGraos ? (
+                  <Wheat size={10} className="text-sidebar-muted" />
+                ) : (
+                  <img src="/focus-eshop-logo.png" alt="Focus" className="h-3.5 w-3.5 object-contain opacity-60" />
+                )}
+                <p className="text-[10px] text-sidebar-muted uppercase tracking-wider">Focus · v0.1</p>
+              </div>
+            </div>
+          </aside>
+        </>
+      ) : (
+        <>
+          <div
+            className={`fixed inset-0 z-40 bg-black/60 backdrop-blur-sm transition-opacity duration-300 lg:hidden ${
+              sidebarAberta ? 'opacity-100' : 'pointer-events-none opacity-0'
+            }`}
+            onClick={() => setSidebarAberta(false)}
+            aria-hidden="true"
+          />
+
+          <aside
+            className={`fixed left-0 top-0 z-50 flex h-screen w-52 shrink-0 flex-col bg-sidebar text-sidebar-foreground transition-all duration-300 lg:static lg:translate-x-0 ${
+              sidebarAberta ? 'translate-x-0 shadow-2xl' : '-translate-x-full lg:translate-x-0'
+            } ${className ?? ''}`.trim()}
+          >
+            {usarEstiloGraos ? (
+              <GrainPattern opacity={0.05} color="#404040" className="inset-0 w-full h-full" animated />
+            ) : (
+              <TechGridPattern opacity={0.14} color="#FFFFFF" size={40} className="inset-0 w-full h-full" />
+            )}
+
+            <div className="relative z-10 flex h-16 items-center border-b border-sidebar-border px-3.5">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <img src={logoSidebar} alt={config.nomeEmpresa} className="h-9 w-9 shrink-0 p-1 object-contain" />
+                <div className="flex min-w-0 flex-col leading-tight">
+                  <span className="truncate font-heading text-sm font-semibold tracking-wide text-sidebar-foreground">{config.nomeEmpresa}</span>
+                  <span className="truncate text-[10px] text-sidebar-muted uppercase tracking-wider">{config.slogan}</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSidebarAberta(false)}
+                className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-sidebar-muted transition-colors hover:bg-sidebar-active/60 hover:text-sidebar-foreground lg:hidden"
+                title="Fechar menu"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <nav className="relative z-10 flex-1 overflow-y-auto sidebar-scrollbar px-2 py-3.5">
+              {sections.map((section) => {
+                const expanded = isExpanded(section.label);
+                const hasActiveChild = section.items.some(i => isActive(i.path));
+                return (
+                  <div key={section.label} className="mb-2 overflow-hidden">
+                    <button
+                      onClick={() => toggleSection(section.label)}
+                      className="flex w-full items-center gap-1.5 px-2.5 py-2 text-sidebar-muted hover:text-sidebar-foreground hover:bg-sidebar-active/60 transition-colors"
+                      aria-expanded={expanded}
+                      aria-label={section.label}
+                    >
+                      {section.icon && <section.icon className="w-3.5 h-3.5 shrink-0" />}
+                      <span className="text-[10px] font-semibold uppercase tracking-wider truncate">
+                        {section.label}
+                      </span>
+                      <ChevronDown className={`w-3 h-3 shrink-0 transition-transform duration-200 ${expanded ? '' : 'rotate-90'}`} />
+                    </button>
+                    {expanded && (
+                      <ul className="flex flex-col gap-0.5">
+                        {section.items.map((item, i) => {
+                          const active = isActive(item.path);
+                          const Icon = item.icon;
+                          return (
+                            <li key={item.path} className={`anim-slide-in-left anim-delay-${Math.min(i + 1, 6)}`}>
+                              <NavLink
+                                to={`${base}${item.path === '/' ? '' : item.path}`}
+                                className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] transition-all duration-200 outline-none ${
+                                  active
+                                    ? 'bg-sidebar-active font-medium text-sidebar-foreground shadow-sm'
+                                    : hasActiveChild
+                                      ? 'text-sidebar-foreground/70 hover:bg-sidebar-active/60 hover:text-sidebar-foreground'
+                                      : 'text-sidebar-muted hover:bg-sidebar-active/60 hover:text-sidebar-foreground'
+                                }`}
+                              >
+                                <span className={`flex h-4 w-1 shrink-0 rounded-full transition-all duration-300 ${
+                                  active ? 'bg-primary-foreground' : 'bg-transparent'
+                                }`} />
+                                <Icon className="h-4 w-4 shrink-0" />
+                                <span className="truncate">{item.label}</span>
+                              </NavLink>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
+            </nav>
+
+            <div className="relative z-10 border-t border-sidebar-border px-3.5 py-3">
+              <div className="flex items-center gap-2">
+                {usarEstiloGraos ? (
+                  <Wheat size={10} className="text-sidebar-muted" />
+                ) : (
+                  <img src="/focus-eshop-logo.png" alt="Focus" className="h-3.5 w-3.5 object-contain opacity-60" />
+                )}
+                <p className="text-[10px] text-sidebar-muted uppercase tracking-wider">Focus · v0.1</p>
+              </div>
+            </div>
+          </aside>
+        </>
+      )}
+    </>
   );
 }

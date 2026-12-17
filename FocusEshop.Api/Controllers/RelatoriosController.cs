@@ -15,6 +15,14 @@ namespace FocusEshop.Api.Controllers
             _context = context;
         }
 
+        /// <summary>
+        /// Datas vindas da query string chegam como <c>DateTimeKind.Unspecified</c>,
+        /// que o Npgsql recusa gravar/comparar em <c>timestamp with time zone</c>.
+        /// Força UTC antes de usar na consulta.
+        /// </summary>
+        private static DateTime ToUtc(DateTime value) =>
+            DateTime.SpecifyKind(value, DateTimeKind.Utc);
+
         [HttpGet("vendas-periodo")]
         public async Task<IActionResult> VendasPeriodo(
             [FromQuery] string? dataInicio,
@@ -25,9 +33,9 @@ namespace FocusEshop.Api.Controllers
                 .Where(p => p.Status != "Cancelado" && p.Status != "Devolvido");
 
             if (DateTime.TryParse(dataInicio, out var di))
-                query = query.Where(p => p.DataCriacao >= di);
+                query = query.Where(p => p.DataCriacao >= ToUtc(di));
             if (DateTime.TryParse(dataFim, out var df))
-                query = query.Where(p => p.DataCriacao <= df.AddDays(1).AddTicks(-1));
+                query = query.Where(p => p.DataCriacao <= ToUtc(df).AddDays(1).AddTicks(-1));
 
             var pedidos = await query
                 .Select(p => new { p.DataCriacao, p.ValorTotal, p.ValorFinal, p.Id })
@@ -100,9 +108,14 @@ namespace FocusEshop.Api.Controllers
                 .Where(i => i.Pedido!.Status != "Cancelado" && i.Pedido!.Status != "Devolvido");
 
             if (DateTime.TryParse(dataInicio, out var di))
-                query = query.Where(i => i.Pedido!.DataCriacao >= di);
+                query = query.Where(i => i.Pedido!.DataCriacao >= ToUtc(di));
             if (DateTime.TryParse(dataFim, out var df))
-                query = query.Where(i => i.Pedido!.DataCriacao <= df.AddDays(1).AddTicks(-1));
+                query = query.Where(i => i.Pedido!.DataCriacao <= ToUtc(df).AddDays(1).AddTicks(-1));
+
+            // O percentual é sobre o total vendido no período, não sobre o
+            // Top-N: somar depois do Take() faria cada produto parecer
+            // maior do que é e a soma dos % passar de 100.
+            var valorTotalGeral = await query.SumAsync(i => i.PrecoUnitario * i.Quantidade);
 
             var resultado = await query
                 .GroupBy(i => new { i.ProdutoId, i.Produto!.Nome })
@@ -117,8 +130,6 @@ namespace FocusEshop.Api.Controllers
                 .OrderByDescending(x => x.ValorTotal)
                 .Take(limite)
                 .ToListAsync();
-
-            var valorTotalGeral = resultado.Sum(r => r.ValorTotal);
 
             return Ok(new
             {
@@ -145,9 +156,9 @@ namespace FocusEshop.Api.Controllers
                 .Where(p => p.Status != "Cancelado" && p.Status != "Devolvido" && p.ClienteId != null);
 
             if (DateTime.TryParse(dataInicio, out var di))
-                query = query.Where(p => p.DataCriacao >= di);
+                query = query.Where(p => p.DataCriacao >= ToUtc(di));
             if (DateTime.TryParse(dataFim, out var df))
-                query = query.Where(p => p.DataCriacao <= df.AddDays(1).AddTicks(-1));
+                query = query.Where(p => p.DataCriacao <= ToUtc(df).AddDays(1).AddTicks(-1));
 
             var resultado = await query
                 .GroupBy(p => new { p.ClienteId, p.Cliente!.RazaoSocialNome, p.Cliente.CpfCnpj })
@@ -183,9 +194,9 @@ namespace FocusEshop.Api.Controllers
                 .Where(p => p.Status != "Cancelado" && p.Status != "Devolvido" && p.Cliente != null && p.Cliente.VendedorId != null);
 
             if (DateTime.TryParse(dataInicio, out var di))
-                query = query.Where(p => p.DataCriacao >= di);
+                query = query.Where(p => p.DataCriacao >= ToUtc(di));
             if (DateTime.TryParse(dataFim, out var df))
-                query = query.Where(p => p.DataCriacao <= df.AddDays(1).AddTicks(-1));
+                query = query.Where(p => p.DataCriacao <= ToUtc(df).AddDays(1).AddTicks(-1));
 
             var resultado = await query
                 .GroupBy(p => new { p.Cliente!.Vendedor!.Id, p.Cliente!.Vendedor!.Nome })
@@ -218,9 +229,9 @@ namespace FocusEshop.Api.Controllers
                 .Where(i => i.Pedido!.Status != "Cancelado" && i.Pedido!.Status != "Devolvido");
 
             if (DateTime.TryParse(dataInicio, out var di))
-                query = query.Where(i => i.Pedido!.DataCriacao >= di);
+                query = query.Where(i => i.Pedido!.DataCriacao >= ToUtc(di));
             if (DateTime.TryParse(dataFim, out var df))
-                query = query.Where(i => i.Pedido!.DataCriacao <= df.AddDays(1).AddTicks(-1));
+                query = query.Where(i => i.Pedido!.DataCriacao <= ToUtc(df).AddDays(1).AddTicks(-1));
 
             var vendas = await query
                 .GroupBy(i => i.ProdutoId)
@@ -234,7 +245,7 @@ namespace FocusEshop.Api.Controllers
 
             var produtos = await _context.Produtos
                 .Where(p => p.Ativo)
-                .Select(p => new { p.Id, p.Nome, p.Estoque, p.PrecoVarejo, CategoriaNome = p.Categoria!.Nome, MarcaNome = p.Marca!.Nome })
+                .Select(p => new { p.Id, p.Nome, p.Estoque, p.PrecoVarejo, p.PrecoCusto, CategoriaNome = p.Categoria!.Nome, MarcaNome = p.Marca!.Nome })
                 .ToListAsync();
 
             var resultado = produtos
@@ -251,6 +262,14 @@ namespace FocusEshop.Api.Controllers
                         QuantidadeVendida = v?.QuantidadeVendida ?? 0,
                         ReceitaTotal = v?.ReceitaTotal ?? 0,
                         PrecoVarejo = p.PrecoVarejo,
+                        PrecoCusto = p.PrecoCusto,
+                        // Margem unitária sobre o preço de varejo. Sem custo
+                        // cadastrado a margem é igual ao preço - a tela marca
+                        // esses produtos como "sem custo" para não mentir.
+                        MargemValor = p.PrecoVarejo - p.PrecoCusto,
+                        MargemPercentual = p.PrecoVarejo > 0
+                            ? Math.Round((p.PrecoVarejo - p.PrecoCusto) / p.PrecoVarejo * 100, 1)
+                            : 0,
                         GiroEstoque = p.Estoque > 0 && (v?.QuantidadeVendida ?? 0) > 0
                             ? Math.Round((v!.QuantidadeVendida / p.Estoque), 2)
                             : 0
@@ -264,6 +283,48 @@ namespace FocusEshop.Api.Controllers
             {
                 totalProdutos = resultado.Count,
                 dados = resultado
+            });
+        }
+
+        [HttpGet("vendas-por-pagamento")]
+        public async Task<IActionResult> VendasPorPagamento(
+            [FromQuery] string? dataInicio,
+            [FromQuery] string? dataFim)
+        {
+            var query = _context.Pedidos
+                .Where(p => p.Status != "Cancelado" && p.Status != "Devolvido");
+
+            if (DateTime.TryParse(dataInicio, out var di))
+                query = query.Where(p => p.DataCriacao >= ToUtc(di));
+            if (DateTime.TryParse(dataFim, out var df))
+                query = query.Where(p => p.DataCriacao <= ToUtc(df).AddDays(1).AddTicks(-1));
+
+            var resultado = await query
+                .GroupBy(p => p.Pagamento ?? "Não informado")
+                .Select(g => new
+                {
+                    MeioPagamento = g.Key,
+                    TotalPedidos = g.Count(),
+                    ValorTotal = g.Sum(p => p.ValorFinal),
+                    TicketMedio = g.Average(p => p.ValorFinal)
+                })
+                .OrderByDescending(x => x.ValorTotal)
+                .ToListAsync();
+
+            var valorTotalGeral = resultado.Sum(r => r.ValorTotal);
+
+            return Ok(new
+            {
+                valorTotalGeral,
+                totalPedidos = resultado.Sum(r => r.TotalPedidos),
+                dados = resultado.Select(r => new
+                {
+                    r.MeioPagamento,
+                    r.TotalPedidos,
+                    r.ValorTotal,
+                    Percentual = valorTotalGeral > 0 ? Math.Round(r.ValorTotal / valorTotalGeral * 100, 1) : 0,
+                    r.TicketMedio
+                })
             });
         }
     }

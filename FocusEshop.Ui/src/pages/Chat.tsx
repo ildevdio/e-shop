@@ -1,8 +1,10 @@
+import { alerta } from '../store/alertaStore';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import * as signalR from '@microsoft/signalr';
 import { Send, Search, Hash, Users, MessageSquareText, Check, CheckCheck, Smile, Paperclip, UserPlus, X, MapPin, Package, File, ArrowLeft } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useUiStore } from '../store/uiStore';
+import { useSistemaStore } from '../store/sistemaStore';
 import { chatService, type MensagemChat } from '../services/chatService';
 import { atendimentoService } from '../services/atendimentoService';
 import { getSlug } from '../services/tenantSetup';
@@ -29,6 +31,7 @@ export default function Chat() {
   const nome = useAuthStore(state => state.nome);
   const usuarioId = useAuthStore(state => state.usuarioId);
   const { setModalAberto } = useUiStore();
+  const moduloWhatsappAtivo = useSistemaStore(state => state.config.moduloWhatsappAtivo);
   const [canais, setCanais] = useState<CanalUI[]>([]);
   const [canalAtivo, setCanalAtivo] = useState<string>('');
   const [isMobileListOpen, setIsMobileListOpen] = useState(true);
@@ -50,6 +53,13 @@ export default function Chat() {
   canaisRef.current = canais;
 
   const emojis = ['😀','😃','😄','😁','😆','😅','😂','🤣','😊','😇','🙂','😉','😌','😍','🥰','😘','😗','😙','😚','😋','😛','😝','😜','🤪','😎','🥳','🤩','😏','😒','😞','😔','😟','😕','🙁','😣','😖','😫','😩','🥺','😢','😭','😤','😡','😠','🤬','👍','👎','👊','✊','🤛','🎉','❤️','🔥','💯','✅','❌','🙏','💪','🚀','👀'];
+
+  useEffect(() => {
+    if (!moduloWhatsappAtivo) {
+      const slug = getSlug();
+      window.location.href = `/${slug}`;
+    }
+  }, [moduloWhatsappAtivo]);
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
@@ -240,6 +250,11 @@ export default function Chat() {
     if (!mensagem.trim() || !usuarioId) return;
     const canal = canaisObj[canalAtivo];
     if (!canal?.conversaId) return;
+
+    if (!moduloWhatsappAtivo) {
+      alerta('O módulo Integração WhatsApp não está ativado para esta empresa. Peça à Focus para habilitá-lo no cadastro da empresa.');
+      return;
+    }
 
     const ok = await chatService.enviarMensagemHttp(canal.conversaId, usuarioId, mensagem.trim());
     if (ok) {

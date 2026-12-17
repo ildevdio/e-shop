@@ -1,4 +1,6 @@
 export const CORES_DISPONIVEIS: { cor: string; nome: string }[] = [
+  { cor: '#5500b2', nome: 'Roxo Focus' },
+  { cor: '#000000', nome: 'Preto Absoluto' },
   { cor: '#0a0a0a', nome: 'Preto' },
   { cor: '#1e293b', nome: 'Slate' },
   { cor: '#475569', nome: 'Cinza' },
@@ -27,9 +29,9 @@ export const CORES_DISPONIVEIS: { cor: string; nome: string }[] = [
 ];
 
 export const CORES_GRADE: { cor: string; nome: string }[] = [
-  { cor: '#0a0a0a', nome: 'Preto' },
+  { cor: '#5500b2', nome: 'Roxo Focus' },
+  { cor: '#000000', nome: 'Preto Absoluto' },
   { cor: '#2563eb', nome: 'Azul' },
   { cor: '#059669', nome: 'Verde' },
-  { cor: '#dc2626', nome: 'Vermelho' },
   { cor: '#ea580c', nome: 'Laranja' },
 ];

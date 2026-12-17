@@ -1,8 +1,9 @@
+import { alerta } from '../store/alertaStore';
 import { useState, useRef, useEffect } from 'react';
 import { Plus, X, Upload, FileCheck, Trash2, Search, Filter, Calendar, RotateCcw, Loader2, ShieldAlert, Package, Truck } from 'lucide-react';
 import { getSlug } from '../services/tenantSetup';
 import { ArrowLeft } from 'lucide-react';
-import { pedidoService, type Pedido } from '../services/pedidoService';
+import { pedidoService, type Pedido, type TipoRota } from '../services/pedidoService';
 import { clienteService, type Cliente } from '../services/clienteService';
 import { produtoService, precoPorQtd, type Produto } from '../services/produtoService';
 import { useUiStore } from '../store/uiStore';
@@ -12,20 +13,7 @@ import SearchAutocomplete from '../components/SearchAutocomplete';
 import PageHeader from '../components/PageHeader';
 import { buscarCEP } from '../utils/buscarCEP';
 import { formatEstoque } from '../utils/formatEstoque';
-
-const STATUS_LABELS: Record<string, string> = {
-  BloqueadoFinanceiro: 'Pendente de Lib. Financeira',
-  AguardandoConfirmacao: 'Aguardando Confirmação',
-  Pendente: 'Pendente',
-  EmProducao: 'Em Produção',
-  EmSeparacao: 'Em Separação',
-  EmConferencia: 'Em Conferência',
-  ProntoEntrega: 'Pronto p/ Entrega',
-  ProntoRetirada: 'Pronto p/ Retirada',
-  EmEntrega: 'Em Entrega',
-  Entregue: 'Entregue',
-  Devolvido: 'Devolvido',
-};
+import { STATUS_PEDIDO_LABEL, STATUS_PEDIDO_CORES } from '../constants/statusPedido';
 
 const STATUS_GROUPS: Record<string, string[]> = {
   'Ativos': ['AguardandoConfirmacao', 'Pendente', 'EmProducao', 'EmSeparacao', 'EmConferencia', 'ProntoEntrega', 'ProntoRetirada', 'EmEntrega'],
@@ -72,7 +60,7 @@ export default function ComercialPedidos() {
   const [buscandoConsulta, setBuscandoConsulta] = useState(false);
   const [consultaRealizada, setConsultaRealizada] = useState(false);
 
-  const [novoPedido, setNovoPedido] = useState({ clienteId: '', tipoEntrega: 'Entrega', pagamento: '', prazoPagamentoDias: '', desconto: '', acrescimo: '' });
+  const [novoPedido, setNovoPedido] = useState({ clienteId: '', tipoEntrega: 'Entrega', tipoRota: 'Ida', pagamento: '', prazoPagamentoDias: '', desconto: '', acrescimo: '', valorRecebido: '' });
   const [itensPedido, setItensPedido] = useState<ItemForm[]>([]);
   const [buscaProduto, setBuscaProduto] = useState('');
   const [destaqueProduto, setDestaqueProduto] = useState(0);
@@ -84,6 +72,17 @@ export default function ComercialPedidos() {
   const davInputRef = useRef<HTMLInputElement>(null);
   const [pedidoPendenteDialog, setPedidoPendenteDialog] = useState<Pedido[] | null>(null);
   const [detalhe, setDetalhe] = useState<Pedido | null>(null);
+
+  /**
+   * Registro do dinheiro recebido no balcão. Fica separado do formulário de
+   * edição porque recebimento não é um campo do pedido: é um fato do momento,
+   * com hora e usuário, e a edição de endereço acontece o ano inteiro. A tela
+   * mostra o troco que o servidor devolveu, nunca uma subtração feita aqui.
+   */
+  const [valorRecebidoTexto, setValorRecebidoTexto] = useState('');
+  const [erroPagamento, setErroPagamento] = useState('');
+  const [salvandoPagamento, setSalvandoPagamento] = useState(false);
+  const [corrigindoPagamento, setCorrigindoPagamento] = useState(false);
   const [buscaCliente, setBuscaCliente] = useState('');
   const [showNovoCliente, setShowNovoCliente] = useState(false);
   const [showBloqueadoDialog, setShowBloqueadoDialog] = useState(false);
@@ -160,7 +159,7 @@ export default function ComercialPedidos() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.type !== 'application/pdf') {
-      alert('Somente arquivos PDF são aceitos para DAV.');
+      alerta('Somente arquivos PDF são aceitos para DAV.');
       return;
     }
     setDavFile(file);
@@ -192,6 +191,36 @@ export default function ComercialPedidos() {
     setDetalhe(null);
     setEditDetalhe(null);
     setModalAberto(false);
+    setValorRecebidoTexto('');
+    setErroPagamento('');
+    setCorrigindoPagamento(false);
+  };
+
+  /**
+   * Chama o registro de pagamento e devolve a tela ao estado que o servidor
+   * gravou. Recarrega a lista porque o troco e o carimbo mudam o que o financeiro
+   * vê, e mostrar o valor antigo ao lado do novo seria a tela discordando de si.
+   */
+  const registrarPagamento = async () => {
+    if (!detalhe) return;
+    const texto = valorRecebidoTexto.replace(',', '.').trim();
+    const valor = Number(texto);
+    if (!texto || !Number.isFinite(valor)) {
+      setErroPagamento('Informe quanto o cliente entregou.');
+      return;
+    }
+    setSalvandoPagamento(true);
+    setErroPagamento('');
+    const resultado = await pedidoService.receberPagamento(detalhe.id, valor);
+    setSalvandoPagamento(false);
+    if (!resultado.ok) {
+      setErroPagamento(resultado.mensagem);
+      return;
+    }
+    setDetalhe(resultado.pedido);
+    setValorRecebidoTexto('');
+    setCorrigindoPagamento(false);
+    await carregar();
   };
 
   const normalizarNome = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -423,19 +452,22 @@ export default function ComercialPedidos() {
     const clienteId = parseInt(novoPedido.clienteId);
     const desconto = parseFloat(novoPedido.desconto.replace(/[^\d,]/g, '').replace(',', '.')) || 0;
     const acrescimo = parseFloat(novoPedido.acrescimo.replace(/[^\d,]/g, '').replace(',', '.')) || 0;
+    const valorRecebido = novoPedido.valorRecebido ? parseFloat(novoPedido.valorRecebido.replace(/[^\d,]/g, '').replace(',', '.')) : null;
     const pedido = await pedidoService.criarPedido({
       clienteId,
       valorTotal: valorTotalCalc,
       pesoTotal: pesoTotalItens,
       tipoEntrega: novoPedido.tipoEntrega,
+      tipoRota: novoPedido.tipoRota as TipoRota,
       pagamento: novoPedido.pagamento || undefined,
       prazoPagamentoDias: novoPedido.pagamento === 'Boleto' && novoPedido.prazoPagamentoDias ? parseInt(novoPedido.prazoPagamentoDias) : undefined,
       desconto,
       acrescimo,
       itens: itensPedido.map(i => ({ produtoId: i.produtoId, quantidade: i.quantidade, precoUnitario: i.precoUnitario, pesoUnitario: i.produto?.pesoUnidade ?? 0 })),
+      valorRecebido: valorRecebido ?? undefined,
     });
     if (!pedido) return;
-    setNovoPedido({ clienteId: '', tipoEntrega: 'Entrega', pagamento: '', prazoPagamentoDias: '', desconto: '', acrescimo: '' });
+    setNovoPedido({ clienteId: '', tipoEntrega: 'Entrega', tipoRota: 'Ida', pagamento: '', prazoPagamentoDias: '', desconto: '', acrescimo: '', valorRecebido: '' });
     setItensPedido([]);
     setBuscaProduto('');
     setDestaqueProduto(0);
@@ -450,7 +482,7 @@ export default function ComercialPedidos() {
   };
 
   const resetModal = () => {
-    setNovoPedido({ clienteId: '', tipoEntrega: 'Entrega', pagamento: '', prazoPagamentoDias: '', desconto: '', acrescimo: '' });
+    setNovoPedido({ clienteId: '', tipoEntrega: 'Entrega', tipoRota: 'Ida', pagamento: '', prazoPagamentoDias: '', desconto: '', acrescimo: '', valorRecebido: '' });
     setItensPedido([]);
     setBuscaProduto('');
     setDestaqueProduto(0);
@@ -528,15 +560,7 @@ export default function ComercialPedidos() {
         onNovo={() => { setCadastrando(true); setAbaCadastro('produtos'); }}
         novoLabel="Novo Pedido"
       >
-        {abaAtiva === 'consulta' && (
-          <button
-            onClick={() => buscarConsulta()}
-            disabled={buscandoConsulta}
-            className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-white text-sm font-medium hover:bg-primary transition-colors shadow-sm disabled:opacity-50"
-          >
-            <Search size={18} /> {buscandoConsulta ? 'Buscando...' : 'Buscar'}
-          </button>
-        )}
+        
       </PageHeader>
 
       <div className="flex flex-wrap gap-2 mb-2">
@@ -780,6 +804,27 @@ export default function ComercialPedidos() {
                   </div>
 
                   <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de Rota</label>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setNovoPedido({ ...novoPedido, tipoRota: 'Ida' })}
+                        className={`flex-1 py-2.5 rounded-lg text-sm font-medium border transition-colors ${novoPedido.tipoRota === 'Ida' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-600 border-gray-300 hover:border-gray-400'}`}
+                      >
+                        Ida
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setNovoPedido({ ...novoPedido, tipoRota: 'IdaEVolta' })}
+                        className={`flex-1 py-2.5 rounded-lg text-sm font-medium border transition-colors ${novoPedido.tipoRota === 'IdaEVolta' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-gray-600 border-gray-300 hover:border-gray-400'}`}
+                      >
+                        Ida e Volta
+                      </button>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">Ida e volta: cobra o frete duas vezes (ida + retorno). Só ida: cobra uma única vez.</p>
+                  </div>
+
+                  <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Forma de Pagamento</label>
                     <select
                       value={novoPedido.pagamento}
@@ -837,6 +882,20 @@ export default function ComercialPedidos() {
                         placeholder="0,00"
                       />
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Valor entregue (R$)</label>
+                    <input
+                      type="text"
+                      value={novoPedido.valorRecebido}
+                      onChange={e => setNovoPedido({ ...novoPedido, valorRecebido: e.target.value })}
+                      className="w-full border border-gray-300 rounded-lg p-2.5 outline-none focus:border-primary focus:ring-1 focus:ring-primary text-sm"
+                      placeholder="0,00"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">
+                      Informe o valor que o cliente entregue. O troco será calculado pelo servidor.
+                    </p>
                   </div>
 
                   <div>
@@ -994,10 +1053,11 @@ export default function ComercialPedidos() {
             {PENDENTES_STATUSES.map(status => {
               const count = pedidos.filter(p => p.status === status).length;
               if (count === 0) return null;
+              const estilo = STATUS_PEDIDO_CORES[status];
               return (
-                <span key={status} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-gray-50 text-gray-600">
-                  <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
-                  {STATUS_LABELS[status]}: {count}
+                <span key={status} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium ${estilo?.chip ?? 'bg-gray-50 text-gray-600'}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${estilo?.dot ?? 'bg-gray-400'}`} />
+                  {STATUS_PEDIDO_LABEL[status]}: {count}
                 </span>
               );
             })}
@@ -1049,10 +1109,9 @@ export default function ComercialPedidos() {
                       <td className="px-6 py-4 text-gray-400">{new Date(pedido.dataCriacao).toLocaleDateString('pt-BR')}</td>
                       <td className="px-6 py-4">
                         <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ring-1 ${
-                          pedido.status === 'BloqueadoFinanceiro' ? 'bg-amber-100 text-amber-700 ring-amber-300' :
-                          'bg-gray-100 text-black ring-black/20'
+                          STATUS_PEDIDO_CORES[pedido.status]?.badge ?? 'bg-gray-100 text-black ring-black/20'
                         }`}>
-                          {STATUS_LABELS[pedido.status] ?? pedido.status}
+                          {STATUS_PEDIDO_LABEL[pedido.status] ?? pedido.status}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-right">
@@ -1088,10 +1147,9 @@ export default function ComercialPedidos() {
                         <h3 className="font-semibold text-gray-900 leading-tight mt-0.5">{pedido.cliente?.razaoSocialNome ?? '—'}</h3>
                       </div>
                       <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 ${
-                        pedido.status === 'BloqueadoFinanceiro' ? 'bg-amber-100 text-amber-700' :
-                        'bg-gray-100 text-black'
+                        STATUS_PEDIDO_CORES[pedido.status]?.badge ?? 'bg-gray-100 text-black'
                       }`}>
-                        {STATUS_LABELS[pedido.status] ?? pedido.status}
+                        {STATUS_PEDIDO_LABEL[pedido.status] ?? pedido.status}
                       </span>
                     </div>
 
@@ -1233,7 +1291,11 @@ export default function ComercialPedidos() {
               </div>
               <div className="bg-gray-50 rounded-xl p-3">
                 <span className="text-gray-400 text-xs uppercase tracking-wider">Status</span>
-                <p className="text-gray-900 font-medium mt-0.5">{STATUS_LABELS[detalhe.status] ?? detalhe.status}</p>
+                <p className="mt-1">
+                  <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ring-1 ${STATUS_PEDIDO_CORES[detalhe.status]?.badge ?? 'bg-gray-100 text-black ring-black/20'}`}>
+                    {STATUS_PEDIDO_LABEL[detalhe.status] ?? detalhe.status}
+                  </span>
+                </p>
               </div>
               <div className="sm:col-span-2 bg-gray-50 rounded-xl p-3">
                 <div className="flex items-center justify-between">
@@ -1352,6 +1414,63 @@ export default function ComercialPedidos() {
                 <span className="text-gray-400 text-xs uppercase tracking-wider">Data</span>
                 <p className="text-gray-900 font-medium mt-0.5">{new Date(detalhe.dataCriacao).toLocaleDateString('pt-BR')}</p>
               </div>
+
+              {detalhe.pagamento === 'Dinheiro' && (
+                <div className="col-span-2 bg-gray-50 rounded-xl p-3">
+                  <span className="text-gray-400 text-xs uppercase tracking-wider">Dinheiro recebido</span>
+
+                  {/*
+                    O painel só aparece para pagamento em dinheiro, que é onde o
+                    troco existe. Registrado, mostra o que o servidor gravou: o
+                    valor, o troco e quando. Antes disso, o pedido não tem
+                    dinheiro na gaveta - mesmo que o cliente tenha pedido troco
+                    no site, que é só declaração.
+                  */}
+                  {detalhe.pagamentoRecebidoEm && !corrigindoPagamento ? (
+                    <div className="mt-1">
+                      <p className="text-gray-900 font-medium">
+                        Recebido {(detalhe.valorRecebido ?? 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                        {detalhe.troco > 0 && ` · troco de R$ ${detalhe.troco.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
+                      </p>
+                      <p className="text-xs text-gray-400 mt-0.5">
+                        em {new Date(detalhe.pagamentoRecebidoEm).toLocaleString('pt-BR')}
+                      </p>
+                      <button
+                        onClick={() => { setCorrigindoPagamento(true); setValorRecebidoTexto(''); setErroPagamento(''); }}
+                        className="mt-2 text-xs text-primary underline"
+                      >
+                        Corrigir valor
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="mt-1 space-y-2">
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={valorRecebidoTexto}
+                          onChange={e => setValorRecebidoTexto(e.target.value)}
+                          placeholder="Quanto o cliente entregou"
+                          className="flex-1 border border-gray-300 rounded-lg p-2 outline-none focus:border-primary text-sm"
+                        />
+                        <button
+                          onClick={registrarPagamento}
+                          disabled={salvandoPagamento}
+                          className="px-4 rounded-lg text-sm bg-primary text-white disabled:opacity-50"
+                        >
+                          {salvandoPagamento ? 'Registrando...' : 'Registrar'}
+                        </button>
+                      </div>
+                      {erroPagamento && <p className="text-xs text-red-600">{erroPagamento}</p>}
+                      {corrigindoPagamento && (
+                        <button onClick={() => setCorrigindoPagamento(false)} className="text-xs text-gray-400 underline">
+                          Cancelar
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="col-span-2 bg-gray-50 rounded-xl p-3">
                 <span className="text-gray-400 text-xs uppercase tracking-wider">Endereço</span>
                 {editando ? (
@@ -1482,7 +1601,7 @@ export default function ComercialPedidos() {
                     if (!ok) return;
                   }
                   const confirmou = await pedidoService.confirmarPedido(detalhe.id);
-                  if (!confirmou) { alert('Erro ao confirmar pedido.'); return; }
+                  if (!confirmou) { alerta('Erro ao confirmar pedido.'); return; }
                   fecharDetalhe();
                   await carregar();
                 }}
@@ -1495,7 +1614,7 @@ export default function ComercialPedidos() {
               <button
                 onClick={async () => {
                   const ok = await pedidoService.confirmarRetirada(detalhe.id);
-                  if (!ok) { alert('Erro ao confirmar retirada.'); return; }
+                  if (!ok) { alerta('Erro ao confirmar retirada.'); return; }
                   fecharDetalhe();
                   await carregar();
                 }}
@@ -1508,7 +1627,7 @@ export default function ComercialPedidos() {
               <button
                 onClick={async () => {
                   const ok = await pedidoService.iniciarConferencia(detalhe.id);
-                  if (!ok) { alert('Erro ao liberar pedido.'); return; }
+                  if (!ok) { alerta('Erro ao liberar pedido.'); return; }
                   fecharDetalhe();
                   await carregar();
                 }}
@@ -1521,7 +1640,7 @@ export default function ComercialPedidos() {
               onClick={async () => {
                 if (!window.confirm('Tem certeza que deseja excluir este pedido?')) return;
                 const ok = await pedidoService.excluirPedido(detalhe.id);
-                if (!ok) { alert('Erro ao excluir pedido.'); return; }
+                if (!ok) { alerta('Erro ao excluir pedido.'); return; }
                 fecharDetalhe();
                 await carregar();
               }}

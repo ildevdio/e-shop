@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { Plus, Minus, ShoppingCart, ShoppingBag, MapPin, Phone, Loader2, ChevronLeft, ChevronRight, ArrowLeft, ArrowRight, CheckCircle2, X, User, LayoutGrid, Menu, IdCard, LogOut, Package, CalendarDays, KeyRound, AlertTriangle, Check, Trash2, SlidersHorizontal, Search, Leaf, Truck, MessageCircle, BadgePercent, Home } from 'lucide-react';
+import { Plus, Minus, ShoppingCart, ShoppingBag, MapPin, Phone, Loader2, ChevronLeft, ChevronRight, ArrowLeft, ArrowRight, CheckCircle2, X, User, LayoutGrid, Menu, IdCard, LogOut, Package, CalendarDays, KeyRound, AlertTriangle, Check, Trash2, SlidersHorizontal, Search, Leaf, Truck, MessageCircle, BadgePercent, Home, Zap, CreditCard } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import SearchAutocomplete, { type Sugestao } from '../components/SearchAutocomplete';
 import { produtoService, qtdMinimaAtacado, ehAtacado, precoPorQtd, type Produto, type Categoria, type SubCategoria, type Marca } from '../services/produtoService';
@@ -7,29 +7,23 @@ import { promocaoService, precoPromocional, pctDesconto, type PromocaoAtiva } fr
 import { bannerService, type Banner } from '../services/bannerService';
 import { categoriaService } from '../services/categoriaService';
 import { departamentoService, type Departamento } from '../services/departamentoService';
-import { pedidoService, type Pedido, type Cotacao, type TipoRota } from '../services/pedidoService';
+import { pedidoService, type Pedido, type Cotacao } from '../services/pedidoService';
+import { cobrar } from '../services/pagamentoService';
 import { clienteService, type Cliente } from '../services/clienteService';
 import { carrinhoService } from '../services/carrinhoService';
-import { imageUrl, produtoImagemUrl, midiaUrl } from '../utils/imageUrl';
-import { marcaService } from '../services/marcaService';
+import { imageUrl, produtoImagemUrl, midiaUrl, marcaImagemUrl } from '../utils/imageUrl';
 import { buscarCEP } from '../utils/buscarCEP';
 import { formatEstoque } from '../utils/formatEstoque';
 import { calcularTotais } from '../utils/totaisCarrinho';
 import { useSistemaStore, DESIGNS_ECOMMERCE, CONFIG_PADRAO } from '../store/sistemaStore';
 import { tenantHeaders } from '../services/tenantSetup';
+import { STATUS_PEDIDO_LABEL, STATUS_PEDIDO_CORES } from '../constants/statusPedido';
 
 const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:5050') + '/api';
 
 function useDesign() {
   const design = useSistemaStore((s) => s.config.designEcommerce);
   return (DESIGNS_ECOMMERCE[design] ?? DESIGNS_ECOMMERCE.claro).estilos;
-}
-
-function marcaImagemUrl(marca: { id: number; imagemUrl?: string | null; imagemContentType?: string | null } | null | undefined): string | undefined {
-  if (!marca) return undefined;
-  if (marca.imagemContentType && marca.id) return marcaService.getImagemUrl(marca.id);
-  if (marca.imagemUrl) return imageUrl(marca.imagemUrl);
-  return undefined;
 }
 
 function formatPreco(v: number) {
@@ -84,34 +78,9 @@ function formatarData(iso: string) {
   return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-const rotuloStatus: Record<string, string> = {
-  AguardandoConfirmacao: 'Aguardando confirmação',
-  Pendente: 'Pendente',
-  EmSeparacao: 'Em separação',
-  EmConferencia: 'Em conferência',
-  ProntoRetirada: 'Pronto para retirada',
-  EmEntrega: 'Em entrega',
-  Entregue: 'Entregue',
-  Concluido: 'Concluído',
-  Cancelado: 'Cancelado',
-  BloqueadoFinanceiro: 'Bloqueado financeiro',
-};
-
-const statusClasse: Record<string, string> = {
-  AguardandoConfirmacao: 'bg-amber-100 text-amber-700',
-  Pendente: 'bg-blue-100 text-blue-700',
-  EmSeparacao: 'bg-violet-100 text-violet-700',
-  EmConferencia: 'bg-cyan-100 text-cyan-700',
-  ProntoRetirada: 'bg-teal-100 text-teal-700',
-  EmEntrega: 'bg-indigo-100 text-indigo-700',
-  Entregue: 'bg-green-100 text-green-700',
-  Concluido: 'bg-green-100 text-green-700',
-  Cancelado: 'bg-red-100 text-red-700',
-  BloqueadoFinanceiro: 'bg-red-100 text-red-700',
-};
-
-const labelStatus = (s: string) => rotuloStatus[s] ?? s;
-const corStatus = (s: string) => statusClasse[s] ?? 'bg-ecom-fill text-ecom-text';
+// Rótulos e cores vêm do mapa compartilhado - o Dashboard é a referência.
+const labelStatus = (s: string) => STATUS_PEDIDO_LABEL[s] ?? s;
+const corStatus = (s: string) => STATUS_PEDIDO_CORES[s]?.badge ?? 'bg-ecom-fill text-ecom-text';
 
 function corClara(hex?: string | null): boolean {
   if (!hex) return false;
@@ -629,7 +598,6 @@ function CampoQuantidade({
 function FaixaMarca({ marca, total }: { marca: Marca | null; total: number }) {
   const bandClara = corClara(marca?.cor);
   const bandBg = marca?.cor ?? '#18181b';
-  const logoMarca = marcaImagemUrl(marca);
   if (!marca) {
     return (
       <div className="flex items-center gap-3 px-5 sm:px-8 py-4 rounded-2xl border border-ecom-border bg-ecom-card">
@@ -646,8 +614,8 @@ function FaixaMarca({ marca, total }: { marca: Marca | null; total: number }) {
     <div className="relative flex items-center justify-between gap-4 px-5 sm:px-8 py-5 rounded-2xl border-2 border-ecom-strong overflow-hidden shadow-sm" style={{ backgroundColor: bandBg }}>
       <div className={`flex items-center gap-4 min-w-0 ${bandClara ? 'text-ecom-text' : 'text-white'}`}>
         <div className="flex items-center justify-center shrink-0">
-          {logoMarca ? (
-            <img src={logoMarca} alt={marca.nome} className="h-16 sm:h-20 w-auto object-contain" />
+          {marcaImagemUrl(marca) ? (
+            <img src={marcaImagemUrl(marca)} alt={marca.nome} className="h-16 sm:h-20 w-auto object-contain" />
           ) : (
             <span className={`font-heading font-bold text-2xl ${bandClara ? 'text-ecom-text' : 'text-white'}`}>{marca.nome?.[0] ?? 'M'}</span>
           )}
@@ -751,11 +719,50 @@ export default function Tabela() {
   const [abrirExclusao, setAbrirExclusao] = useState<number | null>(null);
   const [solicitante, setSolicitante] = useState({ nome: '', telefone: '', cpfCnpj: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', estado: '' });
   const [tipoEntrega, setTipoEntrega] = useState<'Entrega' | 'Retirada'>('Entrega');
-  const [tipoRota, setTipoRota] = useState<TipoRota>('Ida');
   const [pagamento, setPagamento] = useState('');
+
+  /**
+   * O cliente só mexe no valor entregue quando quer troco. O interruptor
+   * existe porque um campo vazio significaria "paga o exato" e "não pensou no
+   * assunto" ao mesmo tempo, e o pedido não teria como registrar qual dos dois
+   * foi.
+   */
+  const [precisaTroco, setPrecisaTroco] = useState(false);
+  const [valorEntregue, setValorEntregue] = useState('');
+
+  /**
+   * O número que vai para a cotação e para o pedido. Vem do texto digitado com
+   * vírgula trocada por ponto, que é como o resto das telas do projeto trata
+   * dinheiro. Vazio vira `undefined`, nunca `0`: zero é um valor declarado -
+   * e recusado, porque é menor que qualquer total - enquanto `undefined` é
+   * "não informado", que é o caso normal de quem paga o exato.
+   */
+  const valorEntregueNumero = useMemo(() => {
+    const limpo = valorEntregue.replace(',', '.').trim();
+    if (!limpo) return undefined;
+    const n = Number(limpo);
+    return Number.isFinite(n) ? n : undefined;
+  }, [valorEntregue]);
   const [enviando, setEnviando] = useState(false);
   const [pedidoCriado, setPedidoCriado] = useState(false);
+  // Modal para escolher modo de checkout: rápido (sem cadastro) ou conta
+  // Modal de escolha de checkout: 'rapido' | 'conta' | null
+  const [modoCheckout, setModoCheckout] = useState<'rapido' | 'conta' | null>(null);
+  // Pedido já criado e ainda não cobrado por cartão. A cobrança acontece por
+  // cima dele e nunca antes: quem desiste no meio do cartão deixa um pedido
+  // registrado em vez de um carrinho que o servidor nem chegou a ver.
+  const [pedidoCartao, setPedidoCartao] = useState<Pedido | null>(null);
+  const [etapaCartao, setEtapaCartao] = useState<'form' | null>(null);
+  const [carregandoSdkCartao, setCarregandoSdkCartao] = useState(false);
+  const [falhaSdkCartao, setFalhaSdkCartao] = useState(false);
+  const [cobrandoCartao, setCobrandoCartao] = useState(false);
+  const [erroCartao, setErroCartao] = useState<string | null>(null);
+  const [tentativaSdkCartao, setTentativaSdkCartao] = useState(0);
+  // Formulário do cartão inline (no drawer do carrinho)
+  const [formularioCartaoInline, setFormularioCartaoInline] = useState<unknown>(null);
+  const [montandoCartaoInline, setMontandoCartaoInline] = useState(false);
   const [buscandoCEP, setBuscandoCEP] = useState(false);
+  const [erroCEP, setErroCEP] = useState<string | null>(null);
   const [freteCep, setFreteCep] = useState('');
   const [simulandoFrete, setSimulandoFrete] = useState(false);
   const [freteSimulado, setFreteSimulado] = useState<{ disponivel: boolean; distanciaKm?: number; valorFrete?: number; valorIdaVolta?: number; mensagem: string } | null>(null);
@@ -805,7 +812,20 @@ const salvarCarrinhoRef = useRef<number | null>(null);
 
   const carrosselRef = useRef<HTMLDivElement>(null);
   const config = useSistemaStore((state) => state.config);
+  // Capacidade do servidor (existe credencial de cobrança no .env). Vem
+  // separado de config porque não é a loja quem decide.
+  const cartaoServidor = useSistemaStore((state) => state.cartaoDisponivel);
   const carregadaConfig = useSistemaStore((state) => state.carregada);
+  // Cartão só é opção quando a loja quer, o servidor consegue e existe chave
+  // pública para montar o formulário. Falhando qualquer uma das três, a opção
+  // não aparece na lista — aparecer e estourar na hora de pagar é o pior
+  // lugar para o comprador descobrir.
+  const cartaoOferecido =
+    config.pagamentoCartaoAtivo === true &&
+    cartaoServidor === true &&
+    (config.mercadoPagoPublicKey ?? '').trim().length > 0;
+  // tipoRota vem da config da loja (freteIdaEVoltaAtivo), não é escolha do cliente
+  const tipoRota = config.freteIdaEVoltaAtivo && tipoEntrega === 'Entrega' ? 'IdaEVolta' : 'Ida';
   const design = DESIGNS_ECOMMERCE[config.designEcommerce] ?? DESIGNS_ECOMMERCE.claro;
   const ds = design.estilos;
   const isWild = config.designEcommerce === 'wild';
@@ -817,8 +837,14 @@ const salvarCarrinhoRef = useRef<number | null>(null);
   const primaryBorderActive = 'border-primary bg-primary text-primary-foreground';
 
   const handleBuscarCEP = async () => {
+    const limpo = solicitante.cep.replace(/\D/g, '');
+    if (limpo.length !== 8) {
+      setErroCEP('CEP deve ter 8 dígitos');
+      return;
+    }
+    setErroCEP(null);
     setBuscandoCEP(true);
-    const resultado = await buscarCEP(solicitante.cep);
+    const resultado = await buscarCEP(limpo);
     if (resultado) {
       setSolicitante(f => ({
         ...f,
@@ -828,6 +854,8 @@ const salvarCarrinhoRef = useRef<number | null>(null);
         cidade: resultado.cidade || f.cidade,
         estado: resultado.estado || f.estado,
       }));
+    } else {
+      setErroCEP('Não foi possível encontrar o endereço para este CEP');
     }
     setBuscandoCEP(false);
   };
@@ -1301,7 +1329,42 @@ const salvarCarrinhoRef = useRef<number | null>(null);
   const finalizarPedido = async () => {
     if (!solicitante.nome.trim() || !solicitante.cpfCnpj.replace(/\D/g, '') || carrinho.size === 0) return;
     if (tipoEntrega === 'Entrega' && !solicitante.logradouro.trim()) return;
-    setEnviando(true);
+
+    const ehCartao = pagamento === 'Cartão de Crédito' || pagamento === 'Cartão de Débito';
+    console.log('[finalizarPedido] ehCartao:', ehCartao, 'formularioCartaoInline:', formularioCartaoInline, 'cartaoOferecido:', cartaoOferecido);
+
+    // Se for cartão, primeiro obtém o token do formulário inline
+    let tokenCartao: string | undefined;
+    let parcelas: number | undefined;
+    let formaProvedor: string | undefined;
+
+    if (ehCartao) {
+      if (!formularioCartaoInline) {
+        setErroCartao('Formulário do cartão ainda não carregou. Aguarde um momento.');
+        return;
+      }
+      setEnviando(true);
+      setErroCartao(null);
+      try {
+        // @ts-expect-error — API do MP.js
+        const formData = formularioCartaoInline?.getCardFormData?.();
+        if (!formData?.token) {
+          setErroCartao('Confira os dados do cartão e tente novamente.');
+          setEnviando(false);
+          return;
+        }
+        tokenCartao = formData.token;
+        parcelas = formData.installments ? Number(formData.installments) : undefined;
+        formaProvedor = formData.payment_method_id;
+      } catch {
+        setErroCartao('Erro ao ler dados do cartão. Tente novamente.');
+        setEnviando(false);
+        return;
+      }
+    } else {
+      setEnviando(true);
+    }
+
     // Só produto e quantidade vão no pedido. Preço, frete, desconto e total são
     // recalculados pelo servidor — mandar esses campos aqui permitiria enviar
     // qualquer valor.
@@ -1322,14 +1385,49 @@ const salvarCarrinhoRef = useRef<number | null>(null);
       pagamento: pagamento || undefined,
       itens,
       codigoCupom: cupomAplicado || undefined,
+      valorRecebido: precisaTroco ? valorEntregueNumero : undefined,
     });
     setEnviando(false);
     if (!pedido) return;
+
+    // Se for cartão, cobra usando o token obtido
+    if (ehCartao && tokenCartao) {
+      setCobrandoCartao(true);
+      setErroCartao(null);
+      const r = await cobrar(pedido.id, {
+        tokenCartao,
+        formaProvedor,
+        parcelas: Number.isFinite(parcelas!) && parcelas! > 0 ? parcelas : undefined,
+      });
+      setCobrandoCartao(false);
+      if (r.ok) {
+        // Sucesso - limpa formulário e mostra sucesso
+        try { (formularioCartaoInline as { destroy?: () => void })?.destroy?.(); } catch { }
+        setFormularioCartaoInline(null);
+        setPedidoCriado(true);
+        setSolicitante(solicitanteDeCliente(clienteAcesso));
+        setTipoEntrega('Entrega');
+        setPagamento('');
+        setPrecisaTroco(false);
+        setValorEntregue('');
+        setCodigoCupom('');
+        setCupomAplicado('');
+        setErroCupom('');
+        setCotacao(null);
+        limparCarrinho();
+        if (cpfAcessado) carrinhoService.limparCarrinho(cpfAcessado);
+        return;
+      }
+      setErroCartao(r.mensagem);
+      return;
+    }
+
     setPedidoCriado(true);
     setSolicitante(solicitanteDeCliente(clienteAcesso));
     setTipoEntrega('Entrega');
-    setTipoRota('Ida');
     setPagamento('');
+    setPrecisaTroco(false);
+    setValorEntregue('');
     setCodigoCupom('');
     setCupomAplicado('');
     setErroCupom('');
@@ -1338,15 +1436,208 @@ const salvarCarrinhoRef = useRef<number | null>(null);
     if (cpfAcessado) carrinhoService.limparCarrinho(cpfAcessado);
   };
 
+  // --- Pagamento com cartão (overlay) ---
+
+  /** Carrega o SDK do Mercado Pago (js/v2) sob demanda. */
+  const carregarSdkCartao = async (): Promise<void> => {
+    if (typeof window !== 'undefined' && (window as unknown as { MercadoPago?: unknown }).MercadoPago) return;
+    await new Promise<void>((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://sdk.mercadopago.com/js/v2';
+      script.async = true;
+      script.onload = () => resolve();
+      script.onerror = () => {
+        script.remove();
+        reject(new Error('Não foi possível carregar o provedor de pagamento.'));
+      };
+      document.head.appendChild(script);
+    });
+  };
+
+  /** Fecha a etapa de cartão sem cobrar (voltar / pagar depois). */
+  const fecharEtapaCartao = () => {
+    setEtapaCartao(null);
+    setPedidoCartao(null);
+    setErroCartao(null);
+    setFalhaSdkCartao(false);
+    setPedidoCriado(true); // mostra tela de sucesso com aviso de "pagar depois"
+  };
+
+  /** Envia o token do MP para o servidor cobrar. */
+  const cobrarCartao = async (dados: { token: string; installments?: number; payment_method_id?: string; issuer_id?: string }) => {
+    if (!pedidoCartao) return;
+    setCobrandoCartao(true);
+    setErroCartao(null);
+    const parcelas = Number(dados.installments);
+    const r = await cobrar(pedidoCartao.id, {
+      tokenCartao: dados.token,
+      formaProvedor: dados.payment_method_id,
+      parcelas: Number.isFinite(parcelas) && parcelas > 0 ? parcelas : undefined,
+    });
+    setCobrandoCartao(false);
+    if (r.ok) {
+      setEtapaCartao(null);
+      setPedidoCartao(null);
+      setPedidoCriado(true); // sucesso
+      return;
+    }
+    setErroCartao(r.mensagem);
+  };
+
   /**
-   * Pede os totais ao servidor sempre que o pedido muda. É esta resposta que a
-   * tela usa para mostrar valores e que o servidor usa para cobrar — por isso não
-   * pode haver dois cálculos diferentes.
+   * Efeito que monta o formulário do cartão (MP.js CardForm) quando a etapa abre.
+   * O SDK substitui os inputs por iframes hospedados pelo provedor.
    */
+  useEffect(() => {
+    if (etapaCartao !== 'form' || !pedidoCartao || !cartaoOferecido) return;
+
+    let cancelado = false;
+    let formulario: unknown = null;
+
+    const montar = async () => {
+      try {
+        await carregarSdkCartao();
+        if (cancelado) return;
+        const Sdk = (window as unknown as { MercadoPago?: new (key: string, options?: { locale?: string }) => unknown }).MercadoPago;
+        if (!Sdk) throw new Error('SDK não disponível');
+
+        const mp = new Sdk(config.mercadoPagoPublicKey, { locale: 'pt-BR' });
+        // @ts-expect-error — tipagem dinâmica do MP.js v2
+        formulario = mp.cardForm({
+          amount: pedidoCartao.valorFinal.toFixed(2),
+          autoMount: true,
+          form: {
+            id: 'form-cartao',
+            cardholderName: { id: 'cartao-titular', placeholder: 'Nome impresso no cartão' },
+            cardholderEmail: { id: 'cartao-email', placeholder: 'E-mail para o comprovante' },
+            cardNumber: { id: 'cartao-numero', placeholder: 'Número do cartão' },
+            cardExpiration: { id: 'cartao-validade', placeholder: 'MM/AA' },
+            securityCode: { id: 'cartao-cvv', placeholder: 'CVV' },
+            installments: { id: 'cartao-parcelas', placeholder: 'Parcelas' },
+            identificationType: { id: 'cartao-tipo-documento', placeholder: 'CPF/CNPJ' },
+            identificationNumber: { id: 'cartao-documento', placeholder: 'Número do documento' },
+          },
+          callbacks: {
+            onSubmit: (evento: { preventDefault: () => void }) => {
+              evento.preventDefault();
+              // @ts-expect-error — API do MP.js
+              const formData = formulario?.getCardFormData?.();
+              if (!formData?.token) {
+                setErroCartao('Confira os dados do cartão e tente novamente.');
+                return;
+              }
+              void cobrarCartao(formData);
+            },
+            onReady: () => { if (!cancelado) setCarregandoSdkCartao(false); },
+            onError: (erros: Array<{ message?: string }>) => {
+              if (cancelado) return;
+              const primeiro = Array.isArray(erros) ? erros[0] : undefined;
+              setErroCartao(primeiro?.message || 'Não foi possível ler os dados do cartão.');
+            },
+          },
+        });
+
+        if (!cancelado) setCarregandoSdkCartao(false);
+      } catch {
+        if (cancelado) return;
+        setCarregandoSdkCartao(false);
+        setFalhaSdkCartao(true);
+      }
+    };
+
+    void montar();
+
+    return () => {
+      cancelado = true;
+      try { (formulario as { destroy?: () => void })?.destroy?.(); } catch { /* SDK já descarregado */ }
+    };
+    // `tentativaSdkCartao` força remontagem ao clicar "tentar de novo"
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [etapaCartao, pedidoCartao, cartaoOferecido, config.mercadoPagoPublicKey, tentativaSdkCartao]);
+
+  // --- Formulário de cartão inline (no drawer do carrinho) ---
+  useEffect(() => {
+    const ehCartao = pagamento === 'Cartão de Crédito' || pagamento === 'Cartão de Débito';
+    if (!ehCartao || !cartaoOferecido) {
+      // Limpa o formulário se não for mais cartão
+      try { (formularioCartaoInline as { destroy?: () => void })?.destroy?.(); } catch { }
+      setFormularioCartaoInline(null);
+      return;
+    }
+
+    let cancelado = false;
+    let formulario: unknown = null;
+
+    const montar = async () => {
+      try {
+        setMontandoCartaoInline(true);
+        setErroCartao(null);
+        await carregarSdkCartao();
+        if (cancelado) return;
+        const Sdk = (window as unknown as { MercadoPago?: new (key: string, options?: { locale?: string }) => unknown }).MercadoPago;
+        if (!Sdk) throw new Error('SDK não disponível');
+
+        const mp = new Sdk(config.mercadoPagoPublicKey, { locale: 'pt-BR' });
+        // @ts-expect-error — tipagem dinâmica do MP.js v2
+        formulario = mp.cardForm({
+          amount: cotacao?.valorFinal?.toFixed(2) || valorTotalCarrinho.toFixed(2),
+          autoMount: true,
+          form: {
+            id: 'form-cartao-inline',
+            cardholderName: { id: 'cartao-titular-inline', placeholder: 'Nome impresso no cartão' },
+            cardholderEmail: { id: 'cartao-email-inline', placeholder: 'E-mail para o comprovante' },
+            cardNumber: { id: 'cartao-numero-inline', placeholder: 'Número do cartão' },
+            cardExpiration: { id: 'cartao-validade-inline', placeholder: 'MM/AA' },
+            securityCode: { id: 'cartao-cvv-inline', placeholder: 'CVV' },
+            installments: { id: 'cartao-parcelas-inline', placeholder: 'Parcelas' },
+            identificationType: { id: 'cartao-tipo-documento-inline', placeholder: 'CPF/CNPJ' },
+            identificationNumber: { id: 'cartao-documento-inline', placeholder: 'Número do documento' },
+          },
+          callbacks: {
+            onSubmit: (evento: { preventDefault: () => void }) => {
+              evento.preventDefault();
+              // O submit será feito via finalizarPedido
+            },
+            onReady: () => { if (!cancelado) setMontandoCartaoInline(false); },
+            onError: (erros: Array<{ message?: string }>) => {
+              if (cancelado) return;
+              const primeiro = Array.isArray(erros) ? erros[0] : undefined;
+              setErroCartao(primeiro?.message || 'Não foi possível ler os dados do cartão.');
+            },
+          },
+        });
+
+        setFormularioCartaoInline(formulario);
+        if (!cancelado) setMontandoCartaoInline(false);
+      } catch {
+        if (cancelado) return;
+        setMontandoCartaoInline(false);
+        setFalhaSdkCartao(true);
+      }
+    };
+
+    void montar();
+
+    return () => {
+      cancelado = true;
+      try { (formulario as { destroy?: () => void })?.destroy?.(); } catch { }
+      setFormularioCartaoInline(null);
+    };
+  }, [pagamento, cartaoOferecido, config.mercadoPagoPublicKey, cotacao?.valorFinal, valorTotalCarrinho]);
+
   const recotar = useCallback(async () => {
     if (carrinho.size === 0) {
       setCotacao(null);
       setFreteBloqueado(false);
+      return;
+    }
+    // Só tenta cotar se tiver CEP válido (8 dígitos) ou se for retirada
+    const cepLimpo = solicitante.cep.replace(/\D/g, '');
+    if (tipoEntrega === 'Entrega' && cepLimpo.length !== 8) {
+      setCotacao(null);
+      setFreteBloqueado(false);
+      setErroCotacao('');
+      setCarregandoCotacao(false);
       return;
     }
     setCarregandoCotacao(true);
@@ -1358,6 +1649,8 @@ const salvarCarrinhoRef = useRef<number | null>(null);
       cep: solicitante.cep,
       codigoCupom: cupomAplicado || undefined,
       cpfCnpj: solicitante.cpfCnpj || undefined,
+      pagamento: pagamento || undefined,
+      valorRecebido: precisaTroco ? valorEntregueNumero : undefined,
     });
     setCarregandoCotacao(false);
     if (resultado.ok) {
@@ -1368,7 +1661,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
       setCotacao(null);
       setFreteBloqueado(resultado.freteBloqueado);
     }
-  }, [carrinho, tipoEntrega, tipoRota, solicitante.cep, solicitante.cpfCnpj, cupomAplicado]);
+  }, [carrinho, tipoEntrega, tipoRota, solicitante.cep, solicitante.cpfCnpj, cupomAplicado, pagamento, precisaTroco, valorEntregueNumero]);
 
   // Recalcula sempre que o pedido muda. É o que garante que a tela e a cobrança
   // nunca divirjam.
@@ -1485,7 +1778,8 @@ const salvarCarrinhoRef = useRef<number | null>(null);
   }
 
   return (
-    <div className={`min-h-screen bg-ecom-bg transition-[padding] duration-300 ${config.tipoMenu === 'lateral' ? (sidebarExpandida ? 'md:pl-72' : 'md:pl-16') : ''}`}>
+    <>
+      <div className={`min-h-screen bg-ecom-bg transition-[padding] duration-300 ${config.tipoMenu === 'lateral' ? (sidebarExpandida ? 'md:pl-72' : 'md:pl-16') : ''}`}>
       
       {/* ── Sidebar lateral (recolhe / expande) ── */}
       {config.tipoMenu === 'lateral' && (
@@ -1993,6 +2287,112 @@ const salvarCarrinhoRef = useRef<number | null>(null);
             </button>
             <h1 className="font-heading text-2xl text-ecom-text">Seu Pedido</h1>
           </div>
+          {/* Overlay de pagamento com cartão — abre após criar o pedido, antes do sucesso */}
+          {etapaCartao === 'form' && pedidoCartao && (
+            <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+              <div className="bg-ecom-surface p-6 rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto">
+                <div className="flex items-start justify-between gap-4 mb-4">
+                  <div>
+                    <h2 className="text-lg font-bold text-ecom-text">Pagamento com cartão</h2>
+                    <p className="text-xs text-ecom-muted mt-1">
+                      Pedido <strong>{pedidoCartao.numero || `#${pedidoCartao.id}`}</strong> · R$ {pedidoCartao.valorFinal.toFixed(2)}
+                    </p>
+                  </div>
+                </div>
+
+                {erroCartao && (
+                  <p className="mb-4 text-xs rounded-xl bg-red-500/10 border border-red-500/40 text-red-400 p-3">{erroCartao}</p>
+                )}
+
+                {falhaSdkCartao ? (
+                  <div className="rounded-xl border border-ecom-border p-4">
+                    <p className="text-sm text-ecom-text">
+                      Não conseguimos carregar o formulário do cartão. Isso costuma ser conexão ou bloqueio de extensão do navegador.
+                    </p>
+                    <button
+                      onClick={() => { setErroCartao(null); setTentativaSdkCartao(n => n + 1); }}
+                      className="mt-3 w-full py-3 rounded-xl text-sm font-bold border border-ecom-border text-ecom-text hover:bg-ecom-card transition-colors"
+                    >
+                      Tentar carregar de novo
+                    </button>
+                  </div>
+                ) : (
+                  <form
+                    id="form-cartao"
+                    className="space-y-3"
+                    onSubmit={e => e.preventDefault()}
+                  >
+                    <div>
+                      <label htmlFor="cartao-numero" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">Número do cartão</label>
+                      <input id="cartao-numero" type="text" inputMode="numeric" autoComplete="cc-number" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="cartao-validade" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">Validade</label>
+                        <input id="cartao-validade" type="text" placeholder="MM/AA" autoComplete="cc-exp" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text" />
+                      </div>
+                      <div>
+                        <label htmlFor="cartao-cvv" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">CVV</label>
+                        <input id="cartao-cvv" type="text" inputMode="numeric" autoComplete="cc-csc" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text" />
+                      </div>
+                    </div>
+                    <div>
+                      <label htmlFor="cartao-titular" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">Nome impresso no cartão</label>
+                      <input id="cartao-titular" type="text" autoComplete="cc-name" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text" />
+                    </div>
+                    <div>
+                      <label htmlFor="cartao-email" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">E-mail para o comprovante</label>
+                      <input id="cartao-email" type="email" autoComplete="email" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="cartao-tipo-documento" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">Documento</label>
+                        <select id="cartao-tipo-documento" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text">
+                          <option value="">—</option>
+                          <option value="CPF">CPF</option>
+                          <option value="CNPJ">CNPJ</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="cartao-documento" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">Número</label>
+                        <input id="cartao-documento" type="text" inputMode="numeric" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text" />
+                      </div>
+                    </div>
+                    <div>
+                      <label htmlFor="cartao-parcelas" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">Parcelas</label>
+                      <select id="cartao-parcelas" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text">
+                        <option value="">—</option>
+                      </select>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={carregandoSdkCartao || cobrandoCartao}
+                      className={`w-full py-3 rounded-xl font-bold text-sm transition-colors ${carregandoSdkCartao || cobrandoCartao ? 'bg-ecom-card text-ecom-muted border border-ecom-border cursor-wait' : 'bg-primary text-primary-foreground hover:bg-primary/90'}`}
+                    >
+                      {cobrandoCartao ? 'Cobrando...' : carregandoSdkCartao ? 'Carregando...' : `Pagar R$ ${pedidoCartao.valorFinal.toFixed(2)}`}
+                    </button>
+                  </form>
+                )}
+
+                <p className="text-[11px] text-ecom-muted mt-3">
+                  Seus dados do cartão são preenchidos dentro do provedor, em campos que não pertencem a esta loja. Nós recebemos apenas a autorização da compra.
+                </p>
+
+                <button
+                  onClick={fecharEtapaCartao}
+                  disabled={cobrandoCartao}
+                  className="w-full mt-2 py-2 text-xs font-semibold text-ecom-muted hover:text-ecom-text transition-colors"
+                >
+                  Pagar depois
+                </button>
+                <p className="text-[11px] text-ecom-muted mt-1 text-center">
+                  O pedido fica aguardando pagamento. Se não for pago em até 24 horas, ele é cancelado sozinho.
+                </p>
+              </div>
+            </div>
+          )}
+
           <div className="max-w-6xl mx-auto w-full px-4 py-6 flex-1 min-h-0">
             {pedidoCriado ? (
               <div className="text-center py-16">
@@ -2172,7 +2572,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                   </div>
 
                   {/* Coluna direita — informações do pedido */}
-                  <div className="space-y-5 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+                  <div className="space-y-5 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-1 pb-10">
                   {/* Dados do solicitante */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="sm:col-span-2">
@@ -2211,7 +2611,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                   </div>
 
                   {/* Ida e volta: só faz sentido quando há deslocamento até o cliente. */}
-                  {tipoEntrega === 'Entrega' && config.freteAtivo && (
+                  {tipoEntrega === 'Entrega' && config.freteAtivo && config.freteIdaEVoltaAtivo && (
                     <div>
                       <label className="text-sm font-bold block mb-2 text-ecom-text uppercase text-[11px] tracking-[0.15em]">
                         Rota
@@ -2219,17 +2619,17 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                       <div className="flex gap-3">
                         <button
                           type="button"
-                          onClick={() => setTipoRota('Ida')}
+                          disabled
                           aria-pressed={tipoRota === 'Ida'}
-                          className={`flex-1 py-3 text-sm font-bold transition-all border rounded-full ${tipoRota === 'Ida' ? primaryBorderActive : 'bg-ecom-card text-ecom-muted border-ecom-border hover:border-ecom-text'}`}
+                          className={`flex-1 py-3 text-sm font-bold transition-all border rounded-full ${tipoRota === 'Ida' ? primaryBorderActive : 'bg-ecom-card text-ecom-muted border-ecom-border hover:border-ecom-text'} opacity-50 cursor-not-allowed`}
                         >
                           Só ida
                         </button>
                         <button
                           type="button"
-                          onClick={() => setTipoRota('IdaEVolta')}
+                          disabled
                           aria-pressed={tipoRota === 'IdaEVolta'}
-                          className={`flex-1 py-3 text-sm font-bold transition-all border rounded-full ${tipoRota === 'IdaEVolta' ? primaryBorderActive : 'bg-ecom-card text-ecom-muted border-ecom-border hover:border-ecom-text'}`}
+                          className={`flex-1 py-3 text-sm font-bold transition-all border rounded-full ${tipoRota === 'IdaEVolta' ? primaryBorderActive : 'bg-ecom-card text-ecom-muted border-ecom-border hover:border-ecom-text'} opacity-50 cursor-not-allowed`}
                         >
                           Ida e volta
                         </button>
@@ -2254,14 +2654,130 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                       <option value="Dinheiro">Dinheiro</option>
                       <option value="PIX">PIX</option>
                       <option value="Boleto">Boleto</option>
-                      <option value="Cartão de Crédito">Cartão de Crédito</option>
-                      <option value="Cartão de Débito">Cartão de Débito</option>
+                      {cartaoOferecido && (
+                        <>
+                          <option value="Cartão de Crédito">Cartão de Crédito</option>
+                          <option value="Cartão de Débito">Cartão de Débito</option>
+                        </>
+                      )}
                     </select>
                     {pagamento === 'Boleto' && (
                       <p className="text-xs text-ecom-muted mt-2">
                         O vencimento do boleto será definido após análise e confirmação do pedido pela nossa equipe.
                       </p>
                     )}
+
+                    {pagamento === 'Dinheiro' && (
+                      <div className="mt-3 rounded-xl border border-ecom-border p-3">
+                        <label className="flex items-center gap-2 text-sm text-ecom-text cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={precisaTroco}
+                            onChange={e => { setPrecisaTroco(e.target.checked); if (!e.target.checked) setValorEntregue(''); }}
+                            className="w-4 h-4 accent-ecom-text"
+                          />
+                          Vou pagar com troco
+                        </label>
+
+                        {precisaTroco && (
+                          <div className="mt-3">
+                            <label className="text-xs text-ecom-muted block mb-1">
+                              Com quanto vai pagar?
+                            </label>
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              value={valorEntregue}
+                              onChange={e => setValorEntregue(e.target.value)}
+                              placeholder="Ex.: 50,00"
+                              className="w-full bg-ecom-card p-3 outline-none text-base transition-colors border border-ecom-border rounded-xl focus:border-ecom-text"
+                            />
+
+                            {/*
+                              O troco que aparece aqui é o que o servidor
+                              calculou, e não a subtração feita nesta tela. Se
+                              divergirem, o cliente lê uma nota e o motorista
+                              leva outra - e o motorista é quem está com o
+                              troco na mão.
+                            */}
+                            {cotacao?.troco != null && (
+                              <p className="mt-2 text-sm text-emerald-600 font-semibold">
+                                Levamos R$ {cotacao.troco.toFixed(2)} de troco
+                              </p>
+                            )}
+                            {cotacao?.trocoErro && (
+                              <p className="mt-2 text-sm text-red-600">{cotacao.trocoErro}</p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Formulário de cartão inline — aparece quando seleciona Cartão de Crédito/Débito */}
+                    {(pagamento === 'Cartão de Crédito' || pagamento === 'Cartão de Débito') && cartaoOferecido && (
+                      <div className="mt-4 rounded-xl border border-ecom-border p-4 bg-ecom-surface/50">
+                        <h3 className="text-sm font-bold text-ecom-text mb-3 flex items-center gap-2">
+                          <CreditCard size={16} className="text-primary" />
+                          Dados do cartão
+                        </h3>
+                        {erroCartao && (
+                          <p className="mb-3 text-xs rounded-xl bg-red-500/10 border border-red-500/40 text-red-400 p-3">{erroCartao}</p>
+                        )}
+                        <form
+                          id="form-cartao-inline"
+                          className="space-y-3"
+                          onSubmit={e => e.preventDefault()}
+                        >
+                          <div>
+                            <label htmlFor="cartao-numero-inline" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">Número do cartão</label>
+                            <input id="cartao-numero-inline" type="text" inputMode="numeric" autoComplete="cc-number" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text" disabled={montandoCartaoInline || cobrandoCartao} />
+                          </div>
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <label htmlFor="cartao-validade-inline" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">Validade</label>
+                              <input id="cartao-validade-inline" type="text" placeholder="MM/AA" autoComplete="cc-exp" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text" disabled={montandoCartaoInline || cobrandoCartao} />
+                            </div>
+                            <div>
+                              <label htmlFor="cartao-cvv-inline" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">CVV</label>
+                              <input id="cartao-cvv-inline" type="text" inputMode="numeric" autoComplete="cc-csc" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text" disabled={montandoCartaoInline || cobrandoCartao} />
+                            </div>
+                          </div>
+                          <div>
+                            <label htmlFor="cartao-titular-inline" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">Nome impresso no cartão</label>
+                            <input id="cartao-titular-inline" type="text" autoComplete="cc-name" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text" disabled={montandoCartaoInline || cobrandoCartao} />
+                          </div>
+                          <div>
+                            <label htmlFor="cartao-email-inline" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">E-mail para o comprovante</label>
+                            <input id="cartao-email-inline" type="email" autoComplete="email" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text" disabled={montandoCartaoInline || cobrandoCartao} />
+                          </div>
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <label htmlFor="cartao-tipo-documento-inline" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">Documento</label>
+                              <select id="cartao-tipo-documento-inline" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text" disabled={montandoCartaoInline || cobrandoCartao}>
+                                <option value="">—</option>
+                                <option value="CPF">CPF</option>
+                                <option value="CNPJ">CNPJ</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label htmlFor="cartao-documento-inline" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">Número</label>
+                              <input id="cartao-documento-inline" type="text" inputMode="numeric" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text" disabled={montandoCartaoInline || cobrandoCartao} />
+                            </div>
+                          </div>
+                          <div>
+                            <label htmlFor="cartao-parcelas-inline" className="text-[11px] font-bold uppercase tracking-[0.15em] text-ecom-muted block mb-1">Parcelas</label>
+                            <select id="cartao-parcelas-inline" className="w-full bg-ecom-card p-3 text-base border border-ecom-border rounded-xl outline-none focus:border-ecom-text" disabled={montandoCartaoInline || cobrandoCartao}>
+                              <option value="">—</option>
+                            </select>
+                          </div>
+
+                          <p className="text-[11px] text-ecom-muted">
+                            Seus dados do cartão são preenchidos dentro do provedor, em campos que não pertencem a esta loja. Nós recebemos apenas a autorização da compra.
+                          </p>
+                        </form>
+                      </div>
+                    )}
+
                   </div>
 
                   {/* Endereço */}
@@ -2280,9 +2796,11 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                         </div>
                         <div>
                           <div className="relative">
-                            <input value={solicitante.cep} onChange={e => setSolicitante({ ...solicitante, cep: e.target.value })} onBlur={handleBuscarCEP} className={`w-full bg-ecom-card p-3 outline-none text-base transition-colors ${buscandoCEP ? 'pr-10' : ''} border border-ecom-border rounded-xl focus:border-ecom-text bg-ecom-card`} placeholder="CEP" />
-                            {buscandoCEP && <Loader2 size={18} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-neutral-400" />}
+                            <input value={solicitante.cep} onChange={e => { setSolicitante({ ...solicitante, cep: e.target.value }); setErroCEP(null); }} onBlur={handleBuscarCEP} className={`w-full bg-ecom-card p-3 outline-none text-base transition-colors ${buscandoCEP ? 'pr-10' : (erroCEP ? 'pr-10 border-red-400' : '')} border border-ecom-border rounded-xl focus:border-ecom-text bg-ecom-card`} placeholder="CEP" />
+                            {buscandoCEP && <Loader2 size={18} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-primary" />}
+                            {erroCEP && !buscandoCEP && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-red-500 text-xs" title={erroCEP}><AlertTriangle size={16} /></span>}
                           </div>
+                          {erroCEP && <p className="text-xs text-red-500 mt-1">{erroCEP}</p>}
                         </div>
                         <div>
                           <input value={solicitante.bairro} onChange={e => setSolicitante({ ...solicitante, bairro: e.target.value })} className="w-full bg-ecom-card p-3 outline-none text-base transition-colors border border-ecom-border rounded-xl focus:border-ecom-text bg-ecom-card" placeholder="Bairro" />
@@ -2342,7 +2860,12 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                     </div>
                   )}
 
-                  <button onClick={finalizarPedido} disabled={!solicitante.nome.trim() || !solicitante.cpfCnpj.replace(/\D/g, '') || (tipoEntrega === 'Entrega' && !solicitante.logradouro.trim()) || enviando || freteBloqueado} className={`w-full py-4 font-bold text-lg transition-colors shadow-md ${ds.botaoClasse} ${solicitante.nome.trim() && solicitante.cpfCnpj.replace(/\D/g, '') && (tipoEntrega === 'Retirada' || solicitante.logradouro.trim()) && !enviando && !freteBloqueado ? primaryBg : 'bg-ecom-fill text-ecom-muted cursor-not-allowed'}`}>
+                  <button
+                    type="button"
+                    onClick={finalizarPedido}
+                    disabled={!solicitante.nome.trim() || !solicitante.cpfCnpj.replace(/\D/g, '') || (tipoEntrega === 'Entrega' && !solicitante.logradouro.trim()) || enviando || freteBloqueado || (pagamento === 'Dinheiro' && precisaTroco && !!cotacao?.trocoErro)}
+                    className={`w-full py-4 font-bold text-lg transition-colors shadow-md ${ds.botaoClasse} ${solicitante.nome.trim() && solicitante.cpfCnpj.replace(/\D/g, '') && (tipoEntrega === 'Retirada' || solicitante.logradouro.trim()) && !enviando && !freteBloqueado && !(pagamento === 'Dinheiro' && precisaTroco && !!cotacao?.trocoErro) ? primaryBg : 'bg-ecom-fill text-ecom-muted cursor-not-allowed'}`}
+                  >
                     {enviando ? 'Enviando...' : freteBloqueado ? 'Informe um CEP com entrega disponível' : 'Confirmar Pedido'}
                   </button>
                   </div>
@@ -2779,8 +3302,8 @@ const salvarCarrinhoRef = useRef<number | null>(null);
         )}
       </div>
 
-      {/* Mini barra de finalizar pedido */}
-      {totalItensCarrinho > 0 && !pedidoCriado && (
+      {/* Mini barra de finalizar pedido — apenas na visualização de catálogo */}
+      {vista === 'catalogo' && totalItensCarrinho > 0 && !pedidoCriado && (
         <div className={`fixed ${isWild ? 'bottom-20' : 'bottom-4'} inset-x-0 z-40 px-4 pointer-events-none`}>
           <div className="max-w-7xl mx-auto pointer-events-auto">
             <button
@@ -2808,7 +3331,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
         </div>
       )}
 
-      {isWild && (
+      {isWild && vista === 'catalogo' && (
         <footer className="bg-ecom-deep text-white/80">
           <div className="max-w-7xl mx-auto px-4 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
             <div className="lg:col-span-2">
@@ -2846,7 +3369,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
         </footer>
       )}
 
-      {isWild && (
+      {isWild && vista === 'catalogo' && (
         <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-xl border-t border-ecom-border">
           <div className="grid grid-cols-5">
             <button
@@ -3102,7 +3625,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                   <span className="text-xl font-black text-ecom-text">{valorTotalCarrinho.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
                 </div>
                 <button
-                  onClick={() => { setCarrinhoDrawer(false); setVista('carrinho'); }}
+                  onClick={() => { setCarrinhoDrawer(false); setModoCheckout('rapido'); }}
                   className={`w-full py-4 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-sm ${ds.botaoClasse} transition-colors shadow-sm flex items-center justify-center gap-2`}
                 >
                   <ShoppingBag size={18} /> Finalizar Pedido
@@ -3112,6 +3635,94 @@ const salvarCarrinhoRef = useRef<number | null>(null);
           </div>
         </div>
       )}
+    </div>
+
+    {/* Modal: Escolha de modo de checkout — Rápido (sem cadastro) vs Conta */}
+    <ModalEscolhaCheckout
+      mostrar={modoCheckout !== null}
+      onClose={() => setModoCheckout(null)}
+      onRapido={() => {
+        setModoCheckout(null);
+        setVista('carrinho');
+      }}
+      onConta={() => {
+        setModoCheckout(null);
+        // Já identificado nesta sessão de checkout: segue direto para o
+        // carrinho. Reabrir o modal de acesso/cadastro para quem já está
+        // logado obrigava o cliente a digitar o CPF de novo.
+        if (acessado && cpfAcessado) {
+          setVista('carrinho');
+        } else {
+          setContaAberta(true);
+        }
+      }}
+      clienteLogado={acessado ? (clienteAcesso?.razaoSocialNome || null) : null}
+    />
+    </>
+  );
+}
+
+// Modal: Escolha de modo de checkout — Rápido (sem cadastro) vs Conta
+interface ModalEscolhaCheckoutProps {
+  mostrar: boolean;
+  onClose: () => void;
+  onRapido: () => void;
+  onConta: () => void;
+  /** Nome do cliente já identificado no checkout, se houver. */
+  clienteLogado?: string | null;
+}
+
+const ModalEscolhaCheckout = ({ mostrar, onClose, onRapido, onConta, clienteLogado }: ModalEscolhaCheckoutProps) => {
+  if (!mostrar) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm" onClick={onClose}>
+      <div className="bg-ecom-surface p-6 rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-lg font-bold text-ecom-text">Como você quer finalizar?</h2>
+          <button onClick={onClose} className="p-2 hover:bg-ecom-card rounded-xl transition-colors"><X size={22} /></button>
+        </div>
+
+        <div className="space-y-4">
+          {/* Opção 1: Cliente Rápido (sem cadastro) */}
+          <button
+            onClick={() => onRapido()}
+            className="w-full p-5 bg-ecom-surface border border-ecom-border rounded-2xl text-left hover:border-primary/40 hover:bg-ecom-surface/80 transition-all flex items-start gap-4"
+          >
+            <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+              <Zap size={24} className="text-primary" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <h3 className="font-bold text-ecom-text">Comprar sem cadastro</h3>
+              <p className="text-xs text-ecom-muted mt-1">Preencha apenas o essencial: nome, telefone, CPF/CNPJ e endereço. Ideal para compras rápidas.</p>
+            </div>
+          </button>
+
+          <div className="h-px bg-ecom-border" />
+
+          {/* Opção 2: Cliente Cadastrado */}
+          <button
+            onClick={() => onConta()}
+            className="w-full p-5 bg-ecom-surface border border-ecom-border rounded-2xl text-left hover:border-primary/40 hover:bg-ecom-surface/80 transition-all flex items-start gap-4"
+          >
+            <div className="h-12 w-12 rounded-xl bg-emerald-600/10 flex items-center justify-center shrink-0">
+              <User size={24} className="text-emerald-600" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <h3 className="font-bold text-ecom-text">{clienteLogado ? `Continuar como ${clienteLogado}` : 'Acessar minha conta'}</h3>
+              <p className="text-xs text-ecom-muted mt-1">
+                {clienteLogado
+                  ? 'Você já está identificado: seus dados, endereço e carrinho salvos serão usados no pedido.'
+                  : 'Acesse com CPF/CNPJ para usar endereços salvos, ver histórico de pedidos, carrinho salvo e acompanhar entregas.'}
+              </p>
+            </div>
+          </button>
+
+          <p className="text-[11px] text-ecom-muted text-center mt-2">
+            Ao continuar, você concorda com nossos <a href="#" className="underline hover:text-primary">Termos de Uso</a> e <a href="#" className="underline hover:text-primary">Política de Privacidade</a>.
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

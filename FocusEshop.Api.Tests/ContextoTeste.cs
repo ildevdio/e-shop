@@ -35,11 +35,20 @@ namespace FocusEshop.Api.Tests
         public AppDbContext Db { get; }
         public ITenantContext Tenant { get; } = new TenantFake();
 
-        public ContextoTeste()
+        /// <summary>
+        /// Nome do banco em memória. Fica disponível porque um segundo contexto
+        /// sobre o mesmo nome é a única forma de simular duas requisições
+        /// simultâneas — que é como se prova o token de concorrência.
+        /// </summary>
+        public string NomeBase { get; }
+
+        public ContextoTeste(string? nomeBase = null)
         {
+            NomeBase = nomeBase ?? $"teste-{Guid.NewGuid()}";
+
             Db = new AppDbContext(
                 new DbContextOptionsBuilder<AppDbContext>()
-                    .UseInMemoryDatabase($"teste-{Guid.NewGuid()}")
+                    .UseInMemoryDatabase(NomeBase)
                     .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
                     .Options,
                 Tenant);
@@ -161,7 +170,8 @@ namespace FocusEshop.Api.Tests
             decimal peso = 0.5m,
             decimal valorFrete = 0m,
             bool ativo = true,
-            int empresaId = 1) => new()
+            int empresaId = 1,
+            string codigoErp = "") => new()
             {
                 Id = id,
                 EmpresaId = empresaId,
@@ -173,7 +183,8 @@ namespace FocusEshop.Api.Tests
                 UnidadeVenda = unidadeVenda,
                 PesoUnidade = peso,
                 ValorFrete = valorFrete,
-                Ativo = ativo
+                Ativo = ativo,
+                CodigoERP = codigoErp
             };
 
         public static PromocaoRegra Regra(string tipo, decimal valor, string operador = "subtrai")

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { imageUrl, midiaUrl, produtoImagemUrl } from './imageUrl';
+import { imageUrl, midiaUrl, produtoImagemUrl, logoFocusPorFundo } from './imageUrl';
 
 const API = import.meta.env.VITE_API_URL ?? 'http://localhost:5050';
 
@@ -67,5 +67,27 @@ describe('produtoImagemUrl', () => {
   it('devolve undefined quando o produto nao tem imagem', () => {
     expect(produtoImagemUrl({ id: 7 })).toBeUndefined();
     expect(produtoImagemUrl({})).toBeUndefined();
+  });
+});
+
+describe('logoFocusPorFundo', () => {
+  it('devolve undefined para vazio ou nulo', () => {
+    expect(logoFocusPorFundo(null, 'claro')).toBeUndefined();
+    expect(logoFocusPorFundo('', 'escuro')).toBeUndefined();
+  });
+
+  it('troca lupa e wordmark brancos pela versao roxa em fundo claro', () => {
+    expect(logoFocusPorFundo('/focus-eshop-logo.png', 'claro')).toBe('/focus-logo-roxo.png');
+    expect(logoFocusPorFundo('/focuswordmark.png', 'claro')).toBe('/focuswordmark-roxo.png');
+  });
+
+  it('troca lupa e wordmark roxos pela versao branca em fundo escuro', () => {
+    expect(logoFocusPorFundo('/focus-logo-roxo.png', 'escuro')).toBe('/focus-eshop-logo.png');
+    expect(logoFocusPorFundo('/focuswordmark-roxo.png', 'escuro')).toBe('/focuswordmark.png');
+  });
+
+  it('preserva logos personalizadas de clientes sem alteracao', () => {
+    expect(logoFocusPorFundo('/uploads/cliente-logo.png', 'claro')).toBe(API + '/api/Upload/cliente-logo.png');
+    expect(logoFocusPorFundo('https://cdn.exemplo.com/logo.png', 'escuro')).toBe('https://cdn.exemplo.com/logo.png');
   });
 });

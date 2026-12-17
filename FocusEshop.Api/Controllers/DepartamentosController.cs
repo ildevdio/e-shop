@@ -52,7 +52,8 @@ namespace FocusEshop.Api.Controllers
         }
 
         [HttpGet("{id}/imagem")]
-        [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any)]
+        [AllowAnonymous]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> GetDepartamentoImagem(int id)
         {
             var departamento = await _context.Departamentos.FindAsync(id);
@@ -136,3 +137,5 @@ namespace FocusEshop.Api.Controllers
         }
     }
 }
+
+

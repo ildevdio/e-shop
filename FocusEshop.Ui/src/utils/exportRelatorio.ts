@@ -11,7 +11,7 @@ export interface ExportSheet {
   rows: (string | number)[][];
 }
 
-const BRAND = 'Focus E-shop';
+const BRAND = 'Focus';
 
 function download(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
@@ -55,7 +55,7 @@ export async function exportPdf(sections: ExportSection[], fileName: string) {
       startY: 100,
       head: [sec.headers],
       body: sec.rows.map(r => r.map(String)),
-      headStyles: { fillColor: [30, 30, 30], textColor: 255, fontStyle: 'bold' },
+      headStyles: { fillColor: [85, 0, 178], textColor: 255, fontStyle: 'bold' },
       alternateRowStyles: { fillColor: [245, 245, 245] },
       margin: { left: 40, right: 40 },
     });

@@ -45,6 +45,8 @@ export interface Produto {
   subCategoria?: SubCategoria | null;
   marca?: Marca | null;
   precoVarejo: number;
+  /** Custo de aquisição - base da margem nos relatórios. */
+  precoCusto?: number;
   precoAtacado: number;
   quantidadeMinimaAtacado: number;
   vendidoAGranel: boolean;
@@ -180,6 +182,20 @@ export const produtoService = {
     } catch (error) {
       const msg = axios.isAxiosError(error) && error.response?.data?.message;
       throw new Error(msg || 'Falha ao importar produtos do ERP.');
+    }
+  },
+
+  uploadMassaFotos: async (arquivo: File): Promise<{ processados: number; produtosAtualizados: number; marcasAtualizadas: number; deptosAtualizados: number; erros: string[] }> => {
+    try {
+      const formData = new FormData();
+      formData.append('file', arquivo);
+      const response = await axios.post(`${(import.meta.env.VITE_API_URL ?? 'http://localhost:5050') + '/api/Upload'}/massa`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      return response.data;
+    } catch (error) {
+      const msg = axios.isAxiosError(error) && error.response?.data?.message;
+      throw new Error(msg || 'Falha no upload em massa de fotos.');
     }
   },
 };

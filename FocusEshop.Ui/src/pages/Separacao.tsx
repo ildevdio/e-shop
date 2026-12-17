@@ -1,3 +1,4 @@
+import { alerta } from '../store/alertaStore';
 import { useState, useEffect } from 'react';
 import { PackageOpen, Check, Play, QrCode, MapPin, Search, ArrowRight, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
@@ -89,7 +90,7 @@ export default function Separacao() {
   const toggleItem = async (itemId: number) => {
     if (usuarioId == null || !pedidoAtivo) return;
     const resultado = await pedidoService.separarItem(pedidoAtivo.id, itemId, usuarioId);
-    if (!resultado) { alert('Erro ao separar item.'); return; }
+    if (!resultado) { alerta('Erro ao separar item.'); return; }
     const atualizado = await pedidoService.getPedido(pedidoAtivo.id);
     if (atualizado) {
       const mapped = mapearPedido(atualizado);
@@ -184,7 +185,7 @@ export default function Separacao() {
               {emSeparacao.length > 0 && (
                 <>
                   <div className="pt-4 pb-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Em separação (retomar)</span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-violet-600">Em separação (retomar)</span>
                   </div>
                   {emSeparacao.map(p => {
                     const t = p.itens.length;
@@ -220,7 +221,7 @@ export default function Separacao() {
               {emConferencia.length > 0 && (
                 <>
                   <div className="pt-4 pb-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Em conferência</span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Em conferência</span>
                   </div>
                   {emConferencia.map(p => (
                     <div key={p.id} className="bg-white p-5 rounded-2xl shadow-sm ring-1 ring-gray-100/50 flex items-center gap-5 opacity-60">

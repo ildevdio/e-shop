@@ -1,3 +1,4 @@
+import { alerta } from '../store/alertaStore';
 import { useState, useEffect } from 'react';
 import { Truck, Map, Navigation, ArrowRight, Plus, Search, CheckCircle2, Trash2, ArrowUp, ArrowDown, User, Clock, Package, Filter, Calendar, RotateCcw, Pencil, X } from 'lucide-react';
 import { logisticaService, type Veiculo, type Motorista, type PedidoPronto, type EntregaRota } from '../services/logisticaService';
@@ -29,7 +30,14 @@ export default function Logistica() {
   const [activeTab, setActiveTab] = useState<'roteirizacao' | 'emEntrega' | 'consultas' | 'veiculos'>('roteirizacao');
 
   return (
-    <div className="h-full flex flex-col gap-6 min-h-0">
+    // Em desktop esta página é um painel de altura fixa: as abas dividem a altura
+    // que sobra e cada lista rola sozinha, que é o que torna "Montar Rota"
+    // usável com dois painéis lado a lado. Em tela estreita esse mesmo desenho
+    // vira o problema: a altura travada é dividida entre dois painéis empilhados
+    // e o operador recebe duas caixas de rolagem curtas, sem nunca rolar a
+    // página. Abaixo de `md` as travas de altura são soltas e a página volta a
+    // ser um documento normal, rolado pelo contêiner do Layout.
+    <div className="h-full flex flex-col gap-6 min-h-0 max-md:h-auto">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-serif font-bold text-gray-900 flex items-center gap-2">
@@ -54,7 +62,7 @@ export default function Logistica() {
         </button>
       </div>
 
-      <div className="flex-1 min-h-0 bg-white rounded-[2rem] shadow-sm border border-gray-100 overflow-hidden flex flex-col">
+      <div className="flex-1 min-h-0 bg-white rounded-[2rem] shadow-sm border border-gray-100 overflow-hidden flex flex-col max-md:flex-none max-md:overflow-visible">
         {activeTab === 'roteirizacao' && <RoteirizacaoTab />}
         {activeTab === 'emEntrega' && <EmEntregaTab />}
         {activeTab === 'consultas' && <ConsultasTab />}
@@ -144,7 +152,7 @@ function RoteirizacaoTab() {
       pedidosIds: selecionados.map(p => p.id),
     });
     if (result) {
-      alert(`Rota #${result.rotaId} gerada com sucesso!`);
+      alerta(`Rota #${result.rotaId} gerada com sucesso!`);
       setEtapa('selecionar');
       setRotaOtimizada(false);
       setVeiculoSelecionado(null);
@@ -158,7 +166,7 @@ function RoteirizacaoTab() {
   }
 
   return (
-    <div className="p-6 h-full min-h-0 flex flex-col">
+    <div className="p-6 h-full min-h-0 flex flex-col max-md:h-auto">
       <div className="flex items-center gap-4 mb-6 shrink-0">
         <button onClick={() => setEtapa('selecionar')} className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer ${etapa === 'selecionar' ? 'bg-gray-100 text-gray-800 ring-1 ring-gray-300' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}>
           <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${etapa === 'selecionar' ? 'bg-primary text-white' : 'bg-gray-300 text-white'}`}>1</span>
@@ -172,7 +180,7 @@ function RoteirizacaoTab() {
       </div>
 
       {etapa === 'selecionar' ? (
-        <div className="flex-1 flex flex-col">
+        <div className="flex-1 flex flex-col max-md:flex-none">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-semibold text-gray-800">Pedidos Prontos para Expedição</h2>
             <button onClick={() => { const todosSelecionados = pedidos.every(p => p.selecionado); setPedidos(pedidos.map(p => ({ ...p, selecionado: !todosSelecionados, ordem: !todosSelecionados ? 0 : p.ordem }))); }} className="text-sm text-black font-semibold hover:text-gray-800 transition-colors">
@@ -214,7 +222,7 @@ function RoteirizacaoTab() {
           </button>
         </div>
       ) : (
-        <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-6">
+        <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-6 max-md:flex-none">
           <div className="w-full md:w-1/2 min-h-0 flex flex-col rounded-2xl bg-gray-50/50 border border-gray-100 overflow-hidden">
             <div className="p-5 border-b border-gray-100 bg-white flex items-center justify-between shrink-0">
               <h2 className="font-semibold text-gray-800">Pedidos na Rota ({selecionados.length})</h2>
@@ -646,7 +654,7 @@ function ConsultasTab() {
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto overflow-x-auto">
         {carregando ? (
           <div className="flex items-center justify-center py-16 text-gray-400 text-sm">Carregando...</div>
         ) : !consultaRealizada ? (
@@ -663,7 +671,7 @@ function ConsultasTab() {
         ) : (
           <>
             {/* Desktop Table */}
-            <table className="hidden md:table w-full text-left text-sm text-gray-500">
+            <table className="hidden md:table w-full text-left text-sm text-gray-500 min-w-[860px]">
               <thead className="text-xs text-gray-700 uppercase bg-gray-50 border-b sticky top-0">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Pedido</th>

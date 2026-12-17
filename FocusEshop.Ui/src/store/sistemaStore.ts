@@ -60,6 +60,30 @@ export interface ConfiguracaoSistema {
   usarRotas: boolean;
   usarPeso: boolean;
   googleMapsApiKey: string;
+  /** JSON com as flags de campos da etiqueta de expedição. Vazio = tudo ligado. */
+  etiquetaExpedicaoCampos: string;
+  /** JSON com as flags de campos da etiqueta de produto. Vazio = tudo ligado. */
+  etiquetaProdutoCampos: string;
+  /** Nome exato da impressora no Windows, para a etiqueta de expedição. */
+  impressoraExpedicao: string;
+  /** Nome exato da impressora no Windows, para a etiqueta de produto. */
+  impressoraProduto: string;
+  /** Preferência de formato: html, escpos ou zpl (hoje ainda sem efeito na fila). */
+  impressaoFormatoPadrao: string;
+  /** Oferece cartão de crédito/débito no checkout da vitrine. */
+  pagamentoCartaoAtivo: boolean;
+  /** Public Key do provedor, para o navegador montar o formulário de cartão. */
+  mercadoPagoPublicKey: string;
+  /** Access Token do Mercado Pago (sensível, só admin vê). */
+  mercadoPagoAccessToken: string;
+  /** Se a loja oferece frete ida e volta (entrega + coleta/retorno). */
+  freteIdaEVoltaAtivo: boolean;
+  /** Se o módulo financeiro está ativo na empresa. */
+  moduloFinanceiroAtivo: boolean;
+  /** Se o módulo WhatsApp está ativo na empresa. */
+  moduloWhatsappAtivo: boolean;
+  /** Meios de pagamento configurados para esta empresa. */
+  meiosPagamento?: any[];
 }
 
 export const TIPOS_EMPRESA: Record<string, { nome: string; descricao: string }> = {
@@ -158,11 +182,40 @@ function salvarConfigLocal(config: ConfiguracaoSistema) {
   }
 }
 
+/**
+ * Lê os motivos de uma recusa.
+ *
+ * O servidor tem dois formatos de erro e os dois precisam aparecer para quem
+ * salvou: a maioria das validações vem como `{ message }` sozinho, e a página
+ * de links vem como `{ message, erros: [...] }`, um motivo por link. Ler só a
+ * lista esconderia a recusa de CNPJ, e ler só a mensagem esconderia qual link
+ * está com endereço inválido.
+ *
+ * Se o corpo não for JSON, ou vier vazio, o erro vira genérico em vez de
+ * sumir: uma tela que mostra "salvou" quando não salvou é pior do que uma que
+ * mostra um motivo vago.
+ */
+async function lerErros(resp: Response): Promise<string[]> {
+  try {
+    const corpo = await resp.json();
+
+    if (Array.isArray(corpo?.erros) && corpo.erros.length > 0) {
+      return corpo.erros.map((e: unknown) => String(e));
+    }
+
+    if (typeof corpo?.message === 'string' && corpo.message) return [corpo.message];
+  } catch {
+    // resposta sem JSON utilizável
+  }
+
+  return [`O servidor recusou a configuração (HTTP ${resp.status}).`];
+}
+
 export const FONTES_ECOMMERCE: Record<string, { nome: string; heading: string; corpo: string }> = {
   classica: {
     nome: 'Clássica',
     heading: "'Playfair Display', Georgia, 'Times New Roman', serif",
-    corpo: "'Source Sans 3', 'Segoe UI', system-ui, sans-serif",
+    corpo: "'Montserrat', 'Segoe UI', system-ui, sans-serif",
   },
   moderna: {
     nome: 'Moderna',
@@ -324,7 +377,7 @@ export const CONFIG_PADRAO: ConfiguracaoSistema = {
   logoUrl: '/focus-eshop-logo.png',
   telefone: '',
   videoUrl: '/focus-eshop-vid.mp4',
-  corPrincipal: '#0a0a0a',
+  corPrincipal: '#5500b2',
   fonte: 'classica',
   corSecundaria: '#f97316',
   corFonte: '',
@@ -365,6 +418,18 @@ export const CONFIG_PADRAO: ConfiguracaoSistema = {
   usarRotas: true,
   usarPeso: true,
   googleMapsApiKey: '',
+  etiquetaExpedicaoCampos: '',
+  etiquetaProdutoCampos: '',
+  impressoraExpedicao: '',
+  impressoraProduto: '',
+  impressaoFormatoPadrao: 'html',
+  pagamentoCartaoAtivo: false,
+  mercadoPagoPublicKey: '',
+  mercadoPagoAccessToken: '',
+  freteIdaEVoltaAtivo: false,
+  moduloFinanceiroAtivo: false,
+  moduloWhatsappAtivo: false,
+  meiosPagamento: [],
 };
 
 function luminancia(hex: string): number {
@@ -448,11 +513,28 @@ export function coresWild(cor: string, corSecundaria: string, corFonte?: string)
 
 interface SistemaStore {
   config: ConfiguracaoSistema;
+  /**
+   * true quando o servidor tem Access Token e consegue cobrar cartão.
+   *
+   * Fora de `config` de propósito: não é configuração da loja, não vai para o
+   * localStorage e não pode ser devolvido no salvamento. Um cliente que
+   * gravasse `cartaoDisponivel: true` no corpo do PUT estaria mentindo para
+   * o servidor sobre algo que o servidor só sabe por causa do .env.
+   */
+  cartaoDisponivel: boolean;
   carregada: boolean;
   carregando: boolean;
   carregar: () => Promise<void>;
   atualizar: (dados: Partial<ConfiguracaoSistema>) => void;
-  salvar: (dados?: Partial<ConfiguracaoSistema>) => Promise<boolean>;
+  /**
+   * Salva a configuração.
+   *
+   * Devolve os erros do servidor, e não só um booleano, porque a página de
+   * links recusa endereço inválido com uma lista de motivos e cada motivo
+   * diz qual link é. Devolver só "não salvou" obrigaria o comerciante a
+   * adivinhar o que deu errado num formulário que parece correto.
+   */
+  salvar: (dados?: Partial<ConfiguracaoSistema>) => Promise<{ ok: boolean; erros: string[] }>;
   salvarFaixasFrete: (faixas: FaixaFrete[]) => Promise<boolean>;
   salvarRegioesFrete: (regioes: RegiaoFrete[]) => Promise<boolean>;
   aplicarTema: () => void;
@@ -460,6 +542,7 @@ interface SistemaStore {
 
 export const useSistemaStore = create<SistemaStore>((set, get) => ({
   config: lerConfigLocal() ?? CONFIG_PADRAO,
+  cartaoDisponivel: false,
   carregada: false,
   carregando: false,
 
@@ -531,8 +614,23 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
           usarRotas: data.usarRotas ?? true,
           usarPeso: data.usarPeso ?? true,
           googleMapsApiKey: data.googleMapsApiKey ?? '',
+          etiquetaExpedicaoCampos: data.etiquetaExpedicaoCampos ?? '',
+          etiquetaProdutoCampos: data.etiquetaProdutoCampos ?? '',
+          impressoraExpedicao: data.impressoraExpedicao ?? '',
+          impressoraProduto: data.impressoraProduto ?? '',
+          impressaoFormatoPadrao: data.impressaoFormatoPadrao || 'html',
+          pagamentoCartaoAtivo: data.pagamentoCartaoAtivo === true,
+          mercadoPagoPublicKey: data.mercadoPagoPublicKey ?? '',
+          mercadoPagoAccessToken: data.mercadoPagoAccessToken ?? '',
+          freteIdaEVoltaAtivo: data.freteIdaEVoltaAtivo === true,
+          moduloFinanceiroAtivo: data.moduloFinanceiroAtivo === true,
+          moduloWhatsappAtivo: data.moduloWhatsappAtivo === true,
+          meiosPagamento: data.meiosPagamento,
         };
-        set({ config, carregada: true });
+        // Capacidade do servidor, não gosto da loja: fica fora de `config`
+        // para não ser salvo de volta no PUT. Quem sabe se existe credencial
+        // é o ambiente do servidor, e a tela só relê.
+        set({ config, cartaoDisponivel: data.cartaoDisponivel === true, carregada: true });
         salvarConfigLocal(config);
         get().aplicarTema();
       }
@@ -610,9 +708,18 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
           usarRotas: config.usarRotas,
           usarPeso: config.usarPeso,
           googleMapsApiKey: config.googleMapsApiKey,
+          etiquetaExpedicaoCampos: config.etiquetaExpedicaoCampos,
+          etiquetaProdutoCampos: config.etiquetaProdutoCampos,
+          impressoraExpedicao: config.impressoraExpedicao,
+          impressoraProduto: config.impressoraProduto,
+          impressaoFormatoPadrao: config.impressaoFormatoPadrao,
+          pagamentoCartaoAtivo: config.pagamentoCartaoAtivo,
+          mercadoPagoPublicKey: config.mercadoPagoPublicKey,
+          mercadoPagoAccessToken: config.mercadoPagoAccessToken,
+          freteIdaEVoltaAtivo: config.freteIdaEVoltaAtivo,
         }),
       });
-      if (!resp.ok) return false;
+      if (!resp.ok) return { ok: false, erros: await lerErros(resp) };
       const data = await resp.json();
       const atualizada = {
         slug: data.slug || config.slug,
@@ -673,13 +780,28 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
         usarRotas: data.usarRotas ?? config.usarRotas,
         usarPeso: data.usarPeso ?? config.usarPeso,
         googleMapsApiKey: data.googleMapsApiKey ?? config.googleMapsApiKey,
+        etiquetaExpedicaoCampos: data.etiquetaExpedicaoCampos ?? config.etiquetaExpedicaoCampos,
+        etiquetaProdutoCampos: data.etiquetaProdutoCampos ?? config.etiquetaProdutoCampos,
+        impressoraExpedicao: data.impressoraExpedicao ?? config.impressoraExpedicao,
+        impressoraProduto: data.impressoraProduto ?? config.impressoraProduto,
+        impressaoFormatoPadrao: data.impressaoFormatoPadrao || config.impressaoFormatoPadrao,
+        pagamentoCartaoAtivo: data.pagamentoCartaoAtivo ?? config.pagamentoCartaoAtivo,
+        mercadoPagoPublicKey: data.mercadoPagoPublicKey ?? config.mercadoPagoPublicKey,
+        mercadoPagoAccessToken: data.mercadoPagoAccessToken ?? config.mercadoPagoAccessToken,
+        freteIdaEVoltaAtivo: data.freteIdaEVoltaAtivo ?? config.freteIdaEVoltaAtivo,
+        moduloFinanceiroAtivo: data.moduloFinanceiroAtivo ?? config.moduloFinanceiroAtivo,
+        moduloWhatsappAtivo: data.moduloWhatsappAtivo ?? config.moduloWhatsappAtivo,
+        meiosPagamento: data.meiosPagamento ?? config.meiosPagamento,
       };
-      set({ config: atualizada });
+      set({ config: atualizada, cartaoDisponivel: data.cartaoDisponivel ?? get().cartaoDisponivel });
       salvarConfigLocal(atualizada);
       get().aplicarTema();
-      return true;
+      return { ok: true, erros: [] };
     } catch {
-      return false;
+      return {
+        ok: false,
+        erros: ['Não foi possível falar com o servidor. A configuração não foi salva.'],
+      };
     }
   },
 
@@ -805,6 +927,8 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
     root.style.setProperty('--color-ecom-secondary', secundaria);
     root.style.setProperty('--color-ecom-secondary-foreground', secundariaForeground);
     root.style.setProperty('--font-heading', fonte.heading);
+    root.style.setProperty('--font-serif', fonte.heading);
     root.style.setProperty('--font-body', fonte.corpo);
+    root.style.setProperty('--font-sans', fonte.corpo);
   },
 }));

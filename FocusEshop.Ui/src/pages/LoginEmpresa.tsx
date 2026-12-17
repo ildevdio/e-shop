@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Loader2 } from 'lucide-react';
 import Grainient from '../components/ui/Grainient';
+import TechGridPattern from '../components/TechGridPattern';
 
 const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:5050') + '/api';
 
@@ -45,13 +46,13 @@ export default function LoginEmpresa() {
   };
 
   return (
-    <div className="h-screen w-screen bg-[#0a0a0a] overflow-hidden relative">
+    <div className="h-screen w-screen bg-black overflow-hidden relative">
       {/* ── Fundo animado (Grainient) ── */}
       <div className="absolute inset-0">
         <Grainient
           color1="#000000"
           color2="#141414"
-          color3="#3a0d63"
+          color3="#5500b2"
           timeSpeed={0.25}
           colorBalance={0}
           warpStrength={1}
@@ -73,26 +74,28 @@ export default function LoginEmpresa() {
           zoom={0.9}
         />
       </div>
-      <div className="absolute inset-0 bg-black/25" />
+      <div className="absolute inset-0 bg-black/35" />
+      {/* ── Grade geométrica ortogonal (Manual Focus V3) ── */}
+      <TechGridPattern opacity={0.28} color="#5500B2" size={56} />
 
       <div className="relative z-10 flex h-full flex-col overflow-y-auto overflow-x-hidden">
         <main className="flex flex-1 items-center justify-center px-4 py-10">
           <div className="w-full max-w-xl text-center anim-fade-in-up">
-            <h1 className="font-heading mt-6 text-3xl font-semibold leading-[1.15] text-white sm:text-5xl anim-fade-in-up anim-delay-1">
+            {/* ── Assinatura Focus Solutions V3 com área de proteção ── */}
+            <a href="/" className="inline-flex flex-col items-center justify-center gap-3 px-6 py-3 anim-fade-in-up">
+              <img src="/focuswordmark.png" alt="Focus" className="h-16 w-auto sm:h-20" />
+              <span className="font-heading text-4xl tracking-tight text-white/90 sm:text-5xl">e-shop</span>
+            </a>
+
+            <h1 className="font-heading mt-6 text-3xl font-semibold leading-[1.12] text-white sm:text-5xl anim-fade-in-up anim-delay-1">
               Seu negócio,
               <br />
-              <span className="bg-gradient-to-r from-white via-white/80 to-white/40 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-white via-white/85 to-white/50 bg-clip-text text-transparent">
                 em um só lugar.
               </span>
             </h1>
 
-            {/* ── Logo Focus e-shop ── */}
-            <a href="/" className="mt-8 inline-flex items-center justify-center gap-3 anim-fade-in-up anim-delay-2">
-              <img src="/focuswordmark.png" alt="Focus" className="h-12 w-auto sm:h-16" />
-              <span className="text-3xl font-light tracking-tight text-white/90 sm:text-4xl">e-shop</span>
-            </a>
-
-            <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-white/45 sm:text-base anim-fade-in-up anim-delay-2">
+            <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-white/60 sm:text-base anim-fade-in-up anim-delay-2">
               Acesse a loja da sua empresa com o CNPJ para gerenciar pedidos, clientes, catálogo e muito mais.
             </p>
 

@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { MapPin, CheckCircle2, AlertTriangle, ArrowLeft, Phone, ChevronRight, Truck, Navigation, Package, Play, Eye, DollarSign } from 'lucide-react';
 import { entregaService, type Entrega } from '../services/entregaService';
+import { pedidoService } from '../services/pedidoService';
 import { useAuthStore } from '../store/authStore';
 import { useSistemaStore } from '../store/sistemaStore';
 import Expedicao from './Expedicao';
 
 type TelaAtiva = 'lista' | 'conferir' | 'detalhes-entrega';
-type PagamentoStep = 'warning' | 'recebeu' | 'confirmar' | null;
+type PagamentoStep = 'warning' | 'recebeu' | 'valor' | 'confirmar' | null;
 
 export default function Entregas() {
   const entregaTerceirizada = useSistemaStore((state) => state.config.entregaTerceirizada ?? false);
@@ -20,6 +21,22 @@ export default function Entregas() {
   const [itensConferidos, setItensConferidos] = useState<Set<number>>(new Set());
   const [conferindo, setConferindo] = useState(false);
 
+  /**
+   * Recebimento em dinheiro na entrega. O valor e o troco gravados saem do
+   * servidor: o motorista está com a nota na mão, e um número calculado nesta
+   * tela seria uma segunda conta que pode discordar da primeira.
+   */
+  const [valorRecebidoTexto, setValorRecebidoTexto] = useState('');
+  const [erroValorRecebido, setErroValorRecebido] = useState('');
+  const [registrandoPagamento, setRegistrandoPagamento] = useState(false);
+  const [recebimentoRegistrado, setRecebimentoRegistrado] = useState<{ valor: number; troco: number } | null>(null);
+
+  /**
+   * O único pedido da entrega. Vale porque GerarRota cria uma Entrega por pedido
+   * - um `new Entrega` dentro do laço de `pedidoId`, um para cada. Se algum dia
+   * uma entrega passar a agrupar vários pedidos, o recebimento tem de ser
+   * registrado por pedido e esta função deixa de bastar.
+   */
   const primeiroPedido = (e: Entrega) => e.entregaPedidos?.[0]?.pedido;
   const todosItens = (e: Entrega) => e.entregaPedidos?.flatMap(ep => ep.pedido?.itens ?? []) ?? [];
   const pedidosArray = (e: Entrega) => e.entregaPedidos?.map(ep => ep.pedido).filter((p): p is NonNullable<typeof p> => !!p) ?? [];
@@ -505,10 +522,76 @@ export default function Entregas() {
                         Não
                       </button>
                       <button
-                        onClick={() => setPagamentoStep('confirmar')}
+                        onClick={() => {
+                          // Dinheiro pergunta o valor antes de confirmar. PIX não
+                          // tem troco, e perguntar seria um campo que nunca
+                          // receberia número nenhum.
+                          if (primeiroPedido(entregaSelecionada)?.pagamento === 'Dinheiro') {
+                            setValorRecebidoTexto('');
+                            setErroValorRecebido('');
+                            setRecebimentoRegistrado(null);
+                            setPagamentoStep('valor');
+                          } else {
+                            setPagamentoStep('confirmar');
+                          }
+                        }}
                         className="flex-1 bg-white text-black py-3 rounded-xl text-sm font-bold hover:bg-gray-200 transition-colors shadow-lg shadow-black/20"
                       >
                         Sim
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {pagamentoStep === 'valor' && (
+                  <div className="bg-[#1a1a1a] rounded-2xl border border-white/10 p-5 space-y-4">
+                    <p className="text-white font-bold text-lg">Quanto o cliente entregou?</p>
+                    <p className="text-gray-400 text-sm">
+                      Total a receber: R$ {valorTotal(entregaSelecionada).toLocaleString('pt-BR')}
+                    </p>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={valorRecebidoTexto}
+                      onChange={e => { setValorRecebidoTexto(e.target.value); setErroValorRecebido(''); }}
+                      placeholder="Ex.: 50,00"
+                      className="w-full bg-white/5 border border-white/10 rounded-xl p-3 text-white text-lg outline-none focus:border-white/30"
+                    />
+                    {erroValorRecebido && <p className="text-sm text-red-400">{erroValorRecebido}</p>}
+                    <div className="flex gap-3">
+                      <button
+                        onClick={() => setPagamentoStep('recebeu')}
+                        className="flex-1 bg-white/5 border border-white/10 text-gray-400 py-3 rounded-xl text-sm font-bold hover:bg-white/10 transition-colors"
+                      >
+                        Voltar
+                      </button>
+                      <button
+                        onClick={async () => {
+                          const pedido = primeiroPedido(entregaSelecionada);
+                          if (!pedido) return;
+                          const texto = valorRecebidoTexto.replace(',', '.').trim();
+                          const valor = Number(texto);
+                          if (!texto || !Number.isFinite(valor)) {
+                            setErroValorRecebido('Informe quanto o cliente entregou.');
+                            return;
+                          }
+                          setRegistrandoPagamento(true);
+                          setErroValorRecebido('');
+                          const resultado = await pedidoService.receberPagamento(pedido.id, valor);
+                          setRegistrandoPagamento(false);
+                          if (!resultado.ok) {
+                            setErroValorRecebido(resultado.mensagem);
+                            return;
+                          }
+                          // O troco que aparece na confirmação é o do servidor,
+                          // não a subtração feita aqui.
+                          setRecebimentoRegistrado({ valor: resultado.pedido.valorRecebido ?? valor, troco: resultado.pedido.troco });
+                          setPagamentoStep('confirmar');
+                        }}
+                        disabled={registrandoPagamento}
+                        className="flex-1 bg-white text-black py-3 rounded-xl text-sm font-bold hover:bg-gray-200 transition-colors shadow-lg shadow-black/20 disabled:opacity-50"
+                      >
+                        {registrandoPagamento ? 'Registrando...' : 'Registrar'}
                       </button>
                     </div>
                   </div>
@@ -521,9 +604,25 @@ export default function Entregas() {
                     </div>
                     <div>
                       <p className="text-white font-bold text-lg">Tem certeza?</p>
-                      <p className="text-gray-300 text-sm mt-1">
-                        Pagamento em <strong className="text-white">{pagamento(entregaSelecionada)}</strong> recebido.
-                      </p>
+                      {/*
+                        O texto só afirma pagamento recebido quando há registro.
+                        A versão anterior desta tela escrevia "Pagamento em X
+                        recebido" e "não pode ser desfeita" para um botão que
+                        só marcava a entrega: o dinheiro nunca era gravado, e o
+                        financeiro fechava o mês sem nenhuma linha do caixa.
+                      */}
+                      {recebimentoRegistrado ? (
+                        <p className="text-gray-300 text-sm mt-1">
+                          Recebido <strong className="text-white">R$ {recebimentoRegistrado.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong>
+                          {recebimentoRegistrado.troco > 0 && (
+                            <> · troco de <strong className="text-white">R$ {recebimentoRegistrado.troco.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong></>
+                          )}
+                        </p>
+                      ) : (
+                        <p className="text-gray-300 text-sm mt-1">
+                          Pagamento em <strong className="text-white">{pagamento(entregaSelecionada)}</strong> confirmado por você.
+                        </p>
+                      )}
                       <p className="text-gray-400 text-xs mt-1">Esta ação não pode ser desfeita.</p>
                     </div>
                     <div className="flex gap-3">

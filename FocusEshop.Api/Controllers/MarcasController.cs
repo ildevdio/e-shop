@@ -36,7 +36,7 @@ namespace FocusEshop.Api.Controllers
 
         [HttpGet("{id}/imagem")]
         [AllowAnonymous]
-        [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any)]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> GetMarcaImagem(int id)
         {
             var marca = await _context.Marcas.FindAsync(id);

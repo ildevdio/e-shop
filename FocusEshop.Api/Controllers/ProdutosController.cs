@@ -99,7 +99,7 @@ namespace FocusEshop.Api.Controllers
 
         [HttpGet("{id}/imagem")]
         [AllowAnonymous]
-        [ResponseCache(Duration = 3600, Location = ResponseCacheLocation.Any)]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> GetProdutoImagem(int id)
         {
             var produto = await _context.Produtos.FindAsync(id);
@@ -151,6 +151,7 @@ namespace FocusEshop.Api.Controllers
                 SubCategoriaId = dto.SubCategoriaId,
                 MarcaId = dto.MarcaId,
                 PrecoVarejo = dto.PrecoVarejo,
+                PrecoCusto = dto.PrecoCusto,
                 PrecoAtacado = dto.PrecoAtacado,
                 QuantidadeMinimaAtacado = dto.QuantidadeMinimaAtacado <= 0 ? 5 : dto.QuantidadeMinimaAtacado,
                 VendidoAGranel = dto.VendidoAGranel,
@@ -182,6 +183,7 @@ namespace FocusEshop.Api.Controllers
             produto.SubCategoriaId = dto.SubCategoriaId;
             produto.MarcaId = dto.MarcaId;
             produto.PrecoVarejo = dto.PrecoVarejo;
+            produto.PrecoCusto = dto.PrecoCusto;
             produto.PrecoAtacado = dto.PrecoAtacado;
             produto.QuantidadeMinimaAtacado = dto.QuantidadeMinimaAtacado <= 0 ? 5 : dto.QuantidadeMinimaAtacado;
             produto.VendidoAGranel = dto.VendidoAGranel;

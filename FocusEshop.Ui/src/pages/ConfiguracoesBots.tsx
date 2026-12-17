@@ -112,7 +112,15 @@ export default function ConfiguracoesBots() {
   );
 
   return (
-    <div className="space-y-6 h-full flex flex-col">
+    // Esta tela nunca é uma página de topo: ela é montada dentro do painel
+    // "Sistema" das Configurações, que já rola sozinho. Antes ela também se
+    // declarava `h-full flex flex-col` com um `overflow-y-auto` próprio, o que
+    // criava três níveis de rolagem aninhados (Layout -> painel do sistema ->
+    // lista de bots). O efeito era o oposto do desejado: a lista ficava com a
+    // altura que sobrasse depois do cabeçalho e dos três cartões de
+    // explicação, e em tela baixa praticamente não sobrava nada. Aqui a tela
+    // cresce e quem rola é o painel que a contém.
+    <div className="space-y-6">
       <div className="flex items-center gap-4">
         <div className="relative">
           <div className="h-12 w-12 rounded-2xl bg-primary text-white flex items-center justify-center shadow-sm shadow-black/20">
@@ -122,7 +130,7 @@ export default function ConfiguracoesBots() {
         <div>
           <h1 className="text-2xl font-serif font-bold text-gray-900">Bots de Atendimento</h1>
           <p className="text-gray-500 mt-1">
-            Configure respostas automáticas modulares: cada bot tem um <strong>trigger</strong>, uma <strong>reação</strong> e uma <strong>ação</strong>.
+            Configure respostas automáticas modulares: cada bot tem um <strong>gatilho</strong>, uma <strong>reação</strong> e uma <strong>ação</strong>.
           </p>
         </div>
       </div>
@@ -131,7 +139,7 @@ export default function ConfiguracoesBots() {
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex items-start gap-3">
           <div className="p-2.5 rounded-xl bg-emerald-100 text-emerald-700"><Zap size={18} /></div>
           <div>
-            <p className="text-sm font-bold text-gray-900">1. Trigger</p>
+            <p className="text-sm font-bold text-gray-900">1. Gatilho</p>
             <p className="text-xs text-gray-500 mt-1">Quando o bot dispara: palavra-chave, exato, regex, saudação, menu ou qualquer mensagem.</p>
           </div>
         </div>
@@ -151,7 +159,7 @@ export default function ConfiguracoesBots() {
         </div>
       </div>
 
-      <div className="flex-1 bg-white rounded-[2rem] shadow-sm border border-gray-100 overflow-hidden flex flex-col">
+      <div className="bg-white rounded-[2rem] shadow-sm border border-gray-100">
         <div className="p-6 flex justify-between items-center gap-4 border-b border-gray-100 flex-wrap">
           <div className="relative flex-1 min-w-[220px] max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
@@ -168,7 +176,7 @@ export default function ConfiguracoesBots() {
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="p-6">
           {carregando ? (
             <div className="text-center py-16 text-gray-400 text-sm">Carregando bots...</div>
           ) : botsFiltrados.length === 0 ? (
@@ -190,7 +198,7 @@ export default function ConfiguracoesBots() {
                     </div>
                     <div className="flex flex-wrap gap-1.5 mt-2">
                       <span className={`text-[11px] font-semibold px-2 py-1 rounded-lg ${TRIGGER_CORES[bot.tipoTrigger] ?? 'bg-gray-100 text-gray-700'}`}>
-                        Trigger: {label(TRIGGER_OPCOES, bot.tipoTrigger)}
+                        Gatilho: {label(TRIGGER_OPCOES, bot.tipoTrigger)}
                       </span>
                       <span className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-sky-100 text-sky-700">
                         Reação: {label(REACAO_OPCOES, bot.tipoReacao)}
@@ -255,7 +263,7 @@ export default function ConfiguracoesBots() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 mb-1">Trigger *</label>
+                  <label className="block text-xs font-bold text-gray-500 mb-1">Gatilho *</label>
                   <select
                     value={form.tipoTrigger}
                     onChange={e => setForm({ ...form, tipoTrigger: e.target.value })}

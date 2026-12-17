@@ -1,3 +1,4 @@
+import { alerta } from '../store/alertaStore';
 import axios from 'axios';
 import type { Produto } from './produtoService';
 import type { Cliente } from './clienteService';
@@ -121,7 +122,7 @@ export const cupomService = {
       return response.data;
     } catch (error: any) {
       const msg = error?.response?.data?.message || 'Erro ao aplicar cupom';
-      alert(msg);
+      alerta(msg);
       return null;
     }
   },

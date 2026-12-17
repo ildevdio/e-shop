@@ -1,6 +1,8 @@
+import { alerta } from '../store/alertaStore';
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { ChevronDown, ChevronUp, Store, Package, Plus, X, Pencil, Trash2, ShoppingCart, ShoppingBag, Loader2, Star, Search, ArrowLeft, Download, Check } from 'lucide-react';
+import { ChevronDown, ChevronUp, Store, Package, Plus, X, Pencil, Trash2, ShoppingCart, ShoppingBag, Loader2, Star, Search, ArrowLeft, Download, Check, Upload } from 'lucide-react';
 import SearchAutocomplete, { type Sugestao } from '../components/SearchAutocomplete';
+import ColorPicker from '../components/ColorPicker';
 import { useAuthStore } from '../store/authStore';
 import { useUiStore } from '../store/uiStore';
 import { produtoService, UNIDADES_MEDIDA, ehAtacado, precoPorQtd, type Produto, type Categoria, type Marca } from '../services/produtoService';
@@ -9,26 +11,13 @@ import { departamentoService, type Departamento } from '../services/departamento
 import { subCategoriaService, type SubCategoria } from '../services/subCategoriaService';
 import { marcaService } from '../services/marcaService';
 import { pedidoService, type Cotacao } from '../services/pedidoService';
-import { imageUrl, produtoImagemUrl } from '../utils/imageUrl';
+import { registrarConsentimento, getPoliticaPrivacidade, type PoliticaPrivacidade } from '../services/privacidadeService';
+import { produtoImagemUrl, marcaImagemUrl, departamentoImagemUrl } from '../utils/imageUrl';
 import { resizeImage } from '../utils/resizeImage';
 import { formatEstoque } from '../utils/formatEstoque';
 import { getSlug } from '../services/tenantSetup';
 import { buscarCEP } from '../utils/buscarCEP';
 import { copiarTexto } from '../utils/clipboard';
-
-function marcaImagemUrl(marca: { id: number; imagemUrl?: string | null; imagemContentType?: string | null } | null | undefined): string | undefined {
-  if (!marca) return undefined;
-  if (marca.imagemContentType && marca.id) return marcaService.getImagemUrl(marca.id);
-  if (marca.imagemUrl) return imageUrl(marca.imagemUrl);
-  return undefined;
-}
-
-function fotoDepartamento(d: Departamento): string | undefined {
-  if (!d) return undefined;
-  if (d.fotoUrl) return imageUrl(d.fotoUrl);
-  if (d.id) return departamentoService.getImagemUrl(d.id);
-  return undefined;
-}
 
 interface ProdutoAgrupado {
   marca: Marca | null;
@@ -64,6 +53,12 @@ export default function Catalogo() {
   const [cotacao, setCotacao] = useState<Cotacao | null>(null);
   const [carregandoCotacao, setCarregandoCotacao] = useState(false);
   const [erroCotacao, setErroCotacao] = useState('');
+  const [aceiteLGPD, setAceiteLGPD] = useState(false);
+  const [politica, setPolitica] = useState<PoliticaPrivacidade | null>(null);
+
+  useEffect(() => {
+    getPoliticaPrivacidade().then(setPolitica);
+  }, []);
 
   const digitosCep = solicitante.cep.replace(/\D/g, '');
 
@@ -121,7 +116,7 @@ export default function Catalogo() {
   const copiarLinkTabela = async () => {
     const ok = await copiarTexto(`${window.location.origin}/${getSlug()}/commerce`);
     if (!ok) {
-      alert('Não foi possível copiar o link automaticamente. Copie manualmente: ' + `${window.location.origin}/${getSlug()}/commerce`);
+      alerta('Não foi possível copiar o link automaticamente. Copie manualmente: ' + `${window.location.origin}/${getSlug()}/commerce`);
       return;
     }
     setCopiado(true);
@@ -216,7 +211,8 @@ export default function Catalogo() {
     digitosCep.length === 8 &&
     cotacao &&
     !carregandoCotacao &&
-    !enviando
+    !enviando &&
+    aceiteLGPD
   );
 
   const finalizarPedido = async () => {
@@ -242,6 +238,34 @@ export default function Catalogo() {
     });
     setEnviando(false);
     if (!pedido) return;
+
+    // Registra consentimento LGPD (art. 8º) — execução de contrato + comunicação de pedido.
+    // O pedido de catálogo nasce sem ClienteId (convidado), então usamos o CPF/CNPJ
+    // e o PedidoId para amarrar o consentimento a um fato concreto.
+    try {
+      await registrarConsentimento({
+        pedidoId: pedido.id,
+        cpfCnpj: solicitante.cpfCnpj.trim().replace(/\D/g, ''),
+        finalidade: 'ExecucaoDePedido',
+        baseLegal: 'ExecucaoDeContrato',
+        versaoPolitica: '', // será preenchido pelo backend se vier da política vigente
+        origem: 'Loja',
+        aceito: true,
+      });
+      await registrarConsentimento({
+        pedidoId: pedido.id,
+        cpfCnpj: solicitante.cpfCnpj.trim().replace(/\D/g, ''),
+        finalidade: 'ComunicacaoDePedido',
+        baseLegal: 'LegitimoInteresse',
+        versaoPolitica: '',
+        origem: 'Loja',
+        aceito: true,
+      });
+    } catch (e) {
+      console.warn('Falha ao registrar consentimento LGPD (o pedido já foi criado):', e);
+      // Não bloqueia o fluxo: o pedido existe, o consentimento pode ser regularizado depois.
+    }
+
     fecharModalFinalizar();
     limparCarrinho();
   };
@@ -578,6 +602,30 @@ export default function Catalogo() {
               </div>
             </div>
 
+            {/* Consentimento LGPD — art. 8º: livre, informado, inequívoco. */}
+            <label className="flex items-start gap-2 mt-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={aceiteLGPD}
+                onChange={(e) => setAceiteLGPD(e.target.checked)}
+                required
+                className="mt-1 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+              />
+              <div className="text-sm text-gray-700 leading-relaxed">
+                <p className="font-medium">Concordo com o tratamento dos meus dados pessoais para:</p>
+                <ul className="list-disc list-inside mt-1 space-y-0.5 text-xs text-gray-600">
+                  <li>Execução do pedido (entrega, cobrança, emissão de nota fiscal) — base legal: execução de contrato.</li>
+                  <li>Comunicação sobre status do pedido (WhatsApp, e-mail, SMS) — base legal: legítimo interesse.</li>
+                </ul>
+                <p className="mt-1">
+                  <a href="#" onClick={(e) => { e.preventDefault(); }} className="text-primary underline underline-offset-1 hover:text-primary/80">
+                    Leia nossa Política de Privacidade
+                  </a>
+                  {politica && <span className="ml-1 text-gray-400">(v.{politica.versao})</span>}
+                </p>
+              </div>
+            </label>
+
             <button onClick={finalizarPedido} disabled={!pedidoPronto} className={`w-full py-2.5 rounded-xl font-medium text-sm transition-colors ${pedidoPronto ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
               {enviando ? 'Enviando...' : 'Solicitar Pedido'}
             </button>
@@ -616,6 +664,11 @@ function GerenciarCatalogo({
   const [importErro, setImportErro] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const [uploadMassaFotos, setUploadMassaFotos] = useState(false);
+  const [uploadMassaResultado, setUploadMassaResultado] = useState<string | null>(null);
+  const [uploadMassaErro, setUploadMassaErro] = useState<string | null>(null);
+  const fileInputMassaRef = useRef<HTMLInputElement>(null);
+
   const importarCrm = async (arquivo: File) => {
     setImportando(true);
     setImportResultado(null);
@@ -628,6 +681,25 @@ function GerenciarCatalogo({
       setImportErro(e instanceof Error ? e.message : 'Falha ao importar produtos do ERP.');
     } finally {
       setImportando(false);
+    }
+  };
+
+  const handleUploadMassaFotos = async (arquivo: File) => {
+    setUploadMassaFotos(true);
+    setUploadMassaResultado(null);
+    setUploadMassaErro(null);
+    try {
+      const res = await produtoService.uploadMassaFotos(arquivo);
+      const msg = `${res.processados} arquivo(s) processado(s): ${res.produtosAtualizados} produtos, ${res.marcasAtualizadas} marcas, ${res.deptosAtualizados} departamentos`;
+      setUploadMassaResultado(msg);
+      if (res.erros.length > 0) {
+        setUploadMassaErro(res.erros.slice(0, 10).join('; ') + (res.erros.length > 10 ? ` ... e mais ${res.erros.length - 10}` : ''));
+      }
+      onSalvo();
+    } catch (e) {
+      setUploadMassaErro(e instanceof Error ? e.message : 'Falha no upload em massa de fotos.');
+    } finally {
+      setUploadMassaFotos(false);
     }
   };
 
@@ -663,14 +735,14 @@ function GerenciarCatalogo({
       <div className="flex-1 overflow-y-auto">
         {abaGerenciar === 'produtos' && (
           <div className="space-y-2">
-            <div className="flex items-center gap-2 mb-3">
+            <div className="flex items-center gap-2 mb-3 flex-wrap">
               <SearchAutocomplete
                 placeholder="Buscar produto..."
                 valor={filtroProdutos}
                 onChange={setFiltroProdutos}
                 sugestoes={sugestoesProdutos}
                 aoSelecionar={s => setFiltroProdutos(s.rotulo)}
-                className="flex-1"
+                className="flex-1 min-w-[200px]"
               />
               <button onClick={() => { setEditandoProduto({ nome: '', ativo: true }); setModalAberto(true); }} className="flex items-center gap-2 px-4 py-2.5 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary transition-colors shrink-0">
                 <Plus size={16} /> Novo
@@ -692,12 +764,32 @@ function GerenciarCatalogo({
                   e.target.value = '';
                 }}
               />
+              <button onClick={() => fileInputMassaRef.current?.click()} disabled={uploadMassaFotos} className="flex items-center gap-2 px-4 py-2.5 border border-amber-300 text-amber-700 bg-amber-50 rounded-lg text-sm font-medium hover:bg-amber-100 transition-colors shrink-0 disabled:opacity-50">
+                {uploadMassaFotos ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />} {uploadMassaFotos ? 'Enviando...' : 'Upload Fotos em Massa'}
+              </button>
+              <input
+                ref={fileInputMassaRef}
+                type="file"
+                accept=".zip"
+                className="hidden"
+                onChange={e => {
+                  const f = e.target.files?.[0];
+                  if (f) handleUploadMassaFotos(f);
+                  e.target.value = '';
+                }}
+              />
             </div>
             {importResultado && (
               <div className="mb-3 px-4 py-2.5 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm">{importResultado}</div>
             )}
             {importErro && (
               <div className="mb-3 px-4 py-2.5 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">{importErro}</div>
+            )}
+            {uploadMassaResultado && (
+              <div className="mb-3 px-4 py-2.5 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm">{uploadMassaResultado}</div>
+            )}
+            {uploadMassaErro && (
+              <div className="mb-3 px-4 py-2.5 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">{uploadMassaErro}</div>
             )}
             {produtosFiltrados.length === 0 ? (
               <p className="text-sm text-gray-400 text-center py-8">Nenhum produto encontrado.</p>
@@ -727,6 +819,7 @@ function GerenciarCatalogo({
                           subCategoriaId: p.subCategoriaId,
                           marcaId: p.marcaId,
                           precoVarejo: p.precoVarejo,
+                          precoCusto: p.precoCusto ?? 0,
                           precoAtacado: p.precoAtacado,
                           quantidadeMinimaAtacado: p.quantidadeMinimaAtacado,
                           vendidoAGranel: p.vendidoAGranel,
@@ -857,6 +950,7 @@ function ProdutoForm({ produto, categorias, departamentos, marcas, onClose, onSa
       subCategoriaId: form.subCategoriaId ?? null,
       marcaId: form.marcaId ?? null,
       precoVarejo: precoV,
+      precoCusto: validarENumero(form.precoCusto) ? form.precoCusto : 0,
       precoAtacado: precoA,
       valorFrete: validarENumero(form.valorFrete) ? form.valorFrete : 0,
       quantidadeMinimaAtacado: form.quantidadeMinimaAtacado && form.quantidadeMinimaAtacado > 0 ? form.quantidadeMinimaAtacado : 5,
@@ -945,6 +1039,10 @@ function ProdutoForm({ produto, categorias, departamentos, marcas, onClose, onSa
               <div>
                 <label className="text-sm font-medium text-gray-700">Preço Atacado</label>
                 <input type="number" step={0.01} value={form.precoAtacado ?? ''} onChange={e => { const val = e.target.value; setForm({ ...form, precoAtacado: val === '' ? undefined : parseFloat(val) }); }} className="w-full border border-gray-300 rounded-lg p-2.5 outline-none focus:border-primary text-sm mt-0.5" />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-gray-700">Custo</label>
+                <input type="number" step={0.01} min={0} value={form.precoCusto ?? ''} onChange={e => { const val = e.target.value; setForm({ ...form, precoCusto: val === '' ? undefined : parseFloat(val) }); }} className="w-full border border-gray-300 rounded-lg p-2.5 outline-none focus:border-primary text-sm mt-0.5" placeholder="Base da margem nos relatórios" />
               </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1212,8 +1310,8 @@ function DepartamentosList({ departamentos, onNovo, onEditar, onSalvo }: {
       {departamentos.map(d => (
         <div key={d.id} className="bg-white rounded-xl border border-gray-100 p-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            {fotoDepartamento(d) ? (
-              <img src={fotoDepartamento(d)} alt={d.nome} className="h-10 w-14 rounded-lg object-cover" onError={e => { e.currentTarget.style.display = 'none'; }} />
+            {departamentoImagemUrl(d) ? (
+              <img src={departamentoImagemUrl(d)} alt={d.nome} className="h-10 w-14 rounded-lg object-cover" onError={e => { e.currentTarget.style.display = 'none'; }} />
             ) : (
               <div className="h-10 w-14 rounded-lg bg-gray-100 flex items-center justify-center text-xs font-bold text-gray-400">{d.nome.charAt(0)}</div>
             )}
@@ -1230,7 +1328,7 @@ function DepartamentosList({ departamentos, onNovo, onEditar, onSalvo }: {
             <button onClick={() => onEditar(d)} className="p-2 text-gray-400 hover:text-gray-600 transition-colors">
               <Pencil size={16} />
             </button>
-            <button onClick={async () => { if (confirm(`Excluir departamento "${d.nome}"?`)) { const ok = await departamentoService.deletarDepartamento(d.id); if (!ok) alert('Não foi possível excluir o departamento. Exclua ou mova as categorias dele primeiro.'); onSalvo(); } }} className="p-2 text-red-400 hover:text-red-600 transition-colors">
+            <button onClick={async () => { if (confirm(`Excluir departamento "${d.nome}"?`)) { const ok = await departamentoService.deletarDepartamento(d.id); if (!ok) alerta('Não foi possível excluir o departamento. Exclua ou mova as categorias dele primeiro.'); onSalvo(); } }} className="p-2 text-red-400 hover:text-red-600 transition-colors">
               <Trash2 size={16} />
             </button>
           </div>
@@ -1318,7 +1416,7 @@ function DepartamentoForm({ departamento, onClose, onSalvo }: {
               </div>
               <input value={form.fotoUrl ?? ''} onChange={e => setForm({ ...form, fotoUrl: e.target.value || null })} className="flex-1 border border-gray-300 rounded-lg p-2.5 outline-none focus:border-primary text-sm" placeholder="Ou cole uma URL da imagem" />
             </div>
-            {(previewUrl || (form.id && form.fotoUrl)) && <img src={previewUrl ?? fotoDepartamento({ ...form, id: form.id } as Departamento)} alt="Preview" className="h-16 mt-2 object-contain border rounded-lg" />}
+            {(previewUrl || (form.id && form.fotoUrl)) && <img src={previewUrl ?? departamentoImagemUrl({ ...form, id: form.id } as any)} alt="Preview" className="h-16 mt-2 object-contain border rounded-lg" />}
           </div>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={form.ativo ?? true} onChange={e => setForm({ ...form, ativo: e.target.checked })} className="rounded" />
@@ -1392,7 +1490,7 @@ function MarcaForm({ marca, onClose, onSalvo }: {
           <div>
             <label className="text-sm font-medium text-gray-700">Cor da Marca</label>
             <div className="flex items-center gap-2 mt-0.5">
-              <input type="color" value={form.cor || '#000000'} onChange={e => setForm({ ...form, cor: e.target.value })} className="h-10 w-10 rounded border border-gray-300 cursor-pointer" />
+              <ColorPicker valor={form.cor || '#000000'} onChange={cor => setForm({ ...form, cor })} titulo="Cor da marca" />
               <input value={form.cor || ''} onChange={e => setForm({ ...form, cor: e.target.value })} className="flex-1 border border-gray-300 rounded-lg p-2.5 outline-none focus:border-primary text-sm" placeholder="#000000" />
             </div>
           </div>
@@ -1404,7 +1502,7 @@ function MarcaForm({ marca, onClose, onSalvo }: {
             </div>
             <p className="text-[11px] text-gray-400 mt-1 italic">A logo deve conter o nome da marca. O nome da marca não será exibido como texto.</p>
             {previewUrl && <img src={previewUrl} alt="Preview" className="h-12 mt-2 object-contain border rounded-lg" />}
-            {!previewUrl && marca.id && marca.imagemContentType && <img src={marcaService.getImagemUrl(marca.id)} alt="Preview" className="h-12 mt-2 object-contain border rounded-lg" />}
+            {!previewUrl && marca.id && marca.imagemContentType && <img src={marcaImagemUrl(marca)} alt="Preview" className="h-12 mt-2 object-contain border rounded-lg" />}
           </div>
         </div>
         <div className="flex gap-3 justify-end mt-6">
