@@ -25,17 +25,21 @@ namespace FocusEshop.Api.Tests
     {
         private readonly string? _tokenAnterior = Environment.GetEnvironmentVariable("MP_ACCESS_TOKEN");
         private readonly ProvedorFalso _provedor = new();
+        private readonly ContextoTeste _ctx = new();
         private readonly MercadoPagoGateway _gateway;
 
         public MercadoPagoGatewayTests()
         {
             Environment.SetEnvironmentVariable("MP_ACCESS_TOKEN", "APP_USR-teste-123");
             _gateway = new MercadoPagoGateway(
-                new FakeHttpClientFactory(_provedor), NullLogger<MercadoPagoGateway>.Instance);
+                new FakeHttpClientFactory(_provedor), NullLogger<MercadoPagoGateway>.Instance, _ctx.Db, _ctx.Tenant);
         }
 
         public void Dispose()
-            => Environment.SetEnvironmentVariable("MP_ACCESS_TOKEN", _tokenAnterior);
+        {
+            _ctx.Dispose();
+            Environment.SetEnvironmentVariable("MP_ACCESS_TOKEN", _tokenAnterior);
+        }
 
         [Fact]
         public async Task Cobranca_envia_token_valor_e_referencia_para_o_provedor()
@@ -166,7 +170,7 @@ namespace FocusEshop.Api.Tests
         {
             Environment.SetEnvironmentVariable("MP_ACCESS_TOKEN", null);
             var semCredencial = new MercadoPagoGateway(
-                new FakeHttpClientFactory(_provedor), NullLogger<MercadoPagoGateway>.Instance);
+                new FakeHttpClientFactory(_provedor), NullLogger<MercadoPagoGateway>.Instance, _ctx.Db, _ctx.Tenant);
 
             var resposta = await semCredencial.CriarPagamentoAsync(Comando());
 

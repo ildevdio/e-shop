@@ -138,7 +138,7 @@ namespace FocusEshop.Api.Controllers
                 config.Telefone = dto.Telefone;
             if (dto.VideoUrl != null)
                 config.VideoUrl = dto.VideoUrl;
-            config.CorPrincipal = string.IsNullOrWhiteSpace(dto.CorPrincipal) ? "#0a0a0a" : dto.CorPrincipal;
+            config.CorPrincipal = string.IsNullOrWhiteSpace(dto.CorPrincipal) ? "#5500b2" : dto.CorPrincipal;
             config.Fonte = string.IsNullOrWhiteSpace(dto.Fonte) ? "classica" : dto.Fonte;
             config.CorSecundaria = string.IsNullOrWhiteSpace(dto.CorSecundaria) ? "#f97316" : dto.CorSecundaria;
             config.CorFonte = dto.CorFonte;
@@ -214,14 +214,10 @@ namespace FocusEshop.Api.Controllers
             if (dto.CarrinhoLembreteIntervaloRepeticao.HasValue) config.CarrinhoLembreteIntervaloRepeticao = dto.CarrinhoLembreteIntervaloRepeticao.Value;
             if (dto.CarrinhoLembreteCanal != null) config.CarrinhoLembreteCanal = dto.CarrinhoLembreteCanal;
 
-            // Evolution API
-            if (dto.EvolutionApiUrl != null) config.EvolutionApiUrl = dto.EvolutionApiUrl;
-            if (dto.EvolutionApiKey != null) config.EvolutionApiKey = dto.EvolutionApiKey;
-            if (dto.EvolutionApiInstance != null) config.EvolutionApiInstance = dto.EvolutionApiInstance;
-            if (dto.EvolutionApiSsl.HasValue) config.EvolutionApiSsl = dto.EvolutionApiSsl.Value;
-
-            // Google Maps
-            if (dto.GoogleMapsApiKey != null) config.GoogleMapsApiKey = dto.GoogleMapsApiKey;
+            // Evolution API, Google Maps e chaves do Mercado Pago são
+            // credenciais de integração: a Focus define no perfil da empresa
+            // (Configuracoes/empresas). Os campos continuam no DTO por
+            // compatibilidade, mas são ignorados aqui.
 
             // Etiquetas e impressão. Nulo = o campo não veio no corpo, e o que
             // está gravado fica. Esta ação também é chamada por quem mexe só no
@@ -253,29 +249,6 @@ namespace FocusEshop.Api.Controllers
             // do tema e ele não sabe nada sobre cartão.
             if (dto.PagamentoCartaoAtivo.HasValue)
                 config.PagamentoCartaoAtivo = dto.PagamentoCartaoAtivo.Value;
-
-            if (dto.MercadoPagoPublicKey != null)
-            {
-                var chave = dto.MercadoPagoPublicKey.Trim();
-                if (chave.Length > 120)
-                    return BadRequest(new { message = "Chave pública de pagamento muito longa." });
-
-                // String vazia é a única forma de limpar: nulo preserva o que
-                // está gravado, e o operador precisa poder remover a chave.
-                config.MercadoPagoPublicKey = chave.Length > 0 ? chave : null;
-            }
-
-            // Access Token do Mercado Pago (sensível). Nulo = não mexe.
-            // String vazia limpa o token da empresa (volta a usar fallback do .env)
-            if (dto.MercadoPagoAccessToken != null)
-            {
-                var token = dto.MercadoPagoAccessToken.Trim();
-                if (token.Length > 500)
-                    return BadRequest(new { message = "Access Token de pagamento muito longo." });
-
-                // String vazia limpa o token da empresa (volta a usar fallback do .env)
-                config.MercadoPagoAccessToken = token.Length > 0 ? token : null;
-            }
 
             await _context.SaveChangesAsync();
 
@@ -315,7 +288,7 @@ namespace FocusEshop.Api.Controllers
                 Estado = dto.Estado,
                 LogoUrl = dto.LogoUrl,
                 VideoUrl = dto.VideoUrl,
-                CorPrincipal = string.IsNullOrWhiteSpace(dto.CorPrincipal) ? "#0a0a0a" : dto.CorPrincipal,
+                CorPrincipal = string.IsNullOrWhiteSpace(dto.CorPrincipal) ? "#5500b2" : dto.CorPrincipal,
                 Fonte = string.IsNullOrWhiteSpace(dto.Fonte) ? "classica" : dto.Fonte,
                 CorSecundaria = string.IsNullOrWhiteSpace(dto.CorSecundaria) ? "#f97316" : dto.CorSecundaria,
                 CorFonte = dto.CorFonte,
@@ -340,6 +313,22 @@ namespace FocusEshop.Api.Controllers
             config.EntregaTerceirizada = dto.EntregaTerceirizada ?? preset.EntregaTerceirizada;
             config.UsarRotas = dto.UsarRotas ?? preset.UsarRotas;
             config.UsarPeso = dto.UsarPeso ?? preset.UsarPeso;
+
+            // Módulos opcionais: nascem desligados e só a Focus liga no cadastro.
+            config.ModuloFinanceiroAtivo = dto.ModuloFinanceiroAtivo ?? false;
+            config.ModuloMercadoPagoAtivo = dto.ModuloMercadoPagoAtivo ?? false;
+            config.ModuloWhatsappAtivo = dto.ModuloWhatsappAtivo ?? false;
+            config.ModuloIfoodAtivo = dto.ModuloIfoodAtivo ?? false;
+            config.ModuloBancoExternoAtivo = dto.ModuloBancoExternoAtivo ?? false;
+
+            // Chaves de API: gerenciadas pela Focus no perfil da empresa.
+            config.EvolutionApiUrl = dto.EvolutionApiUrl;
+            config.EvolutionApiKey = dto.EvolutionApiKey;
+            config.EvolutionApiInstance = dto.EvolutionApiInstance;
+            config.EvolutionApiSsl = dto.EvolutionApiSsl ?? true;
+            config.GoogleMapsApiKey = dto.GoogleMapsApiKey;
+            config.MercadoPagoPublicKey = dto.MercadoPagoPublicKey;
+            config.MercadoPagoAccessToken = dto.MercadoPagoAccessToken;
 
             config.Endereco = ComporEndereco(dto.Cep, dto.Logradouro, dto.Numero, dto.Bairro, dto.Cidade, dto.Estado) ?? dto.Endereco;
 
@@ -377,7 +366,12 @@ namespace FocusEshop.Api.Controllers
                 slug = config.Slug,
                 nomeEmpresa = config.NomeEmpresa,
                 cnpj = config.Cnpj,
-                empresaMatrizId = config.EmpresaMatrizId
+                empresaMatrizId = config.EmpresaMatrizId,
+                moduloFinanceiroAtivo = config.ModuloFinanceiroAtivo,
+                moduloMercadoPagoAtivo = config.ModuloMercadoPagoAtivo,
+                moduloWhatsappAtivo = config.ModuloWhatsappAtivo,
+                moduloIfoodAtivo = config.ModuloIfoodAtivo,
+                moduloBancoExternoAtivo = config.ModuloBancoExternoAtivo
             });
         }
 
@@ -423,7 +417,21 @@ namespace FocusEshop.Api.Controllers
                     freteAtivo = c.FreteAtivo,
                     empresaMatrizId = c.EmpresaMatrizId,
                     nomeMatriz = c.EmpresaMatriz != null ? c.EmpresaMatriz.NomeEmpresa : null,
-                    ativo = c.Ativo
+                    ativo = c.Ativo,
+                    // Chaves de API: valores operacionais vão completos; os
+                    // segredos só como "configurado", nunca em texto claro.
+                    evolutionApiUrl = c.EvolutionApiUrl,
+                    evolutionApiInstance = c.EvolutionApiInstance,
+                    evolutionApiSsl = c.EvolutionApiSsl,
+                    evolutionApiKeyConfigurada = c.EvolutionApiKey != null && c.EvolutionApiKey != "",
+                    googleMapsApiKey = c.GoogleMapsApiKey,
+                    mercadoPagoPublicKey = c.MercadoPagoPublicKey,
+                    mercadoPagoAccessTokenConfigurado = c.MercadoPagoAccessToken != null && c.MercadoPagoAccessToken != "",
+                    moduloFinanceiroAtivo = c.ModuloFinanceiroAtivo,
+                    moduloMercadoPagoAtivo = c.ModuloMercadoPagoAtivo,
+                    moduloWhatsappAtivo = c.ModuloWhatsappAtivo,
+                    moduloIfoodAtivo = c.ModuloIfoodAtivo,
+                    moduloBancoExternoAtivo = c.ModuloBancoExternoAtivo
                 })
                 .ToListAsync();
 
@@ -619,6 +627,23 @@ namespace FocusEshop.Api.Controllers
             if (dto.UsarPeso.HasValue) config.UsarPeso = dto.UsarPeso.Value;
             else if (preset != null) config.UsarPeso = preset.Value.UsarPeso;
 
+            // Módulos opcionais. Nulo = não mexe, como os demais interruptores.
+            if (dto.ModuloFinanceiroAtivo.HasValue) config.ModuloFinanceiroAtivo = dto.ModuloFinanceiroAtivo.Value;
+            if (dto.ModuloMercadoPagoAtivo.HasValue) config.ModuloMercadoPagoAtivo = dto.ModuloMercadoPagoAtivo.Value;
+            if (dto.ModuloWhatsappAtivo.HasValue) config.ModuloWhatsappAtivo = dto.ModuloWhatsappAtivo.Value;
+            if (dto.ModuloIfoodAtivo.HasValue) config.ModuloIfoodAtivo = dto.ModuloIfoodAtivo.Value;
+            if (dto.ModuloBancoExternoAtivo.HasValue) config.ModuloBancoExternoAtivo = dto.ModuloBancoExternoAtivo.Value;
+
+            // Chaves de API: gerenciadas pela Focus no perfil da empresa.
+            // Nulo = não mexe; string vazia limpa a chave.
+            if (dto.EvolutionApiUrl != null) config.EvolutionApiUrl = dto.EvolutionApiUrl;
+            if (dto.EvolutionApiKey != null) config.EvolutionApiKey = string.IsNullOrWhiteSpace(dto.EvolutionApiKey) ? null : dto.EvolutionApiKey.Trim();
+            if (dto.EvolutionApiInstance != null) config.EvolutionApiInstance = dto.EvolutionApiInstance;
+            if (dto.EvolutionApiSsl.HasValue) config.EvolutionApiSsl = dto.EvolutionApiSsl.Value;
+            if (dto.GoogleMapsApiKey != null) config.GoogleMapsApiKey = dto.GoogleMapsApiKey;
+            if (dto.MercadoPagoPublicKey != null) config.MercadoPagoPublicKey = dto.MercadoPagoPublicKey;
+            if (dto.MercadoPagoAccessToken != null) config.MercadoPagoAccessToken = string.IsNullOrWhiteSpace(dto.MercadoPagoAccessToken) ? null : dto.MercadoPagoAccessToken.Trim();
+
             if (dto.Ativo.HasValue)
                 config.Ativo = dto.Ativo.Value;
 
@@ -705,6 +730,11 @@ namespace FocusEshop.Api.Controllers
                 freteAtivo = config.FreteAtivo,
                 empresaMatrizId = config.EmpresaMatrizId,
                 ativo = config.Ativo,
+                moduloFinanceiroAtivo = config.ModuloFinanceiroAtivo,
+                moduloMercadoPagoAtivo = config.ModuloMercadoPagoAtivo,
+                moduloWhatsappAtivo = config.ModuloWhatsappAtivo,
+                moduloIfoodAtivo = config.ModuloIfoodAtivo,
+                moduloBancoExternoAtivo = config.ModuloBancoExternoAtivo,
                 // Etiquetas e impressão
                 etiquetaExpedicaoCampos = config.EtiquetaExpedicaoCampos,
                 etiquetaProdutoCampos = config.EtiquetaProdutoCampos,
@@ -873,6 +903,121 @@ namespace FocusEshop.Api.Controllers
                 .ToListAsync());
         }
 
+        [HttpGet("meios-pagamento")]
+        [AllowAnonymous]
+        public async Task<IActionResult> GetMeiosPagamento()
+        {
+            var meios = await _context.MeiosPagamento
+                .OrderBy(m => m.Ordem)
+                .Select(m => new
+                {
+                    id = m.Id,
+                    nome = m.Nome,
+                    tipo = m.Tipo,
+                    permiteParcelamento = m.PermiteParcelamento,
+                    parcelasMaximas = m.ParcelasMaximas,
+                    taxaPercentual = m.TaxaPercentual,
+                    taxaFixa = m.TaxaFixa,
+                    ativo = m.Ativo,
+                    ordem = m.Ordem,
+                    configExtras = m.ConfigExtras
+                })
+                .ToListAsync();
+
+            return Ok(meios);
+        }
+
+        [HttpPost("meios-pagamento")]
+        [Authorize]
+        public async Task<IActionResult> CriarMeioPagamento([FromBody] MeioPagamentoDto dto)
+        {
+            if (string.IsNullOrWhiteSpace(dto.Nome))
+                return BadRequest(new { message = "Nome é obrigatório." });
+            if (string.IsNullOrWhiteSpace(dto.Tipo))
+                return BadRequest(new { message = "Tipo é obrigatório." });
+            if (dto.TaxaPercentual < 0 || dto.TaxaFixa < 0)
+                return BadRequest(new { message = "Taxas não podem ser negativas." });
+
+            var meio = new MeioPagamento
+            {
+                EmpresaId = _tenant.EmpresaId,
+                Nome = dto.Nome.Trim(),
+                Tipo = dto.Tipo.Trim(),
+                PermiteParcelamento = dto.PermiteParcelamento,
+                ParcelasMaximas = dto.ParcelasMaximas,
+                TaxaPercentual = dto.TaxaPercentual,
+                TaxaFixa = dto.TaxaFixa,
+                Ativo = dto.Ativo,
+                Ordem = dto.Ordem,
+                ConfigExtras = dto.ConfigExtras
+            };
+
+            _context.MeiosPagamento.Add(meio);
+            await _context.SaveChangesAsync();
+
+            return Ok(new { id = meio.Id, message = "Meio de pagamento criado com sucesso." });
+        }
+
+        [HttpPut("meios-pagamento")]
+        [Authorize]
+        public async Task<IActionResult> AtualizarMeiosPagamento([FromBody] List<MeioPagamentoDto> dtos)
+        {
+            // Validações
+            foreach (var dto in dtos)
+            {
+                if (string.IsNullOrWhiteSpace(dto.Nome))
+                    return BadRequest(new { message = "Nome é obrigatório para todos os meios." });
+                if (string.IsNullOrWhiteSpace(dto.Tipo))
+                    return BadRequest(new { message = "Tipo é obrigatório para todos os meios." });
+                if (dto.TaxaPercentual < 0 || dto.TaxaFixa < 0)
+                    return BadRequest(new { message = "Taxas não podem ser negativas." });
+            }
+
+            // Remove todos existentes e recria (mais simples e evita problemas de concorrência)
+            await _context.MeiosPagamento
+                .Where(m => m.EmpresaId == _tenant.EmpresaId)
+                .ExecuteDeleteAsync();
+
+            var ordenados = dtos.OrderBy(d => d.Ordem).ToList();
+            for (int i = 0; i < ordenados.Count; i++)
+            {
+                var dto = ordenados[i];
+                _context.MeiosPagamento.Add(new MeioPagamento
+                {
+                    EmpresaId = _tenant.EmpresaId,
+                    Nome = dto.Nome.Trim(),
+                    Tipo = dto.Tipo.Trim(),
+                    PermiteParcelamento = dto.PermiteParcelamento,
+                    ParcelasMaximas = dto.ParcelasMaximas,
+                    TaxaPercentual = dto.TaxaPercentual,
+                    TaxaFixa = dto.TaxaFixa,
+                    Ativo = dto.Ativo,
+                    Ordem = i,
+                    ConfigExtras = dto.ConfigExtras
+                });
+            }
+
+            await _context.SaveChangesAsync();
+
+            return Ok(await GetMeiosPagamento());
+        }
+
+        [HttpDelete("meios-pagamento/{id:int}")]
+        [Authorize]
+        public async Task<IActionResult> ExcluirMeioPagamento(int id)
+        {
+            var meio = await _context.MeiosPagamento
+                .FirstOrDefaultAsync(m => m.Id == id && m.EmpresaId == _tenant.EmpresaId);
+
+            if (meio == null)
+                return NotFound(new { message = "Meio de pagamento não encontrado." });
+
+            _context.MeiosPagamento.Remove(meio);
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = "Meio de pagamento excluído com sucesso." });
+        }
+
         [HttpPost("simular-frete")]
         [AllowAnonymous]
         public async Task<IActionResult> SimularFrete([FromBody] SimularFreteDto dto)
@@ -1001,6 +1146,16 @@ namespace FocusEshop.Api.Controllers
                 entregaTerceirizada = config.EntregaTerceirizada,
                 usarRotas = config.UsarRotas,
                 usarPeso = config.UsarPeso,
+
+                // Módulos opcionais ligados pela Focus. A loja lê para saber o
+                // que mostrar, mas não consegue alterar (não há campo no DTO
+                // de configuração que ela envia).
+                moduloFinanceiroAtivo = config.ModuloFinanceiroAtivo,
+                moduloMercadoPagoAtivo = config.ModuloMercadoPagoAtivo,
+                moduloWhatsappAtivo = config.ModuloWhatsappAtivo,
+                moduloIfoodAtivo = config.ModuloIfoodAtivo,
+                moduloBancoExternoAtivo = config.ModuloBancoExternoAtivo,
+
                 // Etiquetas e impressão. Os nomes de impressora e o desenho do
                 // papel são assunto de operação interna e saem só para sessão
                 // autenticada, junto com SMTP e chave de API: a vitrine que lê
@@ -1023,7 +1178,26 @@ namespace FocusEshop.Api.Controllers
                 pagamentoCartaoAtivo = config.PagamentoCartaoAtivo,
                 mercadoPagoPublicKey = config.MercadoPagoPublicKey,
                 mercadoPagoAccessToken = incluirSegredos ? config.MercadoPagoAccessToken : null,
-                cartaoDisponivel = !string.IsNullOrWhiteSpace(config.MercadoPagoAccessToken)
+                cartaoDisponivel = !string.IsNullOrWhiteSpace(config.MercadoPagoAccessToken),
+
+                // Meios de pagamento configurados
+                meiosPagamento = config.MeiosPagamento
+                    .Where(m => m.Ativo)
+                    .OrderBy(m => m.Ordem)
+                    .Select(m => new
+                    {
+                        id = m.Id,
+                        nome = m.Nome,
+                        tipo = m.Tipo,
+                        permiteParcelamento = m.PermiteParcelamento,
+                        parcelasMaximas = m.ParcelasMaximas,
+                        taxaPercentual = m.TaxaPercentual,
+                        taxaFixa = m.TaxaFixa,
+                        ativo = m.Ativo,
+                        ordem = m.Ordem,
+                        configExtras = m.ConfigExtras
+                    })
+                    .ToList()
             };
         }
 

@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace FocusEshop.Api.DTOs
 {
     // Auth
@@ -441,7 +443,7 @@ namespace FocusEshop.Api.DTOs
         public string? LogoUrl { get; set; }
         public string? Telefone { get; set; }
         public string? VideoUrl { get; set; }
-        public string CorPrincipal { get; set; } = "#0a0a0a";
+        public string CorPrincipal { get; set; } = "#5500b2";
         public string Fonte { get; set; } = "classica";
         public string CorSecundaria { get; set; } = "#f97316";
         public string? CorFonte { get; set; }
@@ -517,6 +519,20 @@ namespace FocusEshop.Api.DTOs
         // Access Token do Mercado Pago (criptografado no banco).
         // Nulo = não mexer. String vazia = apagar o token gravado.
         public string? MercadoPagoAccessToken { get; set; }
+    }
+
+    public class MeioPagamentoDto
+    {
+        public int Id { get; set; }
+        public string Nome { get; set; } = string.Empty;
+        public string Tipo { get; set; } = string.Empty;
+        public bool PermiteParcelamento { get; set; } = false;
+        public int ParcelasMaximas { get; set; } = 0;
+        public decimal TaxaPercentual { get; set; } = 0;
+        public decimal TaxaFixa { get; set; } = 0;
+        public bool Ativo { get; set; } = true;
+        public int Ordem { get; set; } = 999;
+        public string? ConfigExtras { get; set; }
     }
 
     public class FaixaFreteDto
@@ -676,6 +692,22 @@ namespace FocusEshop.Api.DTOs
         public bool? UsarRotas { get; set; }
         public bool? UsarPeso { get; set; }
 
+        // Módulos opcionais (ligados pela Focus)
+        public bool? ModuloFinanceiroAtivo { get; set; }
+        public bool? ModuloMercadoPagoAtivo { get; set; }
+        public bool? ModuloWhatsappAtivo { get; set; }
+        public bool? ModuloIfoodAtivo { get; set; }
+        public bool? ModuloBancoExternoAtivo { get; set; }
+
+        // Chaves de API (configuradas pela Focus no perfil da empresa)
+        public string? EvolutionApiUrl { get; set; }
+        public string? EvolutionApiKey { get; set; }
+        public string? EvolutionApiInstance { get; set; }
+        public bool? EvolutionApiSsl { get; set; }
+        public string? GoogleMapsApiKey { get; set; }
+        public string? MercadoPagoPublicKey { get; set; }
+        public string? MercadoPagoAccessToken { get; set; }
+
         // Etiquetas e impressão
         public string? EtiquetaExpedicaoCampos { get; set; }
         public string? EtiquetaProdutoCampos { get; set; }
@@ -722,6 +754,22 @@ namespace FocusEshop.Api.DTOs
         public bool? EntregaTerceirizada { get; set; }
         public bool? UsarRotas { get; set; }
         public bool? UsarPeso { get; set; }
+
+        // Módulos opcionais (ligados pela Focus)
+        public bool? ModuloFinanceiroAtivo { get; set; }
+        public bool? ModuloMercadoPagoAtivo { get; set; }
+        public bool? ModuloWhatsappAtivo { get; set; }
+        public bool? ModuloIfoodAtivo { get; set; }
+        public bool? ModuloBancoExternoAtivo { get; set; }
+
+        // Chaves de API (configuradas pela Focus no perfil da empresa)
+        public string? EvolutionApiUrl { get; set; }
+        public string? EvolutionApiKey { get; set; }
+        public string? EvolutionApiInstance { get; set; }
+        public bool? EvolutionApiSsl { get; set; }
+        public string? GoogleMapsApiKey { get; set; }
+        public string? MercadoPagoPublicKey { get; set; }
+        public string? MercadoPagoAccessToken { get; set; }
 
         // Etiquetas e impressão
         public string? EtiquetaExpedicaoCampos { get; set; }
@@ -928,6 +976,27 @@ namespace FocusEshop.Api.DTOs
         public List<int>? ItemIds { get; set; }
     }
 
+    /// <summary>
+    /// Modelo de etiqueta (geometria física do rolo). Usado pelo CRUD da aba
+    /// Configurações → Etiquetas.
+    /// </summary>
+    public class EtiquetaModeloDto
+    {
+        public string Nome { get; set; } = string.Empty;
+
+        /// <summary>Expedicao ou Produto.</summary>
+        public string Tipo { get; set; } = "Expedicao";
+
+        public decimal LarguraMm { get; set; } = 100;
+        public decimal AlturaMm { get; set; } = 150;
+        public decimal MargemMm { get; set; } = 2;
+        public decimal AlturaLinhaMm { get; set; } = 4;
+        public decimal TamanhoFonteMm { get; set; } = 2.5m;
+        public int Dpi { get; set; } = 203;
+        public bool Ativo { get; set; } = true;
+        public bool Padrao { get; set; }
+    }
+
     public class ReimprimirEtiquetaDto
     {
         /// <summary>
@@ -1009,5 +1078,181 @@ namespace FocusEshop.Api.DTOs
         /// é o operador quem aponta, e este mapa é a resposta dele.
         /// </summary>
         public Dictionary<int, int>? ProdutosPorItem { get; set; }
+    }
+
+    // =====================================================================
+    // Módulo Financeiro — Títulos a pagar / a receber
+    // =====================================================================
+
+    public class CriarTituloDto
+    {
+        [Required]
+        [StringLength(20)]
+        public string Tipo { get; set; } = "Receber"; // Pagar | Receber
+
+        [Required]
+        [StringLength(200)]
+        public string Descricao { get; set; } = string.Empty;
+
+        [StringLength(100)]
+        public string? NumeroDocumento { get; set; }
+
+        [Required]
+        [Range(0.01, double.MaxValue)]
+        public decimal ValorTotal { get; set; }
+
+        public int? ClienteId { get; set; }
+
+        public DateTime DataEmissao { get; set; } = DateTime.UtcNow;
+        public DateTime? DataVencimento { get; set; }
+
+        [StringLength(500)]
+        public string? Observacao { get; set; }
+
+        /// <summary>Parcelas a gerar. Se vazio, cria título sem parcelas (à vista).</summary>
+        public List<CriarParcelaDto>? Parcelas { get; set; }
+    }
+
+    public class CriarParcelaDto
+    {
+        public int NumeroParcela { get; set; }
+
+        [Required]
+        [Range(0.01, double.MaxValue)]
+        public decimal Valor { get; set; }
+
+        public DateTime DataVencimento { get; set; }
+
+        [StringLength(500)]
+        public string? Observacao { get; set; }
+    }
+
+    public class AtualizarTituloDto
+    {
+        [StringLength(200)]
+        public string? Descricao { get; set; }
+
+        [StringLength(100)]
+        public string? NumeroDocumento { get; set; }
+
+        [Range(0.01, double.MaxValue)]
+        public decimal? ValorTotal { get; set; }
+
+        public int? ClienteId { get; set; }
+
+        public DateTime? DataVencimento { get; set; }
+
+        [StringLength(500)]
+        public string? Observacao { get; set; }
+    }
+
+    public class BaixarParcelaDto
+    {
+        [Required]
+        [Range(0.01, double.MaxValue)]
+        public decimal ValorPago { get; set; }
+
+        public DateTime? DataPagamento { get; set; }
+
+        [StringLength(500)]
+        public string? Observacao { get; set; }
+    }
+
+    public class ParcelaResponseDto
+    {
+        public int Id { get; set; }
+        public int NumeroParcela { get; set; }
+        public decimal Valor { get; set; }
+        public decimal? ValorPago { get; set; }
+        public DateTime DataVencimento { get; set; }
+        public DateTime? DataPagamento { get; set; }
+        public string Status { get; set; } = string.Empty; // Pendente, Pago, Atrasado, Cancelado
+        public string? Observacao { get; set; }
+    }
+
+    public class TituloResponseDto
+    {
+        public int Id { get; set; }
+        public string Tipo { get; set; } = string.Empty; // Pagar | Receber
+        public string Descricao { get; set; } = string.Empty;
+        public string? NumeroDocumento { get; set; }
+        public decimal ValorTotal { get; set; }
+        public decimal ValorPago { get; set; }
+        public decimal SaldoDevedor => ValorTotal - ValorPago;
+        public string Status { get; set; } = string.Empty; // Aberto, Parcial, Quitado, Vencido, Cancelado
+        public int? ClienteId { get; set; }
+        public string? ClienteNome { get; set; }
+        public DateTime DataEmissao { get; set; }
+        public DateTime? DataVencimento { get; set; }
+        public string? Observacao { get; set; }
+        public List<ParcelaResponseDto> Parcelas { get; set; } = new();
+    }
+
+    public class TituloListItemDto
+    {
+        public int Id { get; set; }
+        public string Tipo { get; set; } = string.Empty;
+        public string Descricao { get; set; } = string.Empty;
+        public string? NumeroDocumento { get; set; }
+        public string? ClienteNome { get; set; }
+        public decimal ValorTotal { get; set; }
+        public decimal SaldoDevedor { get; set; }
+        public string Status { get; set; } = string.Empty;
+        public DateTime? DataVencimento { get; set; }
+        public bool Vencido => DataVencimento.HasValue && DataVencimento.Value.Date < DateTime.UtcNow.Date && Status != "Quitado" && Status != "Cancelado";
+    }
+
+    public class ListarTitulosQueryDto
+    {
+        public string? Tipo { get; set; } // Pagar | Receber
+        public string? Status { get; set; }
+        public int? ClienteId { get; set; }
+        public DateTime? VencimentoDe { get; set; }
+        public DateTime? VencimentoAte { get; set; }
+        public string? Busca { get; set; } // descricao, documento, cliente
+        public int Pagina { get; set; } = 1;
+        public int TamanhoPagina { get; set; } = 50;
+    }
+
+    // =====================================================================
+    // Módulo Financeiro — Sugestão de bloqueio de cliente
+    // =====================================================================
+
+    public class CriarSugestaoBloqueioClienteDto
+    {
+        [Required]
+        public int ClienteId { get; set; }
+
+        [Required]
+        [StringLength(1000)]
+        public string Motivo { get; set; } = string.Empty;
+    }
+
+    public class AvaliarSugestaoBloqueioClienteDto
+    {
+        [Required]
+        [StringLength(20)]
+        public string Status { get; set; } = "Aprovada"; // Aprovada | Rejeitada
+
+        [StringLength(1000)]
+        public string? ObservacaoAnalise { get; set; }
+    }
+
+    public class SugestaoBloqueioClienteResponseDto
+    {
+        public int Id { get; set; }
+        public int ClienteId { get; set; }
+        public string? ClienteNome { get; set; }
+        public string? ClienteCpfCnpj { get; set; }
+        public string Motivo { get; set; } = string.Empty;
+        public string Status { get; set; } = string.Empty; // Pendente, Aprovada, Rejeitada
+        public int SugeridoPorUsuarioId { get; set; }
+        public string? SugeridoPorNome { get; set; }
+        public DateTime SugeridoEm { get; set; }
+        public int? AnalisadoPorUsuarioId { get; set; }
+        public string? AnalisadoPorNome { get; set; }
+        public DateTime? AnalisadoEm { get; set; }
+        public string? ObservacaoAnalise { get; set; }
+        public bool ClienteBloqueado { get; set; }
     }
 }

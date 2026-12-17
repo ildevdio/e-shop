@@ -15,6 +15,7 @@ namespace FocusEshop.Api.Data
 
         public DbSet<Usuario> Usuarios { get; set; }
         public DbSet<Setor> Setores { get; set; }
+        public DbSet<UnidadeMedida> UnidadesMedida { get; set; }
         public DbSet<UsuarioSetor> UsuarioSetores { get; set; }
         public DbSet<UsuarioEmpresa> UsuariosEmpresas { get; set; }
         
@@ -48,6 +49,7 @@ namespace FocusEshop.Api.Data
         public DbSet<Notificacao> Notificacoes { get; set; }
 
         public DbSet<ConfiguracaoSistema> ConfiguracoesSistema { get; set; }
+        public DbSet<MeioPagamento> MeiosPagamento { get; set; }
         public DbSet<ArquivoUpload> ArquivosUpload { get; set; }
 
         public DbSet<Promocao> Promocoes { get; set; }
@@ -94,6 +96,10 @@ namespace FocusEshop.Api.Data
         public DbSet<TransferenciaPedido> TransferenciasPedidos { get; set; }
 
         public DbSet<PagamentoTentativa> TentativasPagamento { get; set; }
+
+        public DbSet<Titulo> Titulos { get; set; }
+        public DbSet<Parcela> Parcelas { get; set; }
+        public DbSet<SugestaoBloqueioCliente> SugestoesBloqueioCliente { get; set; }
 
         public override int SaveChanges()
         {
@@ -188,8 +194,14 @@ namespace FocusEshop.Api.Data
             // contexto ao dono logo em seguida.
             modelBuilder.Entity<PagamentoTentativa>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
 
+            modelBuilder.Entity<MeioPagamento>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
+
             modelBuilder.Entity<Consentimento>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<SolicitacaoTitular>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
+
+            modelBuilder.Entity<Titulo>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
+            modelBuilder.Entity<Parcela>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
+            modelBuilder.Entity<SugestaoBloqueioCliente>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
 
             // Entidades de ligação que não tinham filtro: o warning do EF Core
             // avisa que o lado required (Entrega, Usuario, ConfiguracaoSistema) tem
@@ -250,6 +262,61 @@ namespace FocusEshop.Api.Data
                 .HasOne(ip => ip.ConferidoPorUsuario)
                 .WithMany()
                 .HasForeignKey(ip => ip.ConferidoPorUsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<MeioPagamento>()
+                .HasOne(mp => mp.Empresa)
+                .WithMany(c => c.MeiosPagamento)
+                .HasForeignKey(mp => mp.EmpresaId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Título -> Cliente (opcional). Apagar cliente não apaga título.
+            modelBuilder.Entity<Titulo>()
+                .HasOne(t => t.Cliente)
+                .WithMany(c => c.Titulos)
+                .HasForeignKey(t => t.ClienteId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            // Parcela -> Título (obrigatório). Apagar título apaga parcelas.
+            modelBuilder.Entity<Parcela>()
+                .HasOne(p => p.Titulo)
+                .WithMany(t => t.Parcelas)
+                .HasForeignKey(p => p.TituloId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Parcela: número sequencial dentro do título.
+            modelBuilder.Entity<Parcela>()
+                .HasIndex(p => new { p.TituloId, p.NumeroParcela })
+                .IsUnique();
+
+            // Índice para listagem por vencimento/status.
+            modelBuilder.Entity<Parcela>()
+                .HasIndex(p => new { p.EmpresaId, p.DataVencimento, p.Status });
+
+            // Título: índice por status e vencimento para dashboard de financeiro.
+            modelBuilder.Entity<Titulo>()
+                .HasIndex(t => new { t.EmpresaId, t.Status, t.DataVencimento });
+
+            // Sugestão de bloqueio: cliente + status para tela de análise.
+            modelBuilder.Entity<SugestaoBloqueioCliente>()
+                .HasIndex(s => new { s.ClienteId, s.Status });
+
+            modelBuilder.Entity<SugestaoBloqueioCliente>()
+                .HasOne(s => s.SugeridoPorUsuario)
+                .WithMany()
+                .HasForeignKey(s => s.SugeridoPorUsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<SugestaoBloqueioCliente>()
+                .HasOne(s => s.AnalisadoPorUsuario)
+                .WithMany()
+                .HasForeignKey(s => s.AnalisadoPorUsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<SugestaoBloqueioCliente>()
+                .HasOne(s => s.Cliente)
+                .WithMany(c => c.SugestoesBloqueio)
+                .HasForeignKey(s => s.ClienteId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<Pedido>()
@@ -561,14 +628,26 @@ namespace FocusEshop.Api.Data
 
             // Seed: Setores
             modelBuilder.Entity<Setor>().HasData(
-                new Setor { Id = 1, Nome = "Comercial" },
-                new Setor { Id = 2, Nome = "Separação" },
-                new Setor { Id = 3, Nome = "Logística" },
-                new Setor { Id = 4, Nome = "Conferência" },
-                new Setor { Id = 5, Nome = "Entregas" },
-                new Setor { Id = 6, Nome = "Compras" },
-                new Setor { Id = 7, Nome = "Vendedor" },
-                new Setor { Id = 8, Nome = "Financeiro" }
+                new Setor { Id = 1, Nome = "Comercial", Categorias = "Vendas;Clientes;Pedidos" },
+                new Setor { Id = 2, Nome = "Separação", Categorias = "Expedição;Conferência" },
+                new Setor { Id = 3, Nome = "Logística", Categorias = "Roteirização;Entregas" },
+                new Setor { Id = 4, Nome = "Conferência", Categorias = "Qualidade;Embarque" },
+                new Setor { Id = 5, Nome = "Entregas", Categorias = "Fretes;Rastreamento" },
+                new Setor { Id = 6, Nome = "Compras", Categorias = "Fornecedores;Orçamentos" },
+                new Setor { Id = 7, Nome = "Vendedor", Categorias = "Prospecção;Negociação" },
+                new Setor { Id = 8, Nome = "Financeiro", Categorias = "Títulos;Parcela;Relatórios" }
+            );
+
+            // Seed: Unidades de medida
+            modelBuilder.Entity<UnidadeMedida>().HasData(
+                new UnidadeMedida { Id = 1, Nome = "Unidade", Sigla = "un", Ativo = true, Ordem = 1 },
+                new UnidadeMedida { Id = 2, Nome = "Quilograma", Sigla = "kg", Ativo = true, Ordem = 2 },
+                new UnidadeMedida { Id = 3, Nome = "Grama", Sigla = "g", Ativo = true, Ordem = 3 },
+                new UnidadeMedida { Id = 4, Nome = "Litro", Sigla = "L", Ativo = true, Ordem = 4 },
+                new UnidadeMedida { Id = 5, Nome = "Mililitro", Sigla = "ml", Ativo = true, Ordem = 5 },
+                new UnidadeMedida { Id = 6, Nome = "Caixa", Sigla = "cx", Ativo = true, Ordem = 6 },
+                new UnidadeMedida { Id = 7, Nome = "Pacote", Sigla = "pct", Ativo = true, Ordem = 7 },
+                new UnidadeMedida { Id = 8, Nome = "Metro", Sigla = "m", Ativo = true, Ordem = 8 }
             );
 
             // Seed: Usuários

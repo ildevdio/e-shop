@@ -98,9 +98,103 @@ namespace FocusEshop.Api.Controllers
                     doCatalogoComum = m.EmpresaId == 0,
                     ativo = m.Ativo,
                     padrao = m.Padrao,
+                    // Geometria crua: a aba Configurações → Etiquetas edita o modelo.
+                    larguraMm = m.LarguraMm,
+                    alturaMm = m.AlturaMm,
+                    margemMm = m.MargemMm,
+                    alturaLinhaMm = m.AlturaLinhaMm,
+                    tamanhoFonteMm = m.TamanhoFonteMm,
+                    dpi = m.Dpi,
                     dimensao = new EtiquetaDimensao(m).Resumir()
                 })
                 .ToList());
+        }
+
+        /// <summary>
+        /// Cria um modelo de etiqueta para a empresa do tenant, validando a
+        /// geometria (o rolo físico é em milímetros, e dimensão zero não
+        /// imprime nada).
+        /// </summary>
+        [HttpPost("modelos")]
+        public async Task<IActionResult> CriarModelo([FromBody] EtiquetaModeloDto dto)
+        {
+            var erro = ValidarModelo(dto);
+            if (erro != null) return BadRequest(new { message = erro });
+
+            var modelo = new EtiquetaModelo { EmpresaId = _tenant.EmpresaId };
+            AplicarModelo(modelo, dto);
+
+            if (dto.Padrao) await DesmarcarPadraoDoTipoAsync(dto.Tipo, null);
+
+            _context.ModelosEtiqueta.Add(modelo);
+            await _context.SaveChangesAsync();
+            return Ok(modelo);
+        }
+
+        [HttpPut("modelos/{id:int}")]
+        public async Task<IActionResult> AtualizarModelo(int id, [FromBody] EtiquetaModeloDto dto)
+        {
+            var erro = ValidarModelo(dto);
+            if (erro != null) return BadRequest(new { message = erro });
+
+            var modelo = await _context.ModelosEtiqueta
+                .FirstOrDefaultAsync(m => m.Id == id && m.EmpresaId == _tenant.EmpresaId);
+            if (modelo == null)
+                return NotFound(new { message = "Modelo de etiqueta não encontrado." });
+
+            AplicarModelo(modelo, dto);
+            if (dto.Padrao) await DesmarcarPadraoDoTipoAsync(dto.Tipo, id);
+
+            await _context.SaveChangesAsync();
+            return NoContent();
+        }
+
+        [HttpDelete("modelos/{id:int}")]
+        public async Task<IActionResult> ExcluirModelo(int id)
+        {
+            var modelo = await _context.ModelosEtiqueta
+                .FirstOrDefaultAsync(m => m.Id == id && m.EmpresaId == _tenant.EmpresaId);
+            if (modelo == null)
+                return NotFound(new { message = "Modelo de etiqueta não encontrado." });
+
+            _context.ModelosEtiqueta.Remove(modelo);
+            await _context.SaveChangesAsync();
+            return NoContent();
+        }
+
+        private static string? ValidarModelo(EtiquetaModeloDto dto)
+        {
+            if (string.IsNullOrWhiteSpace(dto.Nome)) return "Informe o nome do modelo.";
+            if (dto.Tipo is not ("Expedicao" or "Produto")) return "Tipo de etiqueta inválido. Use Expedicao ou Produto.";
+            if (dto.LarguraMm <= 0 || dto.AlturaMm <= 0) return "Largura e altura devem ser maiores que zero (mm).";
+            if (dto.MargemMm < 0) return "A margem não pode ser negativa.";
+            if (dto.TamanhoFonteMm <= 0 || dto.AlturaLinhaMm <= 0) return "Tamanho da fonte e altura da linha devem ser maiores que zero.";
+            if (dto.Dpi is not (203 or 300)) return "DPI deve ser 203 ou 300.";
+            return null;
+        }
+
+        private static void AplicarModelo(EtiquetaModelo modelo, EtiquetaModeloDto dto)
+        {
+            modelo.Nome = dto.Nome.Trim();
+            modelo.Tipo = dto.Tipo;
+            modelo.LarguraMm = dto.LarguraMm;
+            modelo.AlturaMm = dto.AlturaMm;
+            modelo.MargemMm = dto.MargemMm;
+            modelo.AlturaLinhaMm = dto.AlturaLinhaMm;
+            modelo.TamanhoFonteMm = dto.TamanhoFonteMm;
+            modelo.Dpi = dto.Dpi;
+            modelo.Ativo = dto.Ativo;
+            modelo.Padrao = dto.Padrao;
+        }
+
+        /// <summary>Só pode existir um modelo padrão por tipo em cada empresa.</summary>
+        private async Task DesmarcarPadraoDoTipoAsync(string tipo, int? excetoId)
+        {
+            var outros = await _context.ModelosEtiqueta
+                .Where(m => m.EmpresaId == _tenant.EmpresaId && m.Tipo == tipo && m.Padrao
+                    && (!excetoId.HasValue || m.Id != excetoId.Value))
+                .ToListAsync();
+            foreach (var outro in outros) outro.Padrao = false;
         }
 
         // ---------------- emissão ----------------

@@ -41,6 +41,9 @@ namespace FocusEshop.Api.Models
 
         public decimal PrecoVarejo { get; set; }
 
+        /// <summary>Custo de aquisição. Base da margem nos relatórios.</summary>
+        public decimal PrecoCusto { get; set; }
+
         public decimal PrecoAtacado { get; set; }
 
         public decimal QuantidadeMinimaAtacado { get; set; } = 5;

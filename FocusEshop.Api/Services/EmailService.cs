@@ -58,6 +58,10 @@ namespace FocusEshop.Api.Services
             }
         }
 
+        // Cor do cabeçalho dos e-mails: respeita a cor da loja e cai no Roxo Focus (#5500B2) como padrão V3.
+        private static string CorMarcaEmail(ConfiguracaoSistema? config) =>
+            string.IsNullOrWhiteSpace(config?.CorPrincipal) ? "#5500B2" : config.CorPrincipal;
+
         public async Task NotificarPedidoConfirmadoAsync(Pedido pedido)
         {
             if (pedido.Cliente == null) return;
@@ -66,15 +70,16 @@ namespace FocusEshop.Api.Services
 
             var config = await _context.ConfiguracoesSistema.FirstOrDefaultAsync();
             var empresa = config?.NomeEmpresa ?? "Empresa";
+            var corMarca = CorMarcaEmail(config);
 
             var html = $"""
             <!DOCTYPE html>
             <html>
             <head><meta charset="utf-8"></head>
-            <body style="font-family: Arial, sans-serif; background: #f5f5f5; padding: 20px;">
-              <div style="max-width: 600px; margin: 0 auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
-                <div style="background: #0a0a0a; color: #fff; padding: 24px; text-align: center;">
-                  <h1 style="margin: 0; font-size: 20px;">{empresa}</h1>
+            <body style="font-family: 'Montserrat', Arial, sans-serif; background: #ffffff; padding: 20px;">
+              <div style="max-width: 600px; margin: 0 auto; background: #fff; border: 1px solid #e4e4e7; border-radius: 12px; overflow: hidden;">
+                <div style="background: {corMarca}; color: #fff; padding: 24px; text-align: center;">
+                  <h1 style="margin: 0; font-family: 'Playfair Display', Georgia, serif; font-size: 22px;">{empresa}</h1>
                 </div>
                 <div style="padding: 32px;">
                   <h2 style="color: #16a34a; margin-top: 0;">Pedido Confirmado ✓</h2>
@@ -105,15 +110,16 @@ namespace FocusEshop.Api.Services
 
             var config = await _context.ConfiguracoesSistema.FirstOrDefaultAsync();
             var empresa = config?.NomeEmpresa ?? "Empresa";
+            var corMarca = CorMarcaEmail(config);
 
             var html = $"""
             <!DOCTYPE html>
             <html>
             <head><meta charset="utf-8"></head>
-            <body style="font-family: Arial, sans-serif; background: #f5f5f5; padding: 20px;">
-              <div style="max-width: 600px; margin: 0 auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
-                <div style="background: #0a0a0a; color: #fff; padding: 24px; text-align: center;">
-                  <h1 style="margin: 0; font-size: 20px;">{empresa}</h1>
+            <body style="font-family: 'Montserrat', Arial, sans-serif; background: #ffffff; padding: 20px;">
+              <div style="max-width: 600px; margin: 0 auto; background: #fff; border: 1px solid #e4e4e7; border-radius: 12px; overflow: hidden;">
+                <div style="background: {corMarca}; color: #fff; padding: 24px; text-align: center;">
+                  <h1 style="margin: 0; font-family: 'Playfair Display', Georgia, serif; font-size: 22px;">{empresa}</h1>
                 </div>
                 <div style="padding: 32px;">
                   <h2 style="color: #2563eb; margin-top: 0;">Pedido Liberado 📦</h2>
@@ -143,15 +149,16 @@ namespace FocusEshop.Api.Services
 
             var config = await _context.ConfiguracoesSistema.FirstOrDefaultAsync();
             var empresa = config?.NomeEmpresa ?? "Empresa";
+            var corMarca = CorMarcaEmail(config);
 
             var html = $"""
             <!DOCTYPE html>
             <html>
             <head><meta charset="utf-8"></head>
-            <body style="font-family: Arial, sans-serif; background: #f5f5f5; padding: 20px;">
-              <div style="max-width: 600px; margin: 0 auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
-                <div style="background: #0a0a0a; color: #fff; padding: 24px; text-align: center;">
-                  <h1 style="margin: 0; font-size: 20px;">{empresa}</h1>
+            <body style="font-family: 'Montserrat', Arial, sans-serif; background: #ffffff; padding: 20px;">
+              <div style="max-width: 600px; margin: 0 auto; background: #fff; border: 1px solid #e4e4e7; border-radius: 12px; overflow: hidden;">
+                <div style="background: {corMarca}; color: #fff; padding: 24px; text-align: center;">
+                  <h1 style="margin: 0; font-family: 'Playfair Display', Georgia, serif; font-size: 22px;">{empresa}</h1>
                 </div>
                 <div style="padding: 32px;">
                   <h2 style="color: #f59e0b; margin-top: 0;">Saiu para Entrega 🚚</h2>
@@ -182,15 +189,16 @@ namespace FocusEshop.Api.Services
 
             var config = await _context.ConfiguracoesSistema.FirstOrDefaultAsync();
             var empresa = config?.NomeEmpresa ?? "Empresa";
+            var corMarca = CorMarcaEmail(config);
 
             var html = $"""
             <!DOCTYPE html>
             <html>
             <head><meta charset="utf-8"></head>
-            <body style="font-family: Arial, sans-serif; background: #f5f5f5; padding: 20px;">
-              <div style="max-width: 600px; margin: 0 auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
-                <div style="background: #0a0a0a; color: #fff; padding: 24px; text-align: center;">
-                  <h1 style="margin: 0; font-size: 20px;">{empresa}</h1>
+            <body style="font-family: 'Montserrat', Arial, sans-serif; background: #ffffff; padding: 20px;">
+              <div style="max-width: 600px; margin: 0 auto; background: #fff; border: 1px solid #e4e4e7; border-radius: 12px; overflow: hidden;">
+                <div style="background: {corMarca}; color: #fff; padding: 24px; text-align: center;">
+                  <h1 style="margin: 0; font-family: 'Playfair Display', Georgia, serif; font-size: 22px;">{empresa}</h1>
                 </div>
                 <div style="padding: 32px;">
                   <h2 style="color: #8b5cf6; margin-top: 0;">Pronto para Retirada 🏪</h2>
@@ -220,6 +228,7 @@ namespace FocusEshop.Api.Services
 
             var config = await _context.ConfiguracoesSistema.FirstOrDefaultAsync();
             var empresa = config?.NomeEmpresa ?? "Empresa";
+            var corMarca = CorMarcaEmail(config);
 
             var linhasProdutos = string.Join("", itens.Select(i =>
                 $"""
@@ -237,10 +246,10 @@ namespace FocusEshop.Api.Services
             <!DOCTYPE html>
             <html>
             <head><meta charset="utf-8"></head>
-            <body style="font-family: Arial, sans-serif; background: #f5f5f5; padding: 20px;">
-              <div style="max-width: 600px; margin: 0 auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
-                <div style="background: #0a0a0a; color: #fff; padding: 24px; text-align: center;">
-                  <h1 style="margin: 0; font-size: 20px;">{empresa}</h1>
+            <body style="font-family: 'Montserrat', Arial, sans-serif; background: #ffffff; padding: 20px;">
+              <div style="max-width: 600px; margin: 0 auto; background: #fff; border: 1px solid #e4e4e7; border-radius: 12px; overflow: hidden;">
+                <div style="background: {corMarca}; color: #fff; padding: 24px; text-align: center;">
+                  <h1 style="margin: 0; font-family: 'Playfair Display', Georgia, serif; font-size: 22px;">{empresa}</h1>
                 </div>
                 <div style="padding: 32px;">
                   <h2 style="color: #f59e0b; margin-top: 0;">Seu carrinho está te esperando! 🛒</h2>
@@ -267,7 +276,7 @@ namespace FocusEshop.Api.Services
                   </table>
 
                   <div style="text-align: center; margin: 24px 0;">
-                    <a href="{shopUrl}" style="display: inline-block; background: #0a0a0a; color: #fff; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 14px;">Finalizar Compra</a>
+                    <a href="{shopUrl}" style="display: inline-block; background: {corMarca}; color: #fff; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 14px;">Finalizar Compra</a>
                   </div>
 
                   <p style="color: #999; font-size: 12px; text-align: center;">Este carrinho será mantido por mais alguns dias. Corra para não perder!</p>

@@ -20,7 +20,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update=".env">
+    <!-- O .env é configuração local de desenvolvimento. Copiá-lo para o
+         artefato de deploy fazia a API de produção carregar a connection
+         string do Postgres local (localhost:5432/focuseshop_dev) quando a
+         variável de ambiente não estava definida - e cair na inicialização.
+         Em produção as variáveis vêm do ambiente (DB_CONNECTION_STRING). -->
+    <None Update=".env" Condition="'$(Configuration)' == 'Debug'">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>

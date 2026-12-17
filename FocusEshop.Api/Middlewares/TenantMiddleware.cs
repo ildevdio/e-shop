@@ -26,6 +26,9 @@ namespace FocusEshop.Api.Middlewares
             "/api/Configuracoes/seo",
             "/api/Configuracoes/filiais-publicas",
             "/api/Configuracoes/simular-frete",
+            "/api/Pedidos/solicitacao-catalogo", // checkout público da vitrine
+            "/api/Pedidos/cotacao", // cotação de frete/total no checkout
+            "/api/Pagamentos", // pagamento com cartão (AllowAnonymous)
         };
 
         public TenantMiddleware(RequestDelegate next)

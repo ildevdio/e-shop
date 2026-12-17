@@ -1,5 +1,39 @@
 namespace FocusEshop.Api.Models
 {
+    public class MeioPagamento
+    {
+        public int Id { get; set; }
+        public int EmpresaId { get; set; }
+        public ConfiguracaoSistema? Empresa { get; set; }
+
+        /// <summary>Nome exibido ao cliente (ex.: "Cartão de Crédito", "PIX", "Boleto", "Dinheiro").</summary>
+        public string Nome { get; set; } = string.Empty;
+
+        /// <summary>Tipo interno (ex.: "Cartao", "Pix", "Boleto", "Dinheiro").</summary>
+        public string Tipo { get; set; } = string.Empty;
+
+        /// <summary>Se permite parcelamento (apenas para cartões).</summary>
+        public bool PermiteParcelamento { get; set; } = false;
+
+        /// <summary>Parcelas máximas permitidas (0 = ilimitado / conforme configuração do provedor).</summary>
+        public int ParcelasMaximas { get; set; } = 0;
+
+        /// <summary>Taxa percentual cobrada do lojista (ex.: 3.99 = 3,99%).</summary>
+        public decimal TaxaPercentual { get; set; } = 0;
+
+        /// <summary>Taxa fixa por transação (ex.: 0.50 = R$ 0,50).</summary>
+        public decimal TaxaFixa { get; set; } = 0;
+
+        /// <summary>Se o meio de pagamento está ativo e visível ao cliente.</summary>
+        public bool Ativo { get; set; } = true;
+
+        /// <summary>Ordem de exibição no checkout.</summary>
+        public int Ordem { get; set; } = 999;
+
+        /// <summary>Configurações extras em JSON (ex.: bandeiras aceitas, regras de parcelamento).</summary>
+        public string? ConfigExtras { get; set; }
+    }
+
     public class ConfiguracaoSistema
     {
         public int Id { get; set; }
@@ -17,7 +51,7 @@ namespace FocusEshop.Api.Models
         public string? LogoUrl { get; set; }
         public string? Telefone { get; set; }
         public string? VideoUrl { get; set; }
-        public string CorPrincipal { get; set; } = "#0a0a0a";
+        public string CorPrincipal { get; set; } = "#5500b2";
         public string Fonte { get; set; } = "classica";
         public string CorSecundaria { get; set; } = "#f97316";
         public string? CorFonte { get; set; }
@@ -141,5 +175,22 @@ namespace FocusEshop.Api.Models
         /// Cada empresa tem o seu. Null = usa fallback do .env (MP_ACCESS_TOKEN).
         /// </summary>
         public string? MercadoPagoAccessToken { get; set; }
+
+        /// <summary>
+        /// Meios de pagamento configurados para esta empresa.
+        /// </summary>
+        public ICollection<MeioPagamento> MeiosPagamento { get; set; } = new List<MeioPagamento>();
+
+        // Módulos opcionais por empresa.
+        //
+        // São ligados pela Focus no cadastro da empresa, não pela própria loja:
+        // funcionam como licença/contrato e por isso não entram no DTO de
+        // configuração que a empresa pode salvar. O servidor é a fonte da
+        // verdade — a UI só esconde o que está desligado.
+        public bool ModuloFinanceiroAtivo { get; set; }
+        public bool ModuloMercadoPagoAtivo { get; set; }
+        public bool ModuloWhatsappAtivo { get; set; }
+        public bool ModuloIfoodAtivo { get; set; }
+        public bool ModuloBancoExternoAtivo { get; set; }
     }
 }

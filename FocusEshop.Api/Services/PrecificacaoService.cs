@@ -558,6 +558,11 @@ namespace FocusEshop.Api.Services
                 var frete = cotacao.ValorFreteBruto;
                 var d = 0m;
 
+                // Verifica limite de distância para frete grátis (apenas uma vez por promoção)
+                var distanciaLimite = RegrasDe(promo)
+                    .FirstOrDefault(r => r.Tipo == "distancia_maxima");
+                var distanciaAplicavel = (distanciaLimite == null) || ((decimal)cotacao.DistanciaKm <= distanciaLimite.Valor);
+
                 foreach (var regra in RegrasDe(promo))
                 {
                     var sobreposicao = string.Equals(regra.Operador, "sobreposicao", StringComparison.OrdinalIgnoreCase);
@@ -565,7 +570,11 @@ namespace FocusEshop.Api.Services
                     switch (regra.Tipo)
                     {
                         case "frete_gratis":
-                            d = frete;
+                            // Aplica frete grátis apenas se a distância estiver dentro do limite
+                            if (distanciaAplicavel)
+                                d = frete;
+                            else
+                                d = 0;
                             break;
                         case "percentual":
                             var pct = Math.Clamp(regra.Valor, 0m, 100m) / 100m;

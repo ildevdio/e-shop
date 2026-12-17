@@ -68,5 +68,7 @@ namespace FocusEshop.Api.Models
 
         public ICollection<Contato> Contatos { get; set; } = new List<Contato>();
         public ICollection<Pedido> Pedidos { get; set; } = new List<Pedido>();
+        public ICollection<Titulo> Titulos { get; set; } = new List<Titulo>();
+        public ICollection<SugestaoBloqueioCliente> SugestoesBloqueio { get; set; } = new List<SugestaoBloqueioCliente>();
     }
 }
