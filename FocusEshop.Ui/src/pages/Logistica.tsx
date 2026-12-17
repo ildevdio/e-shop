@@ -1,3 +1,4 @@
+import { alerta } from '../store/alertaStore';
 import { useState, useEffect } from 'react';
 import { Truck, Map, Navigation, ArrowRight, Plus, Search, CheckCircle2, Trash2, ArrowUp, ArrowDown, User, Clock, Package, Filter, Calendar, RotateCcw, Pencil, X } from 'lucide-react';
 import { logisticaService, type Veiculo, type Motorista, type PedidoPronto, type EntregaRota } from '../services/logisticaService';
@@ -151,7 +152,7 @@ function RoteirizacaoTab() {
       pedidosIds: selecionados.map(p => p.id),
     });
     if (result) {
-      alert(`Rota #${result.rotaId} gerada com sucesso!`);
+      alerta(`Rota #${result.rotaId} gerada com sucesso!`);
       setEtapa('selecionar');
       setRotaOtimizada(false);
       setVeiculoSelecionado(null);

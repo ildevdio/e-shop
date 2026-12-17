@@ -1,3 +1,4 @@
+import { alerta } from '../store/alertaStore';
 import { useState, useEffect, useCallback } from 'react';
 import { MapPin, Search, Loader2, Star, Phone, Globe, ExternalLink, Plus, X, Download, Trash2, ChevronDown, Building2 } from 'lucide-react';
 import { useSistemaStore } from '../store/sistemaStore';
@@ -112,7 +113,7 @@ export default function ComercialProspeccao() {
 
   const buscar = async (token?: string) => {
     if (!config.googleMapsApiKey) {
-      alert('Configure a chave da API do Google Maps em Configurações > Sistema antes de buscar.');
+      alerta('Configure a chave da API do Google Maps em Configurações > Sistema antes de buscar.');
       return;
     }
     const enderecoComposto = enderecoCompoe();

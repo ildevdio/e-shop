@@ -3,8 +3,8 @@ import { authHeaders } from './tenantSetup';
 
 const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:5050') + '/api/Impressao';
 
-/** Expedição é a etiqueta da caixa; Produto é a etiqueta do item. */
-export type TipoEtiqueta = 'Expedicao' | 'Produto';
+/** Expedição é a etiqueta da caixa; Produto é a etiqueta do item; Postal é a etiqueta de postagem. */
+export type TipoEtiqueta = 'Expedicao' | 'Produto' | 'Postal';
 
 export type SituacaoImpressao =
   | 'tipoInvalido'

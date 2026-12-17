@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import ColorPicker from './ColorPicker';
 import {
   Building2,
   ChevronDown,
@@ -540,33 +541,18 @@ function AparenciaLinktree({
         {aparencia.temaFundo === 'claro' && (
           <div>
             <label className={rotulo}>Cor do Fundo</label>
-            <input
-              type="color"
-              value={aparencia.corFundo1}
-              onChange={(e) => onChange({ ...aparencia, corFundo1: e.target.value })}
-              className="w-full h-[42px] border border-gray-200 rounded-xl px-1 cursor-pointer bg-white"
-            />
+            <ColorPicker largo valor={aparencia.corFundo1} onChange={(cor) => onChange({ ...aparencia, corFundo1: cor })} titulo="Cor do fundo" />
           </div>
         )}
         {aparencia.temaFundo === 'gradiente' && (
           <>
             <div>
               <label className={rotulo}>Gradiente - Cor Inicial</label>
-              <input
-                type="color"
-                value={aparencia.corFundo1}
-                onChange={(e) => onChange({ ...aparencia, corFundo1: e.target.value })}
-                className="w-full h-[42px] border border-gray-200 rounded-xl px-1 cursor-pointer bg-white"
-              />
+              <ColorPicker largo valor={aparencia.corFundo1} onChange={(cor) => onChange({ ...aparencia, corFundo1: cor })} titulo="Gradiente - cor inicial" />
             </div>
             <div>
               <label className={rotulo}>Gradiente - Cor Final</label>
-              <input
-                type="color"
-                value={aparencia.corFundo2}
-                onChange={(e) => onChange({ ...aparencia, corFundo2: e.target.value })}
-                className="w-full h-[42px] border border-gray-200 rounded-xl px-1 cursor-pointer bg-white"
-              />
+              <ColorPicker largo valor={aparencia.corFundo2} onChange={(cor) => onChange({ ...aparencia, corFundo2: cor })} titulo="Gradiente - cor final" />
             </div>
           </>
         )}

@@ -45,6 +45,16 @@ export const notificacaoService = {
     } catch { /* ignora */ }
   },
 
+  /** Apaga todas as notificações visíveis ao usuário/setor (mesma regra da listagem). */
+  limparTodas: async (params?: { usuarioId?: number; setor?: string }): Promise<boolean> => {
+    try {
+      await axios.delete(`${API_URL}/limpar`, { params });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
   criar: async (notificacao: Omit<Notificacao, 'id' | 'criadaEm' | 'lida'>): Promise<Notificacao | null> => {
     try {
       const response = await axios.post(API_URL, notificacao);

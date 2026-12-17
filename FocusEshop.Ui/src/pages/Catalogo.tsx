@@ -1,6 +1,8 @@
+import { alerta } from '../store/alertaStore';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { ChevronDown, ChevronUp, Store, Package, Plus, X, Pencil, Trash2, ShoppingCart, ShoppingBag, Loader2, Star, Search, ArrowLeft, Download, Check, Upload } from 'lucide-react';
 import SearchAutocomplete, { type Sugestao } from '../components/SearchAutocomplete';
+import ColorPicker from '../components/ColorPicker';
 import { useAuthStore } from '../store/authStore';
 import { useUiStore } from '../store/uiStore';
 import { produtoService, UNIDADES_MEDIDA, ehAtacado, precoPorQtd, type Produto, type Categoria, type Marca } from '../services/produtoService';
@@ -114,7 +116,7 @@ export default function Catalogo() {
   const copiarLinkTabela = async () => {
     const ok = await copiarTexto(`${window.location.origin}/${getSlug()}/commerce`);
     if (!ok) {
-      alert('Não foi possível copiar o link automaticamente. Copie manualmente: ' + `${window.location.origin}/${getSlug()}/commerce`);
+      alerta('Não foi possível copiar o link automaticamente. Copie manualmente: ' + `${window.location.origin}/${getSlug()}/commerce`);
       return;
     }
     setCopiado(true);
@@ -817,6 +819,7 @@ function GerenciarCatalogo({
                           subCategoriaId: p.subCategoriaId,
                           marcaId: p.marcaId,
                           precoVarejo: p.precoVarejo,
+                          precoCusto: p.precoCusto ?? 0,
                           precoAtacado: p.precoAtacado,
                           quantidadeMinimaAtacado: p.quantidadeMinimaAtacado,
                           vendidoAGranel: p.vendidoAGranel,
@@ -947,6 +950,7 @@ function ProdutoForm({ produto, categorias, departamentos, marcas, onClose, onSa
       subCategoriaId: form.subCategoriaId ?? null,
       marcaId: form.marcaId ?? null,
       precoVarejo: precoV,
+      precoCusto: validarENumero(form.precoCusto) ? form.precoCusto : 0,
       precoAtacado: precoA,
       valorFrete: validarENumero(form.valorFrete) ? form.valorFrete : 0,
       quantidadeMinimaAtacado: form.quantidadeMinimaAtacado && form.quantidadeMinimaAtacado > 0 ? form.quantidadeMinimaAtacado : 5,
@@ -1035,6 +1039,10 @@ function ProdutoForm({ produto, categorias, departamentos, marcas, onClose, onSa
               <div>
                 <label className="text-sm font-medium text-gray-700">Preço Atacado</label>
                 <input type="number" step={0.01} value={form.precoAtacado ?? ''} onChange={e => { const val = e.target.value; setForm({ ...form, precoAtacado: val === '' ? undefined : parseFloat(val) }); }} className="w-full border border-gray-300 rounded-lg p-2.5 outline-none focus:border-primary text-sm mt-0.5" />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-gray-700">Custo</label>
+                <input type="number" step={0.01} min={0} value={form.precoCusto ?? ''} onChange={e => { const val = e.target.value; setForm({ ...form, precoCusto: val === '' ? undefined : parseFloat(val) }); }} className="w-full border border-gray-300 rounded-lg p-2.5 outline-none focus:border-primary text-sm mt-0.5" placeholder="Base da margem nos relatórios" />
               </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1320,7 +1328,7 @@ function DepartamentosList({ departamentos, onNovo, onEditar, onSalvo }: {
             <button onClick={() => onEditar(d)} className="p-2 text-gray-400 hover:text-gray-600 transition-colors">
               <Pencil size={16} />
             </button>
-            <button onClick={async () => { if (confirm(`Excluir departamento "${d.nome}"?`)) { const ok = await departamentoService.deletarDepartamento(d.id); if (!ok) alert('Não foi possível excluir o departamento. Exclua ou mova as categorias dele primeiro.'); onSalvo(); } }} className="p-2 text-red-400 hover:text-red-600 transition-colors">
+            <button onClick={async () => { if (confirm(`Excluir departamento "${d.nome}"?`)) { const ok = await departamentoService.deletarDepartamento(d.id); if (!ok) alerta('Não foi possível excluir o departamento. Exclua ou mova as categorias dele primeiro.'); onSalvo(); } }} className="p-2 text-red-400 hover:text-red-600 transition-colors">
               <Trash2 size={16} />
             </button>
           </div>
@@ -1482,7 +1490,7 @@ function MarcaForm({ marca, onClose, onSalvo }: {
           <div>
             <label className="text-sm font-medium text-gray-700">Cor da Marca</label>
             <div className="flex items-center gap-2 mt-0.5">
-              <input type="color" value={form.cor || '#000000'} onChange={e => setForm({ ...form, cor: e.target.value })} className="h-10 w-10 rounded border border-gray-300 cursor-pointer" />
+              <ColorPicker valor={form.cor || '#000000'} onChange={cor => setForm({ ...form, cor })} titulo="Cor da marca" />
               <input value={form.cor || ''} onChange={e => setForm({ ...form, cor: e.target.value })} className="flex-1 border border-gray-300 rounded-lg p-2.5 outline-none focus:border-primary text-sm" placeholder="#000000" />
             </div>
           </div>

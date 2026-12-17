@@ -56,57 +56,53 @@ export interface EstoqueMargem {
   quantidadeVendida: number;
   receitaTotal: number;
   precoVarejo: number;
+  /** Custo de aquisição cadastrado no produto. */
+  precoCusto: number;
+  /** Preço de varejo - custo (margem unitária em R$). */
+  margemValor: number;
+  /** Margem sobre o preço de varejo, em %. */
+  margemPercentual: number;
   giroEstoque: number;
 }
 
+export interface VendasPorPagamento {
+  meioPagamento: string;
+  totalPedidos: number;
+  valorTotal: number;
+  percentual: number;
+  ticketMedio: number;
+}
+
 export const relatorioService = {
-  getVendasPeriodo: async (params: { dataInicio?: string; dataFim?: string; agrupamento?: string }): Promise<VendasPeriodo | null> => {
-    try {
-      const response = await axios.get(`${API_URL}/vendas-periodo`, { params });
-      return response.data;
-    } catch (error) {
-      console.error('Erro ao buscar vendas por período', error);
-      return null;
-    }
+  // Erros de API sobem para a página: mostrar lista vazia no lugar de um erro
+  // faria a tela mentir ("Nenhum dado encontrado" quando na verdade a consulta falhou).
+  getVendasPeriodo: async (params: { dataInicio?: string; dataFim?: string; agrupamento?: string }): Promise<VendasPeriodo> => {
+    const response = await axios.get(`${API_URL}/vendas-periodo`, { params });
+    return response.data;
   },
 
   getTopProdutos: async (params: { dataInicio?: string; dataFim?: string; limite?: number }): Promise<TopProduto[]> => {
-    try {
-      const response = await axios.get(`${API_URL}/top-produtos`, { params });
-      return response.data?.dados ?? [];
-    } catch (error) {
-      console.error('Erro ao buscar top produtos', error);
-      return [];
-    }
+    const response = await axios.get(`${API_URL}/top-produtos`, { params });
+    return response.data?.dados ?? [];
   },
 
   getClientesTop: async (params: { dataInicio?: string; dataFim?: string; limite?: number }): Promise<ClienteTop[]> => {
-    try {
-      const response = await axios.get(`${API_URL}/clientes-top`, { params });
-      return response.data?.dados ?? [];
-    } catch (error) {
-      console.error('Erro ao buscar clientes top', error);
-      return [];
-    }
+    const response = await axios.get(`${API_URL}/clientes-top`, { params });
+    return response.data?.dados ?? [];
   },
 
   getDesempenhoVendedor: async (params: { dataInicio?: string; dataFim?: string }): Promise<DesempenhoVendedor[]> => {
-    try {
-      const response = await axios.get(`${API_URL}/desempenho-vendedor`, { params });
-      return response.data?.dados ?? [];
-    } catch (error) {
-      console.error('Erro ao buscar desempenho vendedor', error);
-      return [];
-    }
+    const response = await axios.get(`${API_URL}/desempenho-vendedor`, { params });
+    return response.data?.dados ?? [];
   },
 
   getEstoqueMargem: async (params: { dataInicio?: string; dataFim?: string; limite?: number }): Promise<EstoqueMargem[]> => {
-    try {
-      const response = await axios.get(`${API_URL}/estoque-margem`, { params });
-      return response.data?.dados ?? [];
-    } catch (error) {
-      console.error('Erro ao buscar estoque e margem', error);
-      return [];
-    }
+    const response = await axios.get(`${API_URL}/estoque-margem`, { params });
+    return response.data?.dados ?? [];
+  },
+
+  getVendasPorPagamento: async (params: { dataInicio?: string; dataFim?: string }): Promise<VendasPorPagamento[]> => {
+    const response = await axios.get(`${API_URL}/vendas-por-pagamento`, { params });
+    return response.data?.dados ?? [];
   },
 };

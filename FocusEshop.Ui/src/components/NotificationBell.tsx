@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Bell, Check, ShoppingCart, Info, AlertTriangle } from 'lucide-react';
+import { Bell, Check, ShoppingCart, Info, AlertTriangle, Trash2 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useNavigate } from 'react-router-dom';
 import { notificacaoService, type Notificacao } from '../services/notificacaoService';
@@ -65,6 +65,14 @@ export default function NotificationBell({ className }: { className?: string }) 
     setCount(0);
   };
 
+  const limparTodas = async () => {
+    if (!confirm('Limpar todas as notificações?')) return;
+    const params = { usuarioId: usuarioId ?? undefined, setor: setores[0] ?? undefined };
+    if (!(await notificacaoService.limparTodas(params))) return;
+    setNotificacoes([]);
+    setCount(0);
+  };
+
   const tempoRelativo = (data: string) => {
     const diff = Date.now() - new Date(data).getTime();
     const min = Math.floor(diff / 60000);
@@ -95,11 +103,18 @@ export default function NotificationBell({ className }: { className?: string }) 
         <div className="absolute right-0 top-full mt-2 w-80 rounded-xl border border-gray-200 bg-white shadow-xl z-50">
           <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
             <h3 className="text-sm font-semibold text-gray-900">Notificações</h3>
-            {count > 0 && (
-              <button onClick={marcarTodasLidas} className="text-xs text-gray-500 hover:text-gray-900 flex items-center gap-1">
-                <Check size={12} /> Marcar todas como lidas
-              </button>
-            )}
+            <div className="flex items-center gap-3">
+              {count > 0 && (
+                <button onClick={marcarTodasLidas} className="text-xs text-gray-500 hover:text-gray-900 flex items-center gap-1">
+                  <Check size={12} /> Marcar todas como lidas
+                </button>
+              )}
+              {notificacoes.length > 0 && (
+                <button onClick={limparTodas} className="text-xs text-red-500 hover:text-red-700 flex items-center gap-1">
+                  <Trash2 size={12} /> Limpar tudo
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="max-h-80 overflow-y-auto">

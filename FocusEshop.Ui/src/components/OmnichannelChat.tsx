@@ -1,3 +1,4 @@
+import { alerta } from '../store/alertaStore';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Send, Bot, UserSearch, Paperclip, Mic, FileText, Image as ImageIcon, Headset,
@@ -8,10 +9,12 @@ import { atendimentoService, type ChatSession, type Message, type Lead } from '.
 import { contatoService, type Contato } from '../services/contatoService';
 import { useAuthStore } from '../store/authStore';
 import { useUiStore } from '../store/uiStore';
+import { useSistemaStore } from '../store/sistemaStore';
 
 export default function OmnichannelChat() {
   const nome = useAuthStore(state => state.nome);
   const { setModalAberto } = useUiStore();
+  const moduloWhatsappAtivo = useSistemaStore(state => state.config.moduloWhatsappAtivo);
   const [chats, setChats] = useState<ChatSession[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -135,6 +138,11 @@ export default function OmnichannelChat() {
     if (!inputValue.trim() || !activeChatId || !activeChat) return;
     if (activeChat.iaActive) updateActiveChat({ iaActive: false });
 
+    if (!moduloWhatsappAtivo) {
+      alerta('O módulo Integração WhatsApp não está ativado para esta empresa. Peça à Focus para habilitá-lo no cadastro da empresa.');
+      return;
+    }
+
     const text = inputValue;
     setInputValue('');
     const tempId = Date.now().toString();
@@ -151,6 +159,11 @@ export default function OmnichannelChat() {
 
   const simularMensagemCliente = async (text?: string) => {
     if (!activeChatId || !activeChat) return;
+
+    if (!moduloWhatsappAtivo) {
+      alerta('O módulo Integração WhatsApp não está ativado para esta empresa. Peça à Focus para habilitá-lo no cadastro da empresa.');
+      return;
+    }
 
     const mensagensCliente = [
       "Olá, bom dia! Estou vendo vocês pelo site.",
@@ -296,7 +309,7 @@ export default function OmnichannelChat() {
       }, 1000);
     } catch {
       console.error("Erro ao acessar microfone");
-      alert("Não foi possível acessar o microfone. Verifique as permissões do navegador.");
+      alerta("Não foi possível acessar o microfone. Verifique as permissões do navegador.");
     }
   };
 
@@ -422,7 +435,7 @@ export default function OmnichannelChat() {
   );
 
   const confirmTransfer = (attendantName: string) => {
-    alert(`Lead transferido para ${attendantName} com sucesso!`);
+    alerta(`Lead transferido para ${attendantName} com sucesso!`);
     if (!activeChat) return;
     updateActiveChat({
       lead: { ...activeChat.lead, origem: `Transferido para: ${attendantName}` },
@@ -454,9 +467,9 @@ export default function OmnichannelChat() {
     try {
       await atendimentoService.finalizarAtendimento(activeChatId);
       updateActiveLead({ vendaFechada: true });
-      alert('Venda fechada com sucesso! Logística notificada para separação.');
+      alerta('Venda fechada com sucesso! Logística notificada para separação.');
     } catch {
-      alert('Erro ao fechar venda. O backend pode estar offline.');
+      alerta('Erro ao fechar venda. O backend pode estar offline.');
     }
   };
 
@@ -472,9 +485,9 @@ export default function OmnichannelChat() {
       await atendimentoService.finalizarAtendimento(activeChatId);
       updateActiveLead({ vendaFechada: true });
       setChatFilter('abertos');
-      alert('Atendimento finalizado com sucesso!');
+      alerta('Atendimento finalizado com sucesso!');
     } catch {
-      alert('Erro ao finalizar atendimento.');
+      alerta('Erro ao finalizar atendimento.');
     }
   };
 

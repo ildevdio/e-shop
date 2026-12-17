@@ -10,6 +10,7 @@ import {
   type LinktreeBloco,
   type LinktreeFilial,
 } from '../types/linktree';
+import { logoFocusPorFundo } from '../utils/imageUrl';
 import { LinkIcon } from 'lucide-react';
 
 /**
@@ -113,9 +114,14 @@ export default function PaginaLinktree({
           </div>
         )}
 
-        <div className="mt-16 text-center">
+        <div className="mt-16 flex flex-col items-center gap-2 text-center">
+          <img
+            src={logoFocusPorFundo('/focus-eshop-logo.png', escuro ? 'escuro' : 'claro')}
+            alt="Focus"
+            className="h-5 w-5 object-contain opacity-75"
+          />
           <p className={`text-xs uppercase tracking-widest font-semibold ${textoFraco}`}>
-            Tecnologia Focus E-shop
+            Tecnologia Focus
           </p>
         </div>
       </div>

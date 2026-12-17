@@ -78,6 +78,12 @@ export interface ConfiguracaoSistema {
   mercadoPagoAccessToken: string;
   /** Se a loja oferece frete ida e volta (entrega + coleta/retorno). */
   freteIdaEVoltaAtivo: boolean;
+  /** Se o módulo financeiro está ativo na empresa. */
+  moduloFinanceiroAtivo: boolean;
+  /** Se o módulo WhatsApp está ativo na empresa. */
+  moduloWhatsappAtivo: boolean;
+  /** Meios de pagamento configurados para esta empresa. */
+  meiosPagamento?: any[];
 }
 
 export const TIPOS_EMPRESA: Record<string, { nome: string; descricao: string }> = {
@@ -209,7 +215,7 @@ export const FONTES_ECOMMERCE: Record<string, { nome: string; heading: string; c
   classica: {
     nome: 'Clássica',
     heading: "'Playfair Display', Georgia, 'Times New Roman', serif",
-    corpo: "'Source Sans 3', 'Segoe UI', system-ui, sans-serif",
+    corpo: "'Montserrat', 'Segoe UI', system-ui, sans-serif",
   },
   moderna: {
     nome: 'Moderna',
@@ -371,7 +377,7 @@ export const CONFIG_PADRAO: ConfiguracaoSistema = {
   logoUrl: '/focus-eshop-logo.png',
   telefone: '',
   videoUrl: '/focus-eshop-vid.mp4',
-  corPrincipal: '#0a0a0a',
+  corPrincipal: '#5500b2',
   fonte: 'classica',
   corSecundaria: '#f97316',
   corFonte: '',
@@ -421,6 +427,9 @@ export const CONFIG_PADRAO: ConfiguracaoSistema = {
   mercadoPagoPublicKey: '',
   mercadoPagoAccessToken: '',
   freteIdaEVoltaAtivo: false,
+  moduloFinanceiroAtivo: false,
+  moduloWhatsappAtivo: false,
+  meiosPagamento: [],
 };
 
 function luminancia(hex: string): number {
@@ -614,6 +623,9 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
           mercadoPagoPublicKey: data.mercadoPagoPublicKey ?? '',
           mercadoPagoAccessToken: data.mercadoPagoAccessToken ?? '',
           freteIdaEVoltaAtivo: data.freteIdaEVoltaAtivo === true,
+          moduloFinanceiroAtivo: data.moduloFinanceiroAtivo === true,
+          moduloWhatsappAtivo: data.moduloWhatsappAtivo === true,
+          meiosPagamento: data.meiosPagamento,
         };
         // Capacidade do servidor, não gosto da loja: fica fora de `config`
         // para não ser salvo de volta no PUT. Quem sabe se existe credencial
@@ -777,6 +789,9 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
         mercadoPagoPublicKey: data.mercadoPagoPublicKey ?? config.mercadoPagoPublicKey,
         mercadoPagoAccessToken: data.mercadoPagoAccessToken ?? config.mercadoPagoAccessToken,
         freteIdaEVoltaAtivo: data.freteIdaEVoltaAtivo ?? config.freteIdaEVoltaAtivo,
+        moduloFinanceiroAtivo: data.moduloFinanceiroAtivo ?? config.moduloFinanceiroAtivo,
+        moduloWhatsappAtivo: data.moduloWhatsappAtivo ?? config.moduloWhatsappAtivo,
+        meiosPagamento: data.meiosPagamento ?? config.meiosPagamento,
       };
       set({ config: atualizada, cartaoDisponivel: data.cartaoDisponivel ?? get().cartaoDisponivel });
       salvarConfigLocal(atualizada);
@@ -912,6 +927,8 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
     root.style.setProperty('--color-ecom-secondary', secundaria);
     root.style.setProperty('--color-ecom-secondary-foreground', secundariaForeground);
     root.style.setProperty('--font-heading', fonte.heading);
+    root.style.setProperty('--font-serif', fonte.heading);
     root.style.setProperty('--font-body', fonte.corpo);
+    root.style.setProperty('--font-sans', fonte.corpo);
   },
 }));

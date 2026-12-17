@@ -4,8 +4,11 @@ import { ArrowLeft, Building2, Check, Copy, Link2, Loader2, MapPin, Trash2, Uplo
 import { getSlug, tenantHeaders, authHeaders } from '../services/tenantSetup';
 import { mascaraCep, buscarCep } from '../services/cep';
 import { CORES_DISPONIVEIS } from '../services/cores';
-import { midiaUrl } from '../utils/imageUrl';
+import { logoFocusPorFundo } from '../utils/imageUrl';
 import { copiarTexto } from '../utils/clipboard';
+import ModulosEmpresa, { MODULOS_PADRAO, type ModulosFlags } from '../components/ModulosEmpresa';
+import VinculoEmpresa, { VINCULO_PADRAO, type VinculoValor } from '../components/VinculoEmpresa';
+import ColorPicker from '../components/ColorPicker';
 
 const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:5050') + '/api';
 
@@ -47,7 +50,7 @@ export default function NovaEmpresa() {
     estado: '',
     logoUrl: '',
     videoUrl: '',
-    corPrincipal: '#0a0a0a',
+    corPrincipal: '#5500b2',
     corSecundaria: '#f97316',
     fonte: 'classica',
     designEcommerce: 'claro',
@@ -62,11 +65,14 @@ export default function NovaEmpresa() {
     usarPeso: true,
     carrinhoLembreteCanal: 'email',
     impressaoFormatoPadrao: 'html',
-    empresaMatrizId: 0,
     login: 'admin',
     senha: 'admin123',
   });
-  const [empresas, setEmpresas] = useState<{ id: number; nomeEmpresa: string }[]>([]);
+  const [empresas, setEmpresas] = useState<{ id: number; nomeEmpresa: string; slug?: string; empresaMatrizId?: number | null }[]>([]);
+  const [modulos, setModulos] = useState<ModulosFlags>(MODULOS_PADRAO);
+  const [vinculo, setVinculo] = useState<VinculoValor>(VINCULO_PADRAO);
+  const [carregandoVinculo, setCarregandoVinculo] = useState(false);
+  const [vinculandoFiliais, setVinculandoFiliais] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [enviandoLogo, setEnviandoLogo] = useState(false);
   const [erro, setErro] = useState('');
@@ -74,13 +80,43 @@ export default function NovaEmpresa() {
   const [copiado, setCopiado] = useState('');
   const [buscandoCep, setBuscandoCep] = useState(false);
 
+  const carregarEmpresas = async () => {
+    const resposta = await fetch(`${API_URL}/Configuracoes/empresas`, { headers: headersJson() });
+    setEmpresas(resposta.ok ? await resposta.json() : []);
+  };
+
   useEffect(() => {
     if (!eFocus) return;
-    fetch(`${API_URL}/Configuracoes/empresas`, { headers: headersJson() })
-      .then((r) => (r.ok ? r.json() : []))
-      .then(setEmpresas)
-      .catch(() => setEmpresas([]));
+    carregarEmpresas().catch(() => setEmpresas([]));
   }, [eFocus]);
+
+  const recarregarVinculo = async () => {
+    setCarregandoVinculo(true);
+    try {
+      await carregarEmpresas();
+    } catch {
+      setEmpresas([]);
+    } finally {
+      setCarregandoVinculo(false);
+    }
+  };
+
+  /** Depois de criar a empresa matriz, liga as filiais escolhidas. */
+  const vincularFiliaisDaNovaMatriz = async (matrizId: number) => {
+    if (vinculo.filiaisIds.length === 0) return;
+    setVinculandoFiliais(true);
+    try {
+      for (const filialId of vinculo.filiaisIds) {
+        await fetch(`${API_URL}/Configuracoes/empresas/${filialId}`, {
+          method: 'PUT',
+          headers: headersJson(),
+          body: JSON.stringify({ empresaMatrizId: matrizId }),
+        });
+      }
+    } finally {
+      setVinculandoFiliais(false);
+    }
+  };
 
   const set = (campo: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setForm((f) => ({ ...f, [campo]: e.target.value }));
@@ -112,6 +148,12 @@ export default function NovaEmpresa() {
   const cadastrar = async (e: React.FormEvent) => {
     e.preventDefault();
     setErro('');
+
+    if (vinculo.ehFilial && vinculo.modo === 'filial' && vinculo.matrizId <= 0) {
+      setErro('Selecione a empresa matriz antes de cadastrar.');
+      return;
+    }
+
     setEnviando(true);
     setCriada(null);
 
@@ -147,7 +189,10 @@ export default function NovaEmpresa() {
           usarPeso: true,
           carrinhoLembreteCanal: 'email',
           impressaoFormatoPadrao: 'html',
-          empresaMatrizId: form.empresaMatrizId > 0 ? form.empresaMatrizId : null,
+          empresaMatrizId: vinculo.ehFilial && vinculo.modo === 'filial' && vinculo.matrizId > 0
+            ? vinculo.matrizId
+            : null,
+          ...modulos,
           login: form.login,
           senha: form.senha,
         }),
@@ -160,8 +205,22 @@ export default function NovaEmpresa() {
       }
 
       const data = await response.json();
+
+      // Modo matriz: as filiais só podem ser vinculadas depois que a empresa
+      // existe e tem id. Se uma falhar, a empresa já foi criada; avisamos em
+      // vez de fingir que o vínculo inteiro deu certo.
+      if (vinculo.ehFilial && vinculo.modo === 'matriz' && vinculo.filiaisIds.length > 0) {
+        try {
+          await vincularFiliaisDaNovaMatriz(data.id);
+        } catch {
+          setErro('A empresa foi criada, mas algumas filiais não puderam ser vinculadas. Edite a empresa para concluir.');
+        }
+      }
+
       setCriada(data);
-      setForm({ nomeEmpresa: '', cnpj: '', slogan: '', cep: '', logradouro: '', numero: '', bairro: '', cidade: '', estado: '', logoUrl: '', videoUrl: '', corPrincipal: '#0a0a0a', corSecundaria: '#f97316', fonte: 'classica', designEcommerce: 'claro', tipoMenu: 'dock', tipoCarrinho: 'pagina', heroImagemTipo: 'produto', tipoEmpresa: 'distribuidora', separacaoAtiva: true, conferenciaAtiva: true, entregaTerceirizada: false, usarRotas: true, usarPeso: true, carrinhoLembreteCanal: 'email', impressaoFormatoPadrao: 'html', empresaMatrizId: 0, login: 'admin', senha: 'admin123' });
+      setForm({ nomeEmpresa: '', cnpj: '', slogan: '', cep: '', logradouro: '', numero: '', bairro: '', cidade: '', estado: '', logoUrl: '', videoUrl: '', corPrincipal: '#0a0a0a', corSecundaria: '#f97316', fonte: 'classica', designEcommerce: 'claro', tipoMenu: 'dock', tipoCarrinho: 'pagina', heroImagemTipo: 'produto', tipoEmpresa: 'distribuidora', separacaoAtiva: true, conferenciaAtiva: true, entregaTerceirizada: false, usarRotas: true, usarPeso: true, carrinhoLembreteCanal: 'email', impressaoFormatoPadrao: 'html', login: 'admin', senha: 'admin123' });
+      setModulos(MODULOS_PADRAO);
+      setVinculo(VINCULO_PADRAO);
     } catch {
       setErro('Falha de conexão com o servidor.');
     } finally {
@@ -229,7 +288,7 @@ export default function NovaEmpresa() {
               <Building2 className="h-6 w-6" />
             </div>
             <div>
-              <h1 className="text-lg font-semibold text-gray-900">Nova Empresa</h1>
+              <h1 className="font-heading text-xl font-bold text-gray-900">Nova Empresa</h1>
               <p className="text-sm text-gray-500">Preencha os dados para criar uma nova empresa.</p>
             </div>
           </div>
@@ -253,24 +312,19 @@ export default function NovaEmpresa() {
           </div>
         </div>
 
-        <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Hierarquia</label>
-          <select
-            value={form.empresaMatrizId}
-            onChange={(e) => setForm((f) => ({ ...f, empresaMatrizId: Number(e.target.value) }))}
-            className={inputCls}
-          >
-            <option value={0}>Empresa principal (matriz do grupo)</option>
-            {empresas.map((e2) => (
-              <option key={e2.id} value={e2.id}>
-                Filial de: {e2.nomeEmpresa}
-              </option>
-            ))}
-          </select>
-          <p className="mt-1 text-[11px] text-gray-400">
-            Ao escolher uma matriz, esta empresa nasce como filial dela — usuários podem atuar em ambas sem deslogar.
-          </p>
-        </div>
+        <VinculoEmpresa
+          empresas={empresas}
+          valor={vinculo}
+          onChange={setVinculo}
+          onRecarregar={recarregarVinculo}
+          carregando={carregandoVinculo || vinculandoFiliais}
+        />
+
+        <ModulosEmpresa
+          valores={modulos}
+          onChange={(chave, ativo) => setModulos((atual) => ({ ...atual, [chave]: ativo }))}
+          disabled={enviando}
+        />
 
         <div>
           <label className="mb-1 block text-sm font-medium text-gray-700">Slogan</label>
@@ -282,7 +336,7 @@ export default function NovaEmpresa() {
           <div className="flex items-center gap-4">
             <div className="w-20 h-20 bg-white rounded-xl border border-gray-200 flex items-center justify-center overflow-hidden shrink-0">
               {form.logoUrl ? (
-                <img src={midiaUrl(form.logoUrl)} alt="Logo" className="w-full h-full object-contain" />
+                <img src={logoFocusPorFundo(form.logoUrl, 'claro')} alt="Logo" className="w-full h-full p-1.5 object-contain" />
               ) : (
                 <Building2 size={28} className="text-gray-300" />
               )}
@@ -378,15 +432,11 @@ export default function NovaEmpresa() {
                 title={nome}
               />
             ))}
-            <div className="relative">
-              <input
-                type="color"
-                value={form.corPrincipal}
-                onChange={(e) => { setForm((f) => ({ ...f, corPrincipal: e.target.value })); setErro(''); }}
-                className="w-9 h-9 rounded-xl cursor-pointer border border-gray-200 bg-white p-0"
-                title="Cor personalizada"
-              />
-            </div>
+            <ColorPicker
+              valor={form.corPrincipal}
+              onChange={(cor) => { setForm((f) => ({ ...f, corPrincipal: cor })); setErro(''); }}
+              titulo="Cor personalizada"
+            />
           </div>
         </div>
 

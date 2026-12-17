@@ -45,6 +45,8 @@ export interface Produto {
   subCategoria?: SubCategoria | null;
   marca?: Marca | null;
   precoVarejo: number;
+  /** Custo de aquisição - base da margem nos relatórios. */
+  precoCusto?: number;
   precoAtacado: number;
   quantidadeMinimaAtacado: number;
   vendidoAGranel: boolean;

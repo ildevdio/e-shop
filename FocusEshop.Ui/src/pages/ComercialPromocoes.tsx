@@ -9,6 +9,8 @@ import PageHeader from '../components/PageHeader';
 const formVazio: CriarPromocaoDto = {
   titulo: '', descricao: '', tipo: 'percentual', valor: 10, dataInicio: null, dataFim: null, ativa: true,
   aplicacao: 'produto', produtos: [],
+  // Novos campos para regras de frete
+  regras: undefined,
 };
 
 function formatarData(iso: string | null | undefined) {
@@ -53,6 +55,9 @@ function descricaoDesconto(p: Promocao) {
     }
     const minimo = regras.find(r => r.tipo === 'valor_minimo');
     if (minimo) partes.push(`acima de R$ ${minimo.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`);
+    // Nova regra: distância máxima para frete grátis
+    const distancia = regras.find(r => r.tipo === 'distancia_maxima');
+    if (distancia) partes.push(`até ${distancia.valor} km`);
     return partes.join(' · ') || 'Desconto no frete';
   }
 
@@ -88,6 +93,7 @@ export default function ComercialPromocoes() {
   /** Regras de frete são montadas no envio; aqui ficam só os campos do formulário. */
   const [freteGratis, setFreteGratis] = useState(false);
   const [valorMinimoFrete, setValorMinimoFrete] = useState('');
+  const [distanciaMaximaFrete, setDistanciaMaximaFrete] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
 
@@ -133,6 +139,7 @@ export default function ComercialPromocoes() {
     // As regras gravadas são a fonte da verdade; o formulário é só uma visão delas.
     const regraFreteGratis = (p.regras ?? []).find(r => r.tipo === 'frete_gratis');
     const regraMinimo = (p.regras ?? []).find(r => r.tipo === 'valor_minimo');
+    const regraDistancia = (p.regras ?? []).find(r => r.tipo === 'distancia_maxima');
 
     setForm({
       titulo: p.titulo, descricao: p.descricao ?? '', tipo: p.tipo, valor: p.valor,
@@ -142,6 +149,7 @@ export default function ComercialPromocoes() {
     });
     setFreteGratis(aplicacao === 'frete' && !!regraFreteGratis);
     setValorMinimoFrete(regraMinimo ? String(regraMinimo.valor) : '');
+    setDistanciaMaximaFrete(regraDistancia ? String(regraDistancia.valor) : '');
     setSelecionada(p);
     setErro('');
     setModalTipo('editar');
@@ -166,6 +174,12 @@ export default function ComercialPromocoes() {
     const minimo = parseFloat(valorMinimoFrete);
     if (!Number.isNaN(minimo) && minimo > 0) {
       regras.push({ tipo: 'valor_minimo', operador: 'subtrai', valor: minimo });
+    }
+
+    // Regra de distância máxima para frete grátis
+    const distanciaMax = parseFloat(distanciaMaximaFrete);
+    if (!Number.isNaN(distanciaMax) && distanciaMax > 0) {
+      regras.push({ tipo: 'distancia_maxima', operador: 'subtrai', valor: distanciaMax });
     }
 
     return regras;
@@ -464,6 +478,22 @@ export default function ComercialPromocoes() {
                     />
                     <p className="text-xs text-gray-500 mt-1">
                       Pedidos abaixo deste valor não recebem o desconto de frete.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className={labelClass}>Frete grátis até (km)</label>
+                    <input
+                      type="number"
+                      step="1"
+                      min={0}
+                      placeholder="Sem limite"
+                      value={distanciaMaximaFrete}
+                      onChange={e => setDistanciaMaximaFrete(e.target.value)}
+                      className={inputClass}
+                    />
+                    <p className="text-xs text-gray-500 mt-1">
+                      Pedidos com destino acima deste valor km não recebem frete grátis.
                     </p>
                   </div>
                 </div>

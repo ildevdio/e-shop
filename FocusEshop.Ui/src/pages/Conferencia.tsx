@@ -1,6 +1,7 @@
+import { alerta } from '../store/alertaStore';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  QrCode, CheckCircle2, ArrowLeft, Package, Hand, AlertTriangle, Barcode, XCircle, Printer
+  QrCode, CheckCircle2, ArrowLeft, Package, Hand, AlertTriangle, Barcode, XCircle, Printer, Trash2
 } from 'lucide-react';
 import {
   conferenciaService,
@@ -15,6 +16,7 @@ import {
 } from '../services/impressaoService';
 import { pedidoService } from '../services/pedidoService';
 import PageHeader from '../components/PageHeader';
+import { STATUS_PEDIDO_LABEL, STATUS_PEDIDO_CORES } from '../constants/statusPedido';
 import EtiquetaImpressao from './EtiquetaImpressao';
 
 interface ItemConferencia {
@@ -102,7 +104,7 @@ export default function Conferencia() {
   const abrirConferencia = async (pedido: Pedido) => {
     if (pedido.status === 'Pendente') {
       const ok = await pedidoService.iniciarConferencia(pedido.id);
-      if (!ok) { alert('Erro ao iniciar conferência.'); return; }
+      if (!ok) { alerta('Erro ao iniciar conferência.'); return; }
     }
     setPedidoSelecionado({ ...pedido, status: 'EmConferencia' });
     setItensConferencia(paraItens(pedido));
@@ -210,7 +212,7 @@ export default function Conferencia() {
 
   const confirmarRetirada = async (pedidoId: number) => {
     const ok = await pedidoService.confirmarRetirada(pedidoId);
-    if (!ok) { alert('Erro ao confirmar retirada.'); return; }
+    if (!ok) { alerta('Erro ao confirmar retirada.'); return; }
     await carregar();
   };
 
@@ -334,9 +336,9 @@ export default function Conferencia() {
                       <td className="px-6 py-4">{pedido.itens?.length ?? 0} itens</td>
                       <td className="px-6 py-4">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          pedido.status === 'ProntoRetirada' ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-700'
+                          STATUS_PEDIDO_CORES[pedido.status]?.badge ?? 'bg-gray-100 text-gray-700'
                         }`}>
-                          {pedido.status === 'ProntoRetirada' ? 'Pronto p/ Retirada' : pedido.status === 'Pendente' ? 'Aguardando' : 'Em Conferência'}
+                          {STATUS_PEDIDO_LABEL[pedido.status] ?? pedido.status}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-right">
@@ -558,6 +560,14 @@ export default function Conferencia() {
             >
               <Barcode size={16} />
               {emitindo === 'Produto' ? 'Emitindo...' : `Etiquetas dos itens (${totalItens})`}
+            </button>
+            <button
+              onClick={() => emitirEtiquetas('Postal')}
+              disabled={emitindo !== null}
+              className="px-4 py-3 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
+              <Trash2 size={16} />
+              {emitindo === 'Postal' ? 'Emitindo...' : 'Etiqueta Postal'}
             </button>
           </div>
 

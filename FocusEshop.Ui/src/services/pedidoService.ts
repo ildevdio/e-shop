@@ -1,3 +1,4 @@
+import { alerta } from '../store/alertaStore';
 import axios from 'axios';
 
 const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:5050') + '/api/Pedidos';
@@ -264,7 +265,7 @@ export const pedidoService = {
       return response.data;
     } catch (error: any) {
       const msg = error?.response?.data?.message || 'Erro ao criar pedido';
-      alert(msg);
+      alerta(msg);
       console.error('Erro ao criar pedido', error);
       return null;
     }
@@ -276,7 +277,7 @@ export const pedidoService = {
       return response.data;
     } catch (error: any) {
       const msg = error?.response?.data?.message || 'Erro ao solicitar pedido do catálogo';
-      alert(msg);
+      alerta(msg);
       console.error('Erro ao solicitar pedido do catálogo', error);
       return null;
     }
@@ -383,7 +384,7 @@ export const pedidoService = {
       return response.data;
     } catch (error: any) {
       const msg = error?.response?.data?.message || 'Erro ao atualizar pedido';
-      alert(msg);
+      alerta(msg);
       return null;
     }
   },

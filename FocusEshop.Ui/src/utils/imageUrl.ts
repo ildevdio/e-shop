@@ -58,3 +58,21 @@ export function bannerImagemUrl(b: { id?: number; imagemUrl?: string | null }): 
   if (b.id) return withSlug(API_URL + '/api/Banners/' + b.id + '/imagem');
   return undefined;
 }
+
+/**
+ * Seleciona a variante da marca Focus conforme a cor de fundo para garantir
+ * alto contraste (Manual V3: Branco sobre Preto/Roxo Focus; Roxo Focus sobre Branco).
+ * Logos personalizadas de clientes são preservadas sem alteração.
+ */
+export function logoFocusPorFundo(url: string | null | undefined, fundo: 'claro' | 'escuro'): string | undefined {
+  if (!url) return undefined;
+  const limpa = url.trim();
+  if (fundo === 'claro') {
+    if (limpa === '/focus-eshop-logo.png') return '/focus-logo-roxo.png';
+    if (limpa === '/focuswordmark.png') return '/focuswordmark-roxo.png';
+  } else {
+    if (limpa === '/focus-logo-roxo.png') return '/focus-eshop-logo.png';
+    if (limpa === '/focuswordmark-roxo.png') return '/focuswordmark.png';
+  }
+  return midiaUrl(limpa);
+}
