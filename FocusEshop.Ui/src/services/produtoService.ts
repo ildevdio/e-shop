@@ -47,6 +47,8 @@ export interface Produto {
   precoVarejo: number;
   /** Custo de aquisição - base da margem nos relatórios. */
   precoCusto?: number;
+  /** JSON: [{ titulo, conteudo, exibicao: "chip" | "texto" | "aba" }] */
+  detalhesJson?: string | null;
   precoAtacado: number;
   quantidadeMinimaAtacado: number;
   vendidoAGranel: boolean;

@@ -1,4 +1,7 @@
+import { useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
+import { getSlug } from '../services/tenantSetup';
+import { registrarEmpresaSessao } from '../services/sessao';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import BottomNav from './BottomNav';
@@ -7,6 +10,13 @@ import { useAuthStore } from '../store/authStore';
 
 export default function Layout() {
   const { role, setores, usuarioId } = useAuthStore();
+
+  // Sessão da empresa (3 dias): lembra o tenant para onde voltar no login
+  // quando o token do usuário (8h) vencer.
+  useEffect(() => {
+    const slug = getSlug();
+    if (slug) registrarEmpresaSessao(slug);
+  }, []);
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-background">

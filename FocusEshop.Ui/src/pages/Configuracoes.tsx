@@ -1,6 +1,6 @@
 import { alerta } from '../store/alertaStore';
 import { useState, useEffect } from 'react';
-import { Settings, Users, Shield, Palette, Plus, Edit3, Trash2, X, Check, Save, Bell, Bot, Clock, Lock, Building2, Store, LayoutGrid, ShoppingCart, UploadCloud, Loader2, ImageIcon, Eye, Menu, SlidersHorizontal, User, ChevronLeft, ChevronDown, Search, ExternalLink, Route, Truck, Mail, MessageSquare, Package, CheckSquare, Scale, MapPin, Printer, CreditCard, KeyRound } from 'lucide-react';
+import { Settings, Users, Shield, Palette, Plus, Edit3, Trash2, X, Check, Save, Bell, Bot, Clock, Lock, Building2, Store, LayoutGrid, ShoppingCart, UploadCloud, Loader2, ImageIcon, Eye, Menu, SlidersHorizontal, User, ChevronLeft, ChevronDown, Search, ExternalLink, Route, Truck, Mail, Package, CheckSquare, Scale, Printer, CreditCard } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useUiStore } from '../store/uiStore';
 import { useSistemaStore, FONTES_ECOMMERCE, DESIGNS_ECOMMERCE, coresWild, TIPOS_EMPRESA, PRESET_TIPO_EMPRESA, UFS, CONFIG_PADRAO, type FaixaFrete, type RegiaoFrete } from '../store/sistemaStore';
@@ -350,8 +350,8 @@ function PreviewLoja({
 
 export default function Configuracoes() {  const { role, senhaMestreVerificada, setSenhaMestreVerificada } = useAuthStore();
   const { setModalAberto } = useUiStore();
-  const [activeTab, setActiveTab] = useState<'usuarios' | 'permissoes' | 'sistema' | 'etiquetas'>(getSlug() === 'focus' ? 'sistema' : 'usuarios');
-  const [sistemaTab, setSistemaTab] = useState<'empresa' | 'loja' | 'aparencia' | 'banners' | 'bots' | 'notificacoes' | 'regras' | 'email' | 'carrinho' | 'pagamentos' | 'cadastros'>('empresa');
+  const [activeTab, setActiveTab] = useState<'usuarios' | 'permissoes' | 'sistema'>(getSlug() === 'focus' ? 'sistema' : 'usuarios');
+  const [sistemaTab, setSistemaTab] = useState<'empresa' | 'loja' | 'aparencia' | 'banners' | 'bots' | 'notificacoes' | 'regras' | 'email' | 'carrinho' | 'cadastros' | 'etiquetas'>('empresa');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [usuarioEditando, setUsuarioEditando] = useState<Usuario | null>(null);
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
@@ -388,9 +388,8 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [salvandoConfig, setSalvandoConfig] = useState(false);
   const [smtpForm, setSmtpForm] = useState({ smtpHost: '', smtpPort: 587, smtpUsuario: '', smtpSenha: '', smtpNomeRemetente: '', smtpEmailRemetente: '', smtpUsarSsl: true, emailNotificacoesAtivo: false });
-  const [carrinhoForm, setCarrinhoForm] = useState({ carrinhoLembreteAtivo: false, carrinhoLembreteMinutos: 30, carrinhoLembreteRepetir: 1, carrinhoLembreteIntervaloRepeticao: 120, carrinhoLembreteCanal: 'email', evolutionApiUrl: '', evolutionApiInstance: '', evolutionApiSsl: true });
+  const [carrinhoForm, setCarrinhoForm] = useState({ carrinhoLembreteAtivo: false, carrinhoLembreteMinutos: 30, carrinhoLembreteRepetir: 1, carrinhoLembreteIntervaloRepeticao: 120, carrinhoLembreteCanal: 'email' });
   const [fluxoOperacional, setFluxoOperacional] = useState({ tipoEmpresa: 'distribuidora', separacaoAtiva: true, conferenciaAtiva: true, entregaTerceirizada: false, usarRotas: true, usarPeso: true });
-  const [prospeccaoForm, setProspeccaoForm] = useState({ googleMapsApiKey: '' });
   // Formulário da sub-aba "Etiquetas e Impressoras". As flags ficam como
   // objeto enquanto se edita; só viram JSON no momento de salvar, porque é
   // string que a API guarda e é string que o servidor lê.
@@ -405,14 +404,10 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
   const [modelosEtiqueta, setModelosEtiqueta] = useState<any[]>([]);
   const [carregandoModelos, setCarregandoModelos] = useState(false);
   const [modeloEditando, setModeloEditando] = useState<{ id: number; nome: string; tipo: string; larguraMm: number; alturaMm: number; margemMm: number; alturaLinhaMm: number; tamanhoFonteMm: number; dpi: number; ativo: boolean; padrao: boolean } | null>(null);
-  // Formulário da sub-aba "Pagamentos". Só dois campos de propósito: o que
-  // decide se a loja pode receber cartão por um só lugar (o Access Token
-  // do servidor) não é editável aqui, e fingir que seria - num campo de
-  // senha, por exemplo - daria ao operador um controle que não faz efeito.
+  // Interruptor do cartão na vitrine. As credenciais de cobrança são
+  // gerenciadas pela Focus no cadastro da empresa, não nesta tela.
   const [pagamentoForm, setPagamentoForm] = useState({
     pagamentoCartaoAtivo: false,
-    mercadoPagoPublicKey: '',
-    mercadoPagoAccessToken: '',
   });
   // Meios de pagamento personalizados
   const [meiosPagamento, setMeiosPagamento] = useState<Array<{
@@ -495,9 +490,6 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
         carrinhoLembreteRepetir: configSistema.carrinhoLembreteRepetir ?? 1,
         carrinhoLembreteIntervaloRepeticao: configSistema.carrinhoLembreteIntervaloRepeticao ?? 120,
         carrinhoLembreteCanal: configSistema.carrinhoLembreteCanal ?? 'email',
-        evolutionApiUrl: configSistema.evolutionApiUrl ?? '',
-        evolutionApiInstance: configSistema.evolutionApiInstance ?? '',
-        evolutionApiSsl: configSistema.evolutionApiSsl ?? true,
       });
       setFluxoOperacional({
         tipoEmpresa: configSistema.tipoEmpresa || 'distribuidora',
@@ -506,9 +498,6 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
         entregaTerceirizada: configSistema.entregaTerceirizada ?? false,
         usarRotas: configSistema.usarRotas ?? true,
         usarPeso: configSistema.usarPeso ?? true,
-      });
-      setProspeccaoForm({
-        googleMapsApiKey: configSistema.googleMapsApiKey ?? '',
       });
       setEtiquetaForm({
         expedicao: lerFlags(configSistema.etiquetaExpedicaoCampos, FLAGS_EXPEDICAO_PADRAO),
@@ -519,8 +508,6 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
       });
       setPagamentoForm({
         pagamentoCartaoAtivo: configSistema.pagamentoCartaoAtivo === true,
-        mercadoPagoPublicKey: configSistema.mercadoPagoPublicKey ?? '',
-        mercadoPagoAccessToken: configSistema.mercadoPagoAccessToken ?? '',
       });
       // Meios de pagamento personalizados
       if (configSistema.meiosPagamento) {
@@ -566,10 +553,9 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
     { id: 'usuarios' as const, label: 'Usuários', icon: Users },
     { id: 'permissoes' as const, label: 'Permissões', icon: Shield },
     { id: 'sistema' as const, label: 'Sistema', icon: Palette },
-    { id: 'etiquetas' as const, label: 'Etiquetas', icon: Printer },
   ].filter(tab =>
     (getSlug() !== 'focus' || tab.id === 'sistema') &&
-    (tab.id !== 'sistema' && tab.id !== 'etiquetas' || podeVerSistema));
+    (tab.id !== 'sistema' || podeVerSistema));
 
   // Ícone de cada sub-aba do painel "Sistema" — usado no chip ao lado do
   // menu de seleção, para identificar visualmente a seção ativa.
@@ -583,8 +569,8 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
     email: Mail,
     carrinho: ShoppingCart,
     bots: Bot,
-    pagamentos: CreditCard,
     cadastros: LayoutGrid,
+    etiquetas: Printer,
   } as const;
   const IconeSubAba = ICONES_SUB_ABA[sistemaTab];
 
@@ -780,7 +766,6 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
       case 'loja': {
         const preset = PRESET_TIPO_EMPRESA.distribuidora;
         setFluxoOperacional({ tipoEmpresa: 'distribuidora', ...preset });
-        setProspeccaoForm({ googleMapsApiKey: '' });
         break;
       }
       case 'aparencia':
@@ -798,11 +783,11 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
         setSmtpForm({ smtpHost: '', smtpPort: 587, smtpUsuario: '', smtpSenha: '', smtpNomeRemetente: '', smtpEmailRemetente: '', smtpUsarSsl: true, emailNotificacoesAtivo: false });
         break;
       case 'carrinho':
-        setCarrinhoForm({ carrinhoLembreteAtivo: false, carrinhoLembreteMinutos: 30, carrinhoLembreteRepetir: 1, carrinhoLembreteIntervaloRepeticao: 120, carrinhoLembreteCanal: 'email', evolutionApiUrl: '', evolutionApiInstance: '', evolutionApiSsl: true });
+        setCarrinhoForm({ carrinhoLembreteAtivo: false, carrinhoLembreteMinutos: 30, carrinhoLembreteRepetir: 1, carrinhoLembreteIntervaloRepeticao: 120, carrinhoLembreteCanal: 'email' });
         break;
 
-      case 'pagamentos':
-        setPagamentoForm({ pagamentoCartaoAtivo: false, mercadoPagoPublicKey: '', mercadoPagoAccessToken: '' });
+      case 'cadastros':
+        setPagamentoForm({ pagamentoCartaoAtivo: false });
         break;
       default:
         alerta('Esta seção não possui valores padrão para restaurar.');
@@ -1118,7 +1103,6 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
       ...smtpForm,
       ...carrinhoForm,
       ...fluxoOperacional,
-      ...prospeccaoForm,
       // Etiquetas: os dois objetos de flags são serializados aqui, no único
       // lugar em que viram JSON. O formato é normalizado pelo servidor.
       etiquetaExpedicaoCampos: JSON.stringify(etiquetaForm.expedicao),
@@ -1126,13 +1110,9 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
       impressoraExpedicao: etiquetaForm.impressoraExpedicao.trim(),
       impressoraProduto: etiquetaForm.impressoraProduto.trim(),
       impressaoFormatoPadrao: etiquetaForm.impressaoFormatoPadrao,
-      // Pagamentos: a chave é uma linha de texto só; o interruptor é bool.
-      // O servidor aceita nulo = não mexer, e aqui nunca mandamos nulo:
-      // esta tela representa a vontade da loja e a sua única função é dizer
-      // o que ela quer.
+      // Cartão: só o interruptor. As credenciais de cobrança ficam no
+      // cadastro da empresa (portal Focus) e não são enviadas daqui.
       pagamentoCartaoAtivo: pagamentoForm.pagamentoCartaoAtivo,
-      mercadoPagoPublicKey: pagamentoForm.mercadoPagoPublicKey.trim(),
-      mercadoPagoAccessToken: pagamentoForm.mercadoPagoAccessToken.trim(),
     });
     if (ok) {
       await salvarFaixasFrete(faixasFrete.filter(f => f.ateKm > 0));
@@ -1497,9 +1477,8 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
                     <option value="regras">Regras</option>
                     <option value="email">E-mail</option>
                     <option value="carrinho">Carrinho</option>
-
-                    <option value="pagamentos">Pagamentos</option>
                     <option value="cadastros">Cadastros</option>
+                    <option value="etiquetas">Etiquetas</option>
                     <option value="bots">Bots de Atendimento</option>
                   </select>
 
@@ -2246,213 +2225,9 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
                 </div>
               </div>
 
-              {(carrinhoForm.carrinhoLembreteCanal === 'whatsapp' || carrinhoForm.carrinhoLembreteCanal === 'ambos') && (
-              <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100">
-                <h3 className="font-semibold text-gray-800 mb-4 flex items-center gap-2"><MessageSquare size={18} className="text-black" /> Evolution API (WhatsApp)</h3>
-                <div className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">URL da API</label>
-                      <input type="text" value={carrinhoForm.evolutionApiUrl} onChange={e => setCarrinhoForm({ ...carrinhoForm, evolutionApiUrl: e.target.value })} className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white" placeholder="http://localhost:8080" />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">API Key</label>
-                      <input type="password" onChange={e => setCarrinhoForm({ ...carrinhoForm, evolutionApiInstance: e.target.value })} className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white" placeholder="sua-api-key" />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Nome da Instância</label>
-                      <input type="text" value={carrinhoForm.evolutionApiInstance} onChange={e => setCarrinhoForm({ ...carrinhoForm, evolutionApiInstance: e.target.value })} className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white" placeholder="minha-instancia" />
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3 p-3 bg-white rounded-xl border border-gray-100">
-                    <input type="checkbox" id="evoSsl" checked={carrinhoForm.evolutionApiSsl} onChange={e => setCarrinhoForm({ ...carrinhoForm, evolutionApiSsl: e.target.checked })} className="w-4 h-4 rounded border-gray-300 text-primary focus:ring-primary" />
-                    <label htmlFor="evoSsl" className="text-sm text-gray-700">Usar SSL (HTTPS)</label>
-                  </div>
-                </div>
-              </div>
-              )}
             </div>
             )}
 
-            {/* Prospecção - Google Maps */}
-            {sistemaTab === 'carrinho' && (
-            <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100 mt-4">
-              <h3 className="font-semibold text-gray-800 mb-4 flex items-center gap-2"><MapPin size={18} className="text-black" /> Prospecção (Google Maps)</h3>
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Chave da API do Google Maps</label>
-                  <input
-                    type="password"
-                    value={prospeccaoForm.googleMapsApiKey}
-                    onChange={e => setProspeccaoForm({ ...prospeccaoForm, googleMapsApiKey: e.target.value })}
-                    className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white"
-                    placeholder="AIza..."
-                  />
-                  <p className="text-xs text-gray-400 mt-1">
-                    Necessária para busca de prospects. Obtenha em{' '}
-                    <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-                      Google Cloud Console
-                    </a>{' '}
-                    (Places API habilitada).
-                  </p>
-                </div>
-              </div>
-            </div>
-            )}
-
-            {/* Etiquetas e Impressoras - o que sai no papel e para onde vai */}
-            {/* Pagamentos - a loja oferece cartão e com qual chave o
-                navegador se apresenta. Nada aqui é credencial de cobrança. */}
-            {sistemaTab === 'pagamentos' && (
-            <>
-            <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100">
-              <h3 className="font-semibold text-gray-800 mb-1 flex items-center gap-2"><CreditCard size={18} className="text-black" /> Cartão de crédito e débito</h3>
-              <p className="text-xs text-gray-400 mb-4">Com ligado, o cartão aparece como forma de pagamento na vitrine e o comprador preenche o formulário na própria loja.</p>
-
-              <label className="flex items-start gap-3 p-3 bg-white rounded-xl border border-gray-100 cursor-pointer transition hover:border-primary/40">
-                <input
-                  type="checkbox"
-                  checked={pagamentoForm.pagamentoCartaoAtivo}
-                  onChange={e => setPagamentoForm({ ...pagamentoForm, pagamentoCartaoAtivo: e.target.checked })}
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-primary focus:ring-primary/30"
-                />
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium text-gray-800">Oferecer cartão na vitrine</span>
-                  <span className="block text-xs text-gray-400">O comprador escolhe cartão, preenche os dados e vê a aprovação antes de fechar o pedido.</span>
-                </span>
-              </label>
-
-              {!cartaoDisponivel && (
-                <p className="text-xs mt-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 p-3">
-                  <span className="font-semibold">Servidor ainda sem credencial de cobrança:</span> enquanto não houver <code>MP_ACCESS_TOKEN</code> no ambiente da API, a vitrine não exibe o cartão. Ligar este interruptor sozinho não cobra nada.
-                </p>
-              )}
-
-              {cartaoDisponivel && !pagamentoForm.pagamentoCartaoAtivo && (
-                <p className="text-xs mt-3 rounded-xl bg-gray-100 border border-gray-200 text-gray-600 p-3">
-                  O servidor já tem credencial de cobrança, mas esta loja não está oferecendo cartão. A vitrine mantém oculta a opção.
-                </p>
-              )}
-            </div>
-
-            <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100">
-              <h3 className="font-semibold text-gray-800 mb-1 flex items-center gap-2"><KeyRound size={18} className="text-black" /> Public Key da aplicação</h3>
-              <p className="text-xs text-gray-400 mb-4">Identifica a aplicação no navegador para o formulário de cartão montar. É chave pública: não cobra nada, não autentica ninguém e vai para a página mesmo.</p>
-
-              <label htmlFor="mp-public-key" className="block text-xs font-semibold text-gray-500 mb-1">Chave pública (Mercado Pago)</label>
-              <input
-                id="mp-public-key"
-                type="text"
-                autoComplete="off"
-                spellCheck={false}
-                value={pagamentoForm.mercadoPagoPublicKey}
-                onChange={e => setPagamentoForm({ ...pagamentoForm, mercadoPagoPublicKey: e.target.value })}
-                placeholder="APP_USR-..."
-                className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white"
-              />
-              <p className="text-xs text-gray-400 mt-1">Painel do Mercado Pago → Desenvolvedores → Aplicação → Credenciais. A chave de produção é outra da de teste. Deixe vazio para apagar a chave gravada.</p>
-
-              {cartaoDisponivel && pagamentoForm.pagamentoCartaoAtivo && !pagamentoForm.mercadoPagoPublicKey.trim() && (
-                <p className="text-xs mt-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 p-3">
-                  <span className="font-semibold">Falta a chave pública:</span> o cartão está oferecido e o servidor cobra, mas sem ela o formulário não monta no navegador - a vitrine mostrará o cartão como indisponível.
-                </p>
-              )}
-            </div>
-
-            {/* Access Token - sensível, só admin vê */}
-            <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100 mt-4">
-              <h3 className="font-semibold text-gray-800 mb-1 flex items-center gap-2"><KeyRound size={18} className="text-black" /> Access Token do Mercado Pago</h3>
-              <p className="text-xs text-gray-400 mb-4">Credencial de cobrança (privada). Cada empresa deve ter a sua. Deixe vazio para usar o fallback global do servidor (<code>MP_ACCESS_TOKEN</code> no .env). <strong>Só administradores veem este campo.</strong></p>
-
-              <label htmlFor="mp-access-token" className="block text-xs font-semibold text-gray-500 mb-1">Access Token (Mercado Pago)</label>
-              <input
-                id="mp-access-token"
-                type="password"
-                autoComplete="off"
-                spellCheck={false}
-                value={pagamentoForm.mercadoPagoAccessToken}
-                onChange={e => setPagamentoForm({ ...pagamentoForm, mercadoPagoAccessToken: e.target.value })}
-                placeholder="APP_USR-... (deixe vazio para remover)"
-                className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white"
-              />
-              <p className="text-xs text-gray-400 mt-1">Painel do Mercado Pago → Desenvolvedores → Aplicação → Credenciais. A chave de produção é outra da de teste. Deixe vazio para apagar o token desta empresa (volta ao fallback global).</p>
-            </div>
-
-            {/* Meios de Pagamento Personalizados */}
-            <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100 mt-4">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="font-semibold text-gray-800 mb-1 flex items-center gap-2"><CreditCard size={18} className="text-black" /> Meios de Pagamento</h3>
-                <button
-                  onClick={() => setMeioEditando({ id: 0, nome: '', tipo: '', permiteParcelamento: false, parcelasMaximas: 0, taxaPercentual: 0, taxaFixa: 0, ativo: true, ordem: meiosPagamento.length })}
-                  className="px-4 py-2 text-sm font-semibold text-white bg-primary rounded-xl hover:bg-primary/90 transition-colors flex items-center gap-2"
-                >
-                  <Plus size={16} /> Novo Meio
-                </button>
-              </div>
-              <p className="text-xs text-gray-400 mb-4">Configure os meios de pagamento disponíveis na vitrine. Defina nome, tipo, taxas e se permite parcelamento.</p>
-
-              {meiosPagamento.length === 0 && (
-                <p className="text-xs text-gray-400 text-center py-4">Nenhum meio de pagamento configurado. Clique em "Novo Meio" para adicionar.</p>
-              )}
-
-              <div className="space-y-3">
-                {meiosPagamento.map((meio) => (
-                  <div key={meio.id} className="bg-white rounded-xl p-4 border border-gray-100 flex flex-col sm:flex-row sm:items-center gap-4">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-gray-800">{meio.nome}</span>
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">{meio.tipo}</span>
-                        {meio.permiteParcelamento && (
-                          <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Parcelado até {meio.parcelasMaximas || '∞'}x</span>
-                        )}
-                        <span className="text-xs text-gray-500">Taxa: {meio.taxaPercentual.toFixed(2)}% + R$ {meio.taxaFixa.toFixed(2)}</span>
-                        {meio.ativo ? (
-                          <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Ativo</span>
-                        ) : (
-                          <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">Inativo</span>
-                        )}
-                      </div>
-                      <div className="text-xs text-gray-400 mt-1">
-                        Ordem: {meio.ordem} | Taxa fixa: R$ {meio.taxaFixa.toFixed(2)} | Taxa %: {meio.taxaPercentual.toFixed(2)}%
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={meio.ativo}
-                          onChange={() => {
-                            const updated = meiosPagamento.map(m => m.id === meio.id ? { ...m, ativo: !m.ativo } : m);
-                            setMeiosPagamento(updated);
-                          }}
-                          className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary/30"
-                        />
-                        <span className="text-xs text-gray-600">Ativo</span>
-                      </label>
-                      <button
-                        onClick={() => setMeioEditando({ ...meio })}
-                        className="px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/10 rounded-lg transition-colors"
-                      >
-                        Editar
-                      </button>
-                      <button
-                        onClick={() => {
-                          if (confirm(`Excluir "${meio.nome}"?`)) {
-                            setMeiosPagamento(meiosPagamento.filter(m => m.id !== meio.id));
-                          }
-                        }}
-                        className="px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                      >
-                        Excluir
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            </>
-            )}
 
             {/* Cadastros - setores de usuários e meios de pagamento em um só
                 lugar. Os dois CRUDs são imediatos (endpoints próprios), por
@@ -2545,6 +2320,35 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
                 </button>
               </div>
 
+              {/* O cartão tem fluxo próprio (formulário seguro do Mercado Pago)
+                  e por isso é um interruptor, não um meio de pagamento comum. */}
+              <div className="mt-4 rounded-xl border border-gray-200 bg-white p-4">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={pagamentoForm.pagamentoCartaoAtivo}
+                    onChange={e => setPagamentoForm({ ...pagamentoForm, pagamentoCartaoAtivo: e.target.checked })}
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-primary focus:ring-primary/30"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium text-gray-800">Oferecer cartão na vitrine</span>
+                    <span className="block text-xs text-gray-400">O comprador escolhe cartão, preenche os dados e vê a aprovação antes de fechar o pedido.</span>
+                  </span>
+                </label>
+
+                {!cartaoDisponivel && (
+                  <p className="text-xs mt-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 p-3">
+                    <span className="font-semibold">Integração de cartão ainda indisponível:</span> a Focus configura a credencial de cobrança no cadastro da empresa. Ligar este interruptor sozinho não cobra nada.
+                  </p>
+                )}
+
+                {cartaoDisponivel && !pagamentoForm.pagamentoCartaoAtivo && (
+                  <p className="text-xs mt-3 rounded-xl bg-gray-100 border border-gray-200 text-gray-600 p-3">
+                    A integração está pronta, mas esta loja não está oferecendo cartão. A vitrine mantém a opção oculta.
+                  </p>
+                )}
+              </div>
+
               <div className="space-y-2 mt-4">
                 {meiosPagamento.length === 0 && (
                   <p className="text-sm text-gray-400 text-center py-6">Nenhum meio de pagamento cadastrado.</p>
@@ -2577,7 +2381,209 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
             </>
             )}
 
-            {sistemaTab !== 'bots' && sistemaTab !== 'cadastros' && (
+          {sistemaTab === 'etiquetas' && (
+            <>
+              {/* Modelos de etiqueta: geometria do rolo */}
+              <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100">
+                <div className="flex items-start justify-between gap-3 mb-4">
+                  <div>
+                    <h3 className="font-semibold text-gray-800 flex items-center gap-2"><Printer size={18} className="text-black" /> Modelos de etiqueta</h3>
+                    <p className="text-xs text-gray-400">Geometria do rolo: tamanho, margem, fonte e resolução definem o que cabe na etiqueta.</p>
+                  </div>
+                  <button
+                    onClick={() => setModeloEditando({ id: 0, nome: '', tipo: 'Expedicao', larguraMm: 100, alturaMm: 150, margemMm: 2, alturaLinhaMm: 4, tamanhoFonteMm: 2.5, dpi: 203, ativo: true, padrao: false })}
+                    className="flex items-center gap-1.5 px-3 py-2 bg-primary text-white rounded-xl text-xs font-semibold transition-colors shrink-0"
+                  >
+                    <Plus size={14} /> Novo modelo
+                  </button>
+                </div>
+
+                {modeloEditando && (
+                  <div className="bg-white rounded-xl border border-gray-200 p-4 mb-4 space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-bold text-gray-500 mb-1">Nome *</label>
+                        <input value={modeloEditando.nome} onChange={e => setModeloEditando(m => m && ({ ...m, nome: e.target.value }))} className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" placeholder="Ex.: Rolo 100×150" />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-gray-500 mb-1">Tipo</label>
+                        <select value={modeloEditando.tipo} onChange={e => setModeloEditando(m => m && ({ ...m, tipo: e.target.value }))} className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/20">
+                          <option value="Expedicao">Expedição</option>
+                          <option value="Produto">Produto</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
+                      {([
+                        ['larguraMm', 'Largura (mm)'],
+                        ['alturaMm', 'Altura (mm)'],
+                        ['margemMm', 'Margem (mm)'],
+                        ['alturaLinhaMm', 'Altura linha'],
+                        ['tamanhoFonteMm', 'Fonte (mm)'],
+                      ] as const).map(([campo, rotulo]) => (
+                        <div key={campo}>
+                          <label className="block text-xs font-bold text-gray-500 mb-1">{rotulo}</label>
+                          <input type="number" step="0.1" min="0" value={modeloEditando[campo]} onChange={e => setModeloEditando(m => m && ({ ...m, [campo]: parseFloat(e.target.value) || 0 }))} className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" />
+                        </div>
+                      ))}
+                      <div>
+                        <label className="block text-xs font-bold text-gray-500 mb-1">DPI</label>
+                        <select value={modeloEditando.dpi} onChange={e => setModeloEditando(m => m && ({ ...m, dpi: parseInt(e.target.value) || 203 }))} className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/20">
+                          <option value={203}>203</option>
+                          <option value={300}>300</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-4">
+                      <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                        <input type="checkbox" checked={modeloEditando.ativo} onChange={e => setModeloEditando(m => m && ({ ...m, ativo: e.target.checked }))} className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary/30" /> Ativo
+                      </label>
+                      <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                        <input type="checkbox" checked={modeloEditando.padrao} onChange={e => setModeloEditando(m => m && ({ ...m, padrao: e.target.checked }))} className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary/30" /> Padrão do tipo
+                      </label>
+                      <div className="ml-auto flex gap-2">
+                        <button onClick={() => setModeloEditando(null)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-xl text-sm font-medium transition-colors">Cancelar</button>
+                        <button onClick={salvarModeloEtiqueta} disabled={!modeloEditando.nome.trim()} className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${modeloEditando.nome.trim() ? 'bg-primary text-white' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>{modeloEditando.id === 0 ? 'Criar' : 'Salvar'}</button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {carregandoModelos && (
+                    <p className="sm:col-span-2 flex items-center justify-center gap-2 py-6 text-sm text-gray-400">
+                      <Loader2 size={16} className="animate-spin" /> Carregando modelos...
+                    </p>
+                  )}
+                  {!carregandoModelos && modelosEtiqueta.length === 0 && (
+                    <p className="sm:col-span-2 text-sm text-gray-400 text-center py-6">Nenhum modelo cadastrado.</p>
+                  )}
+                  {modelosEtiqueta.map(m => (
+                    <div key={m.id} className="bg-white rounded-xl p-3 border border-gray-100 flex items-center gap-3">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-medium text-gray-800 truncate">{m.nome}</span>
+                          <span className={`text-xs px-2 py-0.5 rounded-full ${m.tipo === 'Expedicao' ? 'bg-blue-50 text-blue-700' : 'bg-violet-50 text-violet-700'}`}>
+                            {m.tipo === 'Expedicao' ? 'Expedição' : 'Produto'}
+                          </span>
+                          {m.padrao && <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Padrão</span>}
+                          {!m.ativo && <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">Inativo</span>}
+                        </div>
+                        {typeof m.dimensao === 'string' && <span className="text-xs text-gray-400">{m.dimensao}</span>}
+                      </div>
+                      {m.empresaId !== 0 ? (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button onClick={() => setModeloEditando({ id: m.id, nome: m.nome, tipo: m.tipo, larguraMm: m.larguraMm ?? 0, alturaMm: m.alturaMm ?? 0, margemMm: m.margemMm ?? 0, alturaLinhaMm: m.alturaLinhaMm ?? 0, tamanhoFonteMm: m.tamanhoFonteMm ?? 0, dpi: m.dpi ?? 203, ativo: m.ativo === true, padrao: m.padrao === true })} className="p-2 text-gray-500 hover:bg-gray-100 rounded-lg transition-colors"><Edit3 size={15} /></button>
+                          <button onClick={() => excluirModeloEtiqueta(m.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors"><Trash2 size={15} /></button>
+                        </div>
+                      ) : (
+                        <span className="text-[10px] uppercase tracking-wide text-gray-400 shrink-0">catálogo</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Campos impressos - expedição */}
+              <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100">
+                <h3 className="font-semibold text-gray-800 mb-1 flex items-center gap-2"><Printer size={18} className="text-black" /> Campos impressos - Expedição</h3>
+                <p className="text-xs text-gray-400 mb-4">Uma etiqueta por pedido, com o endereço de entrega. O que estiver desligado não sai no papel.</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {(Object.keys(ROTULOS_EXPEDICAO) as (keyof FlagsExpedicao)[]).map(chave => (
+                    <label key={chave} className="flex items-start gap-3 p-3 bg-white rounded-xl border border-gray-100 cursor-pointer transition hover:border-primary/40">
+                      <input
+                        type="checkbox"
+                        checked={etiquetaForm.expedicao[chave]}
+                        onChange={e => setEtiquetaForm({ ...etiquetaForm, expedicao: { ...etiquetaForm.expedicao, [chave]: e.target.checked } })}
+                        className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-primary focus:ring-primary/30"
+                      />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium text-gray-800">{ROTULOS_EXPEDICAO[chave].rotulo}</span>
+                        <span className="block text-xs text-gray-400">{ROTULOS_EXPEDICAO[chave].ajuda}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Campos impressos - produto */}
+              <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100">
+                <h3 className="font-semibold text-gray-800 mb-1 flex items-center gap-2"><Printer size={18} className="text-black" /> Campos impressos - Produto</h3>
+                <p className="text-xs text-gray-400 mb-4">Uma por item separado, colada no produto.</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {(Object.keys(ROTULOS_PRODUTO) as (keyof FlagsProduto)[]).map(chave => (
+                    <label key={chave} className="flex items-start gap-3 p-3 bg-white rounded-xl border border-gray-100 cursor-pointer transition hover:border-primary/40">
+                      <input
+                        type="checkbox"
+                        checked={etiquetaForm.produto[chave]}
+                        onChange={e => setEtiquetaForm({ ...etiquetaForm, produto: { ...etiquetaForm.produto, [chave]: e.target.checked } })}
+                        className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-primary focus:ring-primary/30"
+                      />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium text-gray-800">{ROTULOS_PRODUTO[chave].rotulo}</span>
+                        <span className="block text-xs text-gray-400">{ROTULOS_PRODUTO[chave].ajuda}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Impressoras e formato */}
+              <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100">
+                <h3 className="font-semibold text-gray-800 mb-1 flex items-center gap-2"><Printer size={18} className="text-black" /> Impressoras e formato</h3>
+                <p className="text-xs text-gray-400 mb-4">Nome exato da impressora como aparece em Impressoras do Windows. Em branco, o servidor usa a impressora padrão do tipo de etiqueta.</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="impressora-expedicao" className="block text-sm font-medium text-gray-700 mb-1">Impressora da expedição</label>
+                    <input
+                      id="impressora-expedicao"
+                      type="text"
+                      autoComplete="off"
+                      value={etiquetaForm.impressoraExpedicao}
+                      onChange={e => setEtiquetaForm({ ...etiquetaForm, impressoraExpedicao: e.target.value })}
+                      className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white"
+                      placeholder="Zebra ZD421"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="impressora-produto" className="block text-sm font-medium text-gray-700 mb-1">Impressora de produto</label>
+                    <input
+                      id="impressora-produto"
+                      type="text"
+                      autoComplete="off"
+                      value={etiquetaForm.impressoraProduto}
+                      onChange={e => setEtiquetaForm({ ...etiquetaForm, impressoraProduto: e.target.value })}
+                      className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white"
+                      placeholder="TSC TE200"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="formato-impressao" className="block text-sm font-medium text-gray-700 mb-1">Formato padrão de impressão</label>
+                    <select
+                      id="formato-impressao"
+                      value={etiquetaForm.impressaoFormatoPadrao}
+                      onChange={e => setEtiquetaForm({ ...etiquetaForm, impressaoFormatoPadrao: e.target.value })}
+                      className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white cursor-pointer"
+                    >
+                      <option value="html">HTML (navegador)</option>
+                      <option value="escpos">ESC/POS (térmica)</option>
+                      <option value="zpl">ZPL (Zebra)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                onClick={salvarConfigSistema}
+                disabled={salvandoConfig}
+                className={`px-6 py-3 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 shadow-sm ${salvandoConfig ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-primary text-white shadow-black/20'}`}
+              >
+                <Save size={16} /> {salvandoConfig ? 'Salvando...' : 'Salvar configurações de etiquetas'}
+              </button>
+            </>
+            )}
+
+            {sistemaTab !== 'bots' && sistemaTab !== 'cadastros' && sistemaTab !== 'etiquetas' && (
             <div className="flex flex-wrap items-center gap-2">
               <button onClick={restaurarPadrao} className="px-6 py-3 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 shadow-sm">
                 <SlidersHorizontal size={16} /> Configuração Padrão
@@ -2592,209 +2598,9 @@ export default function Configuracoes() {  const { role, senhaMestreVerificada, 
             </div>
           </div>
         )}
-
-        {activeTab === 'etiquetas' && (
-          <div className="p-4 sm:p-6 space-y-5 overflow-y-auto">
-            {/* Modelos de etiqueta: geometria do rolo */}
-            <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100">
-              <div className="flex items-start justify-between gap-3 mb-4">
-                <div>
-                  <h3 className="font-semibold text-gray-800 flex items-center gap-2"><Printer size={18} className="text-black" /> Modelos de etiqueta</h3>
-                  <p className="text-xs text-gray-400">Geometria do rolo: tamanho, margem, fonte e resolução definem o que cabe na etiqueta.</p>
-                </div>
-                <button
-                  onClick={() => setModeloEditando({ id: 0, nome: '', tipo: 'Expedicao', larguraMm: 100, alturaMm: 150, margemMm: 2, alturaLinhaMm: 4, tamanhoFonteMm: 2.5, dpi: 203, ativo: true, padrao: false })}
-                  className="flex items-center gap-1.5 px-3 py-2 bg-primary text-white rounded-xl text-xs font-semibold transition-colors shrink-0"
-                >
-                  <Plus size={14} /> Novo modelo
-                </button>
-              </div>
-
-              {modeloEditando && (
-                <div className="bg-white rounded-xl border border-gray-200 p-4 mb-4 space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="sm:col-span-2">
-                      <label className="block text-xs font-bold text-gray-500 mb-1">Nome *</label>
-                      <input value={modeloEditando.nome} onChange={e => setModeloEditando(m => m && ({ ...m, nome: e.target.value }))} className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" placeholder="Ex.: Rolo 100×150" />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-gray-500 mb-1">Tipo</label>
-                      <select value={modeloEditando.tipo} onChange={e => setModeloEditando(m => m && ({ ...m, tipo: e.target.value }))} className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/20">
-                        <option value="Expedicao">Expedição</option>
-                        <option value="Produto">Produto</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
-                    {([
-                      ['larguraMm', 'Largura (mm)'],
-                      ['alturaMm', 'Altura (mm)'],
-                      ['margemMm', 'Margem (mm)'],
-                      ['alturaLinhaMm', 'Altura linha'],
-                      ['tamanhoFonteMm', 'Fonte (mm)'],
-                    ] as const).map(([campo, rotulo]) => (
-                      <div key={campo}>
-                        <label className="block text-xs font-bold text-gray-500 mb-1">{rotulo}</label>
-                        <input type="number" step="0.1" min="0" value={modeloEditando[campo]} onChange={e => setModeloEditando(m => m && ({ ...m, [campo]: parseFloat(e.target.value) || 0 }))} className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary" />
-                      </div>
-                    ))}
-                    <div>
-                      <label className="block text-xs font-bold text-gray-500 mb-1">DPI</label>
-                      <select value={modeloEditando.dpi} onChange={e => setModeloEditando(m => m && ({ ...m, dpi: parseInt(e.target.value) || 203 }))} className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/20">
-                        <option value={203}>203</option>
-                        <option value={300}>300</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-4">
-                    <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-                      <input type="checkbox" checked={modeloEditando.ativo} onChange={e => setModeloEditando(m => m && ({ ...m, ativo: e.target.checked }))} className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary/30" /> Ativo
-                    </label>
-                    <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-                      <input type="checkbox" checked={modeloEditando.padrao} onChange={e => setModeloEditando(m => m && ({ ...m, padrao: e.target.checked }))} className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary/30" /> Padrão do tipo
-                    </label>
-                    <div className="ml-auto flex gap-2">
-                      <button onClick={() => setModeloEditando(null)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-xl text-sm font-medium transition-colors">Cancelar</button>
-                      <button onClick={salvarModeloEtiqueta} disabled={!modeloEditando.nome.trim()} className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${modeloEditando.nome.trim() ? 'bg-primary text-white' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>{modeloEditando.id === 0 ? 'Criar' : 'Salvar'}</button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {carregandoModelos && (
-                  <p className="sm:col-span-2 flex items-center justify-center gap-2 py-6 text-sm text-gray-400">
-                    <Loader2 size={16} className="animate-spin" /> Carregando modelos...
-                  </p>
-                )}
-                {!carregandoModelos && modelosEtiqueta.length === 0 && (
-                  <p className="sm:col-span-2 text-sm text-gray-400 text-center py-6">Nenhum modelo cadastrado.</p>
-                )}
-                {modelosEtiqueta.map(m => (
-                  <div key={m.id} className="bg-white rounded-xl p-3 border border-gray-100 flex items-center gap-3">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-medium text-gray-800 truncate">{m.nome}</span>
-                        <span className={`text-xs px-2 py-0.5 rounded-full ${m.tipo === 'Expedicao' ? 'bg-blue-50 text-blue-700' : 'bg-violet-50 text-violet-700'}`}>
-                          {m.tipo === 'Expedicao' ? 'Expedição' : 'Produto'}
-                        </span>
-                        {m.padrao && <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Padrão</span>}
-                        {!m.ativo && <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">Inativo</span>}
-                      </div>
-                      {typeof m.dimensao === 'string' && <span className="text-xs text-gray-400">{m.dimensao}</span>}
-                    </div>
-                    {m.empresaId !== 0 ? (
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button onClick={() => setModeloEditando({ id: m.id, nome: m.nome, tipo: m.tipo, larguraMm: m.larguraMm ?? 0, alturaMm: m.alturaMm ?? 0, margemMm: m.margemMm ?? 0, alturaLinhaMm: m.alturaLinhaMm ?? 0, tamanhoFonteMm: m.tamanhoFonteMm ?? 0, dpi: m.dpi ?? 203, ativo: m.ativo === true, padrao: m.padrao === true })} className="p-2 text-gray-500 hover:bg-gray-100 rounded-lg transition-colors"><Edit3 size={15} /></button>
-                        <button onClick={() => excluirModeloEtiqueta(m.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors"><Trash2 size={15} /></button>
-                      </div>
-                    ) : (
-                      <span className="text-[10px] uppercase tracking-wide text-gray-400 shrink-0">catálogo</span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Campos impressos - expedição */}
-            <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100">
-              <h3 className="font-semibold text-gray-800 mb-1 flex items-center gap-2"><Printer size={18} className="text-black" /> Campos impressos - Expedição</h3>
-              <p className="text-xs text-gray-400 mb-4">Uma etiqueta por pedido, com o endereço de entrega. O que estiver desligado não sai no papel.</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {(Object.keys(ROTULOS_EXPEDICAO) as (keyof FlagsExpedicao)[]).map(chave => (
-                  <label key={chave} className="flex items-start gap-3 p-3 bg-white rounded-xl border border-gray-100 cursor-pointer transition hover:border-primary/40">
-                    <input
-                      type="checkbox"
-                      checked={etiquetaForm.expedicao[chave]}
-                      onChange={e => setEtiquetaForm({ ...etiquetaForm, expedicao: { ...etiquetaForm.expedicao, [chave]: e.target.checked } })}
-                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-primary focus:ring-primary/30"
-                    />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-medium text-gray-800">{ROTULOS_EXPEDICAO[chave].rotulo}</span>
-                      <span className="block text-xs text-gray-400">{ROTULOS_EXPEDICAO[chave].ajuda}</span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            {/* Campos impressos - produto */}
-            <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100">
-              <h3 className="font-semibold text-gray-800 mb-1 flex items-center gap-2"><Printer size={18} className="text-black" /> Campos impressos - Produto</h3>
-              <p className="text-xs text-gray-400 mb-4">Uma por item separado, colada no produto.</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {(Object.keys(ROTULOS_PRODUTO) as (keyof FlagsProduto)[]).map(chave => (
-                  <label key={chave} className="flex items-start gap-3 p-3 bg-white rounded-xl border border-gray-100 cursor-pointer transition hover:border-primary/40">
-                    <input
-                      type="checkbox"
-                      checked={etiquetaForm.produto[chave]}
-                      onChange={e => setEtiquetaForm({ ...etiquetaForm, produto: { ...etiquetaForm.produto, [chave]: e.target.checked } })}
-                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-primary focus:ring-primary/30"
-                    />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-medium text-gray-800">{ROTULOS_PRODUTO[chave].rotulo}</span>
-                      <span className="block text-xs text-gray-400">{ROTULOS_PRODUTO[chave].ajuda}</span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            {/* Impressoras e formato */}
-            <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100">
-              <h3 className="font-semibold text-gray-800 mb-1 flex items-center gap-2"><Printer size={18} className="text-black" /> Impressoras e formato</h3>
-              <p className="text-xs text-gray-400 mb-4">Nome exato da impressora como aparece em Impressoras do Windows. Em branco, o servidor usa a impressora padrão do tipo de etiqueta.</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="impressora-expedicao" className="block text-sm font-medium text-gray-700 mb-1">Impressora da expedição</label>
-                  <input
-                    id="impressora-expedicao"
-                    type="text"
-                    autoComplete="off"
-                    value={etiquetaForm.impressoraExpedicao}
-                    onChange={e => setEtiquetaForm({ ...etiquetaForm, impressoraExpedicao: e.target.value })}
-                    className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white"
-                    placeholder="Zebra ZD421"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="impressora-produto" className="block text-sm font-medium text-gray-700 mb-1">Impressora de produto</label>
-                  <input
-                    id="impressora-produto"
-                    type="text"
-                    autoComplete="off"
-                    value={etiquetaForm.impressoraProduto}
-                    onChange={e => setEtiquetaForm({ ...etiquetaForm, impressoraProduto: e.target.value })}
-                    className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white"
-                    placeholder="TSC TE200"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="formato-impressao" className="block text-sm font-medium text-gray-700 mb-1">Formato padrão de impressão</label>
-                  <select
-                    id="formato-impressao"
-                    value={etiquetaForm.impressaoFormatoPadrao}
-                    onChange={e => setEtiquetaForm({ ...etiquetaForm, impressaoFormatoPadrao: e.target.value })}
-                    className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white cursor-pointer"
-                  >
-                    <option value="html">HTML (navegador)</option>
-                    <option value="escpos">ESC/POS (térmica)</option>
-                    <option value="zpl">ZPL (Zebra)</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <button
-              onClick={salvarConfigSistema}
-              disabled={salvandoConfig}
-              className={`px-6 py-3 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 shadow-sm ${salvandoConfig ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-primary text-white shadow-black/20'}`}
-            >
-              <Save size={16} /> {salvandoConfig ? 'Salvando...' : 'Salvar configurações de etiquetas'}
-            </button>
-          </div>
-        )}
       </div>
+
+
 
       {isModalOpen &&
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">

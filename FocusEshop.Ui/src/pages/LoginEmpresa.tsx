@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Loader2 } from 'lucide-react';
 import Grainient from '../components/ui/Grainient';
 import TechGridPattern from '../components/TechGridPattern';
+import HalftonePattern from '../components/HalftonePattern';
 
 const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:5050') + '/api';
 
@@ -77,14 +78,18 @@ export default function LoginEmpresa() {
       <div className="absolute inset-0 bg-black/35" />
       {/* ── Grade geométrica ortogonal (Manual Focus V3) ── */}
       <TechGridPattern opacity={0.28} color="#5500B2" size={56} />
+      {/* Trama Halftone - textura assinatura da marca V4 */}
+      <HalftonePattern className="inset-0" opacidade={0.14} />
 
       <div className="relative z-10 flex h-full flex-col overflow-y-auto overflow-x-hidden">
         <main className="flex flex-1 items-center justify-center px-4 py-10">
           <div className="w-full max-w-xl text-center anim-fade-in-up">
             {/* ── Assinatura Focus Solutions V3 com área de proteção ── */}
-            <a href="/" className="inline-flex flex-col items-center justify-center gap-3 px-6 py-3 anim-fade-in-up">
-              <img src="/focuswordmark.png" alt="Focus" className="h-16 w-auto sm:h-20" />
-              <span className="font-heading text-4xl tracking-tight text-white/90 sm:text-5xl">e-shop</span>
+            <a href="/" className="inline-flex flex-col items-center justify-center gap-0 anim-fade-in-up">
+              {/* A largura guia o tamanho: a logo fica só o suficiente para
+                  ser mais larga que o "e-shop", sem dominar a tela. */}
+              <img src="/focus-wordmark-branco.svg" alt="Focus" className="-ml-2 w-36 sm:-ml-3 sm:w-44" />
+              <span className="font-heading -mt-1 text-4xl tracking-tight text-white/90 sm:text-5xl">e-shop</span>
             </a>
 
             <h1 className="font-heading mt-6 text-3xl font-semibold leading-[1.12] text-white sm:text-5xl anim-fade-in-up anim-delay-1">

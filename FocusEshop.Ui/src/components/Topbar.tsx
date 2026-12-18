@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Building2, Check, ChevronDown, Loader2, LogOut, X } from 'lucide-react';
+import { Building2, Check, ChevronDown, ChevronLeft, ChevronRight, Loader2, LogOut, X } from 'lucide-react';
 import { useAuthStore, type EmpresaInfo } from '../store/authStore';
 import { useUiStore } from '../store/uiStore';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -23,9 +23,16 @@ export default function Topbar({ className }: TopbarProps) {
   const [trocando, setTrocando] = useState(false);
 
   // Gestor de abas estilo navegador: cada rota visitada vira uma aba.
-  const { abas, ativa, abrir, ativar, fechar, reordenar } = useAbasStore();
+  const { abas, ativa, abrir, ativar, fechar, fecharTodas, reordenar } = useAbasStore();
   const abaAtivaRef = useRef<HTMLDivElement>(null);
+  const faixaRef = useRef<HTMLDivElement>(null);
   const [arrastando, setArrastando] = useState<number | null>(null);
+
+  const puxarAbas = (dir: 'esq' | 'dir') => {
+    const el = faixaRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir === 'dir' ? 180 : -180, behavior: 'smooth' });
+  };
 
   useEffect(() => {
     const sincronizarEmpresas = async () => {
@@ -52,8 +59,10 @@ export default function Topbar({ className }: TopbarProps) {
   const slug = getSlug();
   const pathSemSlug = slug ? location.pathname.replace(`/${slug}`, '') || '/' : location.pathname;
 
-  // Abre (ou ativa) a aba da rota atual a cada navegação.
+  // Abre (ou ativa) a aba da rota atual a cada navegação. O Início não vira
+  // aba: ele é a página padrão quando não há nenhuma aba aberta.
   useEffect(() => {
+    if (pathSemSlug === '/') return;
     abrir({ path: location.pathname, titulo: infoDaRota(pathSemSlug).titulo });
   }, [location.pathname, pathSemSlug, abrir]);
 
@@ -64,7 +73,12 @@ export default function Topbar({ className }: TopbarProps) {
 
   const fecharAba = (path: string) => {
     const proxima = fechar(path);
-    if (proxima) navigate(proxima);
+    if (proxima) {
+      navigate(proxima);
+      return;
+    }
+    // Sem abas restantes, o Início é a página padrão.
+    if (useAbasStore.getState().abas.length === 0) navigate(slug ? `/${slug}` : '/');
   };
 
   const empresaAtual = empresas.find(e => e.slug === slug) ?? null;
@@ -86,6 +100,9 @@ export default function Topbar({ className }: TopbarProps) {
       if (!resp.ok) throw new Error('falha ao trocar de empresa');
       const data = await resp.json();
       setSessaoEmpresa(data.token, data.empresas);
+      // Saiu da empresa atual: as abas abertas dela (e de qualquer outra)
+      // fecham para a próxima empresa começar sem abas antigas.
+      fecharTodas();
       const destino = pathSemSlug === '/' ? '' : pathSemSlug;
       window.location.assign(`/${data.slug}${destino}`);
     } catch {
@@ -95,6 +112,7 @@ export default function Topbar({ className }: TopbarProps) {
   };
 
   const handleLogout = () => {
+    fecharTodas();
     logout();
     navigate(isShopDomain() ? '/login' : `/${slug}/login`);
   };
@@ -104,11 +122,13 @@ export default function Topbar({ className }: TopbarProps) {
     <header className={`sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b px-3 backdrop-blur transition-all duration-300 sm:px-6 ${modalAberto ? 'pointer-events-none border-transparent bg-transparent' : 'border-border bg-secondary/50'} ${className ?? ''}`.trim()}>
       {/* Faixa de abas: substitui o título da página atual. Rola na
           horizontal quando passa da largura disponível. */}
-      <div
-        role="tablist"
-        aria-label="Abas abertas"
-        className="flex h-full min-w-0 flex-1 items-end gap-1 self-stretch overflow-x-auto pr-2 pt-2 [scrollbar-width:none]"
-      >
+      <div className="flex h-full min-w-0 flex-1 items-end gap-1 self-stretch pt-2">
+        <div
+          ref={faixaRef}
+          role="tablist"
+          aria-label="Abas abertas"
+          className="flex h-full min-w-0 flex-1 items-end gap-1 overflow-x-auto pr-2 [scrollbar-width:none]"
+        >
         {abas.map((aba, i) => {
           const pathAba = slug ? aba.path.replace(`/${slug}`, '') || '/' : aba.path;
           const Icone = infoDaRota(pathAba).icone;
@@ -151,22 +171,43 @@ export default function Topbar({ className }: TopbarProps) {
             >
               <Icone className="h-3.5 w-3.5 shrink-0" />
               <span className="min-w-0 flex-1 truncate">{aba.titulo}</span>
-              {abas.length > 1 && (
-                <button
-                  type="button"
-                  onClick={e => { e.stopPropagation(); fecharAba(aba.path); }}
-                  className={`ml-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full hover:bg-muted ${
-                    ehAtiva ? 'opacity-70 hover:opacity-100' : 'opacity-0 group-hover:opacity-70 group-hover:hover:opacity-100'
-                  }`}
-                  title="Fechar aba"
-                  aria-label={`Fechar aba ${aba.titulo}`}
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={e => { e.stopPropagation(); fecharAba(aba.path); }}
+                className={`ml-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] hover:bg-muted ${
+                  ehAtiva ? 'opacity-70 hover:opacity-100' : 'opacity-0 group-hover:opacity-70 group-hover:hover:opacity-100'
+                }`}
+                title="Fechar aba"
+                aria-label={`Fechar aba ${aba.titulo}`}
+              >
+                <X className="h-3 w-3" strokeWidth={2.75} />
+              </button>
             </div>
           );
         })}
+        </div>
+        {abas.length > 5 && (
+          <div className="flex shrink-0 items-center gap-0.5 self-center pb-1 pr-1">
+            <button
+              type="button"
+              onClick={() => puxarAbas('esq')}
+              className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-muted/60 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              title="Abas anteriores"
+              aria-label="Rolar abas para a esquerda"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => puxarAbas('dir')}
+              className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-muted/60 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              title="Próximas abas"
+              aria-label="Rolar abas para a direita"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="flex items-center gap-2 border-l border-border pl-2 sm:gap-3 sm:pl-4">

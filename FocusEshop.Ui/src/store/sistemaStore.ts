@@ -278,29 +278,29 @@ export interface DesignEcommerce {
 export const DESIGNS_ECOMMERCE: Record<string, DesignEcommerce> = {
   claro: {
     nome: 'Classic',
-    descricao: 'O visual atual do sistema: elegante, serifado e acolhedor.',
-    bg: '#f7f5f2',
-    card: '#ffffff',
-    surface: '#f7f5f2',
-    fill: '#f4f4f5',
-    text: '#18181b',
-    muted: '#71717a',
-    border: 'rgba(24, 24, 27, 0.12)',
-    strong: '#18181b',
+    descricao: 'Sofisticado e atemporal, inspirado em boutiques de luxo (Aesop/COS): paleta de papel e tinta, muito respiro, foto protagonista e detalhes discretos. Sem nicho fixo.',
+    bg: '#F8F7F4',
+    card: '#FFFFFF',
+    surface: '#F2F0EB',
+    fill: '#E8E5DE',
+    text: '#1A1917',
+    muted: '#7A7770',
+    border: 'rgba(26, 25, 23, 0.09)',
+    strong: '#141312',
     estilos: {
-      navRgb: '24,24,27',
-      navAlphaMax: 0.6,
+      navRgb: '20,19,18',
+      navAlphaMax: 0.78,
       navAlphaMin: 0,
       navTexto: '#ffffff',
-      navBtnConta: 'backdrop-blur-md bg-white/15 border border-white/40 text-white hover:bg-white/25',
-      navBtnCarrinho: 'bg-white text-zinc-900 hover:bg-zinc-100',
-      navBtnMenu: 'backdrop-blur-md bg-white/15 border border-white/40 text-white hover:bg-white/25',
-      cardClasse: 'rounded-2xl border border-ecom-border',
-      cardSombra: 'shadow-[0_2px_16px_rgba(0,0,0,0.06)] hover:shadow-[0_12px_32px_rgba(0,0,0,0.14)] hover:-translate-y-1',
-      botaoClasse: 'rounded-full uppercase tracking-widest',
+      navBtnConta: 'backdrop-blur-md bg-white/10 border border-white/25 text-white hover:bg-white/20',
+      navBtnCarrinho: 'bg-white text-[#1A1917] hover:bg-[#F2F0EB]',
+      navBtnMenu: 'backdrop-blur-md bg-white/10 border border-white/25 text-white hover:bg-white/20',
+      cardClasse: 'rounded-lg border border-ecom-border bg-ecom-card',
+      cardSombra: 'shadow-[0_1px_6px_rgba(20,19,18,0.04)] hover:shadow-[0_18px_44px_rgba(20,19,18,0.10)] hover:-translate-y-1',
+      botaoClasse: 'rounded-full uppercase tracking-[0.2em] text-[11px] font-semibold',
       stepperClasse: 'rounded-full',
-      heroOverlay: 'bg-black/30',
-      tickerClasse: 'bg-primary text-primary-foreground',
+      heroOverlay: 'bg-gradient-to-t from-black/60 via-black/25 to-black/5',
+      tickerClasse: 'bg-ecom-strong text-white',
       tituloTransform: '',
     },
   },
@@ -334,30 +334,30 @@ export const DESIGNS_ECOMMERCE: Record<string, DesignEcommerce> = {
   },
   pop: {
     nome: 'Pop',
-    descricao: 'Cores quentes e vibrantes, cantos arredondados e clima de empório. Inspirado na Casas Pedro.',
-    bg: '#fff8f0',
-    card: '#ffffff',
-    surface: '#fff1e0',
-    fill: '#ffe3c2',
-    text: '#3f1d09',
-    muted: '#a05e2c',
-    border: 'rgba(159, 93, 44, 0.25)',
-    strong: '#7c2d12',
+    descricao: 'Editorial de moda/street (referência SSENSE/Zara Studio): contraste preto-e-branco, cantos retos, tipografia em caps e atitude de drop. Feito para roupas e marcas autorais.',
+    bg: '#F6F6F3',
+    card: '#FFFFFF',
+    surface: '#EFEFED',
+    fill: '#E3E3DF',
+    text: '#0A0A0A',
+    muted: '#5C5C58',
+    border: 'rgba(10, 10, 10, 0.18)',
+    strong: '#0A0A0A',
     estilos: {
-      navRgb: '255,248,240',
-      navAlphaMax: 0.95,
-      navAlphaMin: 0.55,
-      navTexto: '#3f1d09',
-      navBtnConta: 'bg-black/5 border border-black/10 text-[#3f1d09] hover:bg-black/10',
-      navBtnCarrinho: 'bg-[#3f1d09] text-[#fff8f0] hover:bg-[#5c2d12]',
-      navBtnMenu: 'bg-black/5 border border-black/10 text-[#3f1d09] hover:bg-black/10',
-      cardClasse: 'rounded-2xl border-2 border-ecom-border',
-      cardSombra: 'shadow-[0_4px_14px_rgba(194,120,60,0.15)] hover:shadow-[0_14px_30px_rgba(194,120,60,0.25)] hover:-translate-y-1',
-      botaoClasse: 'rounded-full uppercase tracking-widest',
-      stepperClasse: 'rounded-full',
-      heroOverlay: 'bg-black/25',
-      tickerClasse: 'bg-ecom-secondary text-ecom-secondary-foreground',
-      tituloTransform: '',
+      navRgb: '246,246,243',
+      navAlphaMax: 0.98,
+      navAlphaMin: 0.92,
+      navTexto: '#0A0A0A',
+      navBtnConta: 'bg-transparent border border-black/25 text-[#0A0A0A] hover:bg-black hover:text-white',
+      navBtnCarrinho: 'bg-[#0A0A0A] text-white hover:bg-primary',
+      navBtnMenu: 'bg-transparent border border-black/25 text-[#0A0A0A] hover:bg-black hover:text-white',
+      cardClasse: 'rounded-none border border-ecom-border bg-ecom-card',
+      cardSombra: 'shadow-none hover:shadow-[0_20px_48px_rgba(0,0,0,0.12)] hover:-translate-y-1',
+      botaoClasse: 'rounded-none uppercase tracking-[0.3em] text-[11px] font-bold',
+      stepperClasse: 'rounded-none',
+      heroOverlay: 'bg-gradient-to-t from-black/70 via-black/15 to-transparent',
+      tickerClasse: 'bg-primary text-primary-foreground',
+      tituloTransform: 'uppercase',
     },
   },
 };
@@ -374,7 +374,7 @@ export const CONFIG_PADRAO: ConfiguracaoSistema = {
   bairro: '',
   cidade: '',
   estado: '',
-  logoUrl: '/focus-eshop-logo.png',
+  logoUrl: '/focus-logo-roxo.svg',
   telefone: '',
   videoUrl: '/focus-eshop-vid.mp4',
   corPrincipal: '#5500b2',
@@ -522,6 +522,8 @@ interface SistemaStore {
    * o servidor sobre algo que o servidor só sabe por causa do .env.
    */
   cartaoDisponivel: boolean;
+  /** Configuração visual publicada pelo editor "Personalizar loja". */
+  storefrontPublished: Record<string, any> | null;
   carregada: boolean;
   carregando: boolean;
   carregar: () => Promise<void>;
@@ -543,6 +545,7 @@ interface SistemaStore {
 export const useSistemaStore = create<SistemaStore>((set, get) => ({
   config: lerConfigLocal() ?? CONFIG_PADRAO,
   cartaoDisponivel: false,
+  storefrontPublished: null,
   carregada: false,
   carregando: false,
 
@@ -627,10 +630,22 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
           moduloWhatsappAtivo: data.moduloWhatsappAtivo === true,
           meiosPagamento: data.meiosPagamento,
         };
+        // Configuração visual publicada pelo editor. Vem como JSON Opaco e é
+        // usada só para tema/identidade; o rascunho não sai da tela de edição.
+        let storefrontPublished: Record<string, any> | null = null;
+        if (typeof data.storefrontPublishedJson === 'string' && data.storefrontPublishedJson) {
+          try {
+            const parsed = JSON.parse(data.storefrontPublishedJson);
+            if (parsed && typeof parsed === 'object') storefrontPublished = parsed;
+          } catch {
+            // JSON inválido nunca deve impedir a loja de abrir.
+          }
+        }
+
         // Capacidade do servidor, não gosto da loja: fica fora de `config`
         // para não ser salvo de volta no PUT. Quem sabe se existe credencial
         // é o ambiente do servidor, e a tela só relê.
-        set({ config, cartaoDisponivel: data.cartaoDisponivel === true, carregada: true });
+        set({ config, storefrontPublished, cartaoDisponivel: data.cartaoDisponivel === true, carregada: true });
         salvarConfigLocal(config);
         get().aplicarTema();
       }
@@ -855,34 +870,58 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
 
   aplicarTema: () => {
     const config = get().config;
-    const cor = config.corPrincipal || CONFIG_PADRAO.corPrincipal;
-    const foreground = luminancia(cor) > 0.55 ? '#0a0a0a' : '#fafafa';
-    const active = shade(cor, luminancia(cor) > 0.55 ? -0.14 : 0.16);
-    const border = rgba(foreground, 0.14);
-    const muted = rgba(foreground, 0.6);
+    const publicado = get().storefrontPublished;
+    const identity = publicado && typeof publicado.identity === 'object' && publicado.identity
+      ? publicado.identity as Record<string, unknown>
+      : null;
 
-    const secundaria = config.corSecundaria || CONFIG_PADRAO.corSecundaria;
+    const temaId = typeof publicado?.theme === 'string' ? publicado.theme : config.designEcommerce;
+    const design = DESIGNS_ECOMMERCE[temaId] ?? DESIGNS_ECOMMERCE.claro;
+    // Wild/Naturais mantém exatamente o visual de sempre: a identidade
+    // publicada não mexe na paleta derivada da loja.
+    const identidadeAtiva = temaId === 'wild' ? null : identity;
+    const corPublicada = (chave: string): string | null => {
+      const valor = identidadeAtiva?.[chave];
+      return typeof valor === 'string' && valor.trim() ? valor.trim() : null;
+    };
+    const textoPublicadoAtivo = (chave: string): string | null => {
+      const valor = identidadeAtiva?.[chave];
+      return typeof valor === 'string' && valor.trim() ? valor.trim() : null;
+    };
+
+    const cor = corPublicada('primaryColor') || config.corPrincipal || CONFIG_PADRAO.corPrincipal;
+    const corBotao = corPublicada('buttonColor') || cor;
+    const foreground = corPublicada('buttonTextColor') || (luminancia(corBotao) > 0.55 ? '#0a0a0a' : '#fafafa');
+    const active = shade(corBotao, luminancia(corBotao) > 0.55 ? -0.14 : 0.16);
+    const border = corPublicada('borderColor') || rgba(foreground, 0.14);
+    const muted = corPublicada('mutedTextColor') || rgba(foreground, 0.6);
+
+    const secundaria = corPublicada('secondaryColor') || config.corSecundaria || CONFIG_PADRAO.corSecundaria;
     const secundariaForeground = luminancia(secundaria) > 0.55 ? '#0a0a0a' : '#ffffff';
 
-    const design = DESIGNS_ECOMMERCE[config.designEcommerce] ?? DESIGNS_ECOMMERCE.claro;
-    const corFonte = config.corFonte || design.text;
-    const fonte = FONTES_ECOMMERCE[config.fonte] ?? FONTES_ECOMMERCE.classica;
+    const corFonte = corPublicada('textColor') || config.corFonte || design.text;
+    const fonteId = textoPublicadoAtivo('bodyFont') || config.fonte;
+    const tituloFonteId = textoPublicadoAtivo('headingFont') || config.fonte;
+    const fonte = FONTES_ECOMMERCE[fonteId] ?? FONTES_ECOMMERCE.classica;
+    const fonteTitulo = FONTES_ECOMMERCE[tituloFonteId] ?? fonte;
 
-    let ecomBg = design.bg;
+    let ecomBg = corPublicada('backgroundColor') || design.bg;
     let ecomCard = design.card;
-    let ecomSurface = design.surface;
+    let ecomSurface = corPublicada('surfaceColor') || design.surface;
     let ecomFill = design.fill;
     let ecomText = corFonte;
-    let ecomMuted = design.muted;
-    let ecomBorder = design.border;
+    let ecomMuted = corPublicada('mutedTextColor') || design.muted;
+    let ecomBorder = corPublicada('borderColor') || design.border;
     let ecomStrong = design.strong;
     let ecomStrongEscura = darken(ecomStrong, 0.2);
     let ecomDeep = darken(cor, 0.7);
     let ecomTint = mix(cor, '#ffffff', 0.55);
-    let ecomWarn = secundaria;
+    let ecomWarn = corPublicada('accentColor') || secundaria;
     let ecomWarnForeground = secundariaForeground;
 
-    if (config.designEcommerce === 'wild') {
+    if (temaId === 'wild') {
+      // Wild/Naturais continua com o cálculo de cores de sempre: a identidade
+      // publicada não altera a paleta derivada da loja.
       const w = coresWild(cor, secundaria, config.corFonte);
       ecomBg = w.bg;
       ecomCard = w.card;
@@ -900,11 +939,11 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
     }
 
     const root = document.documentElement;
-    root.style.setProperty('--color-primary', cor);
+    root.style.setProperty('--color-primary', corBotao);
     root.style.setProperty('--color-primary-foreground', foreground);
     root.style.setProperty('--color-accent', cor);
     root.style.setProperty('--color-accent-foreground', foreground);
-    root.style.setProperty('--color-ring', cor);
+    root.style.setProperty('--color-ring', corBotao);
     root.style.setProperty('--color-sidebar', cor);
     root.style.setProperty('--color-sidebar-foreground', foreground);
     root.style.setProperty('--color-sidebar-active', active);
@@ -926,9 +965,50 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
     root.style.setProperty('--color-ecom-warn-foreground', ecomWarnForeground);
     root.style.setProperty('--color-ecom-secondary', secundaria);
     root.style.setProperty('--color-ecom-secondary-foreground', secundariaForeground);
-    root.style.setProperty('--font-heading', fonte.heading);
-    root.style.setProperty('--font-serif', fonte.heading);
+    root.style.setProperty('--font-heading', fonteTitulo.heading);
+    root.style.setProperty('--font-serif', fonteTitulo.heading);
     root.style.setProperty('--font-body', fonte.corpo);
     root.style.setProperty('--font-sans', fonte.corpo);
+
+    // Ajustes finos publicados no editor. As variáveis são neutras por padrão;
+    // a vitrine passa a consumi-las nas próximas etapas, sem quebrar lojas antigas.
+    const mapa = (chave: string, opcoes: Record<string, string>, fallback: string) => {
+      const valor = identity?.[chave];
+      return (typeof valor === 'string' && opcoes[valor]) || fallback;
+    };
+    root.style.setProperty('--sf-radius', mapa('radius', {
+      none: '0px', sm: '4px', md: '10px', lg: '18px', full: '999px',
+    }, '10px'));
+    root.style.setProperty('--sf-shadow', mapa('shadow', {
+      none: 'none',
+      soft: '0 2px 14px rgba(0,0,0,0.06)',
+      strong: '0 12px 32px rgba(0,0,0,0.16)',
+    }, '0 2px 14px rgba(0,0,0,0.06)'));
+    root.style.setProperty('--sf-spacing', mapa('spacing', {
+      compact: '1.5rem', normal: '2.5rem', comfortable: '4rem',
+    }, '2.5rem'));
+    root.style.setProperty('--sf-content-width', mapa('contentWidth', {
+      narrow: '1024px', normal: '1280px', wide: '1600px',
+    }, '1280px'));
+    root.style.setProperty('--sf-title-size', mapa('titleSize', {
+      sm: '0.875rem', md: '1.25rem', lg: '1.75rem',
+    }, '1.25rem'));
+    root.style.setProperty('--sf-body-size', mapa('bodySize', {
+      sm: '0.8125rem', md: '0.875rem', lg: '1rem',
+    }, '0.875rem'));
+    root.style.setProperty('--sf-line-height', mapa('lineHeight', {
+      tight: '1.25', normal: '1.5', relaxed: '1.75',
+    }, '1.5'));
+    root.style.setProperty('--sf-title-weight', String(
+      typeof identity?.titleWeight === 'number' ? identity.titleWeight : 700,
+    ));
+    root.style.setProperty('--sf-body-weight', String(
+      typeof identity?.bodyWeight === 'number' ? identity.bodyWeight : 400,
+    ));
+    root.style.setProperty('--sf-product-aspect', mapa('productImageRatio', {
+      '1:1': '1 / 1', '4:5': '4 / 5', '3:4': '3 / 4',
+    }, '1 / 1'));
+    root.style.setProperty('--sf-card-style', textoPublicadoAtivo('cardStyle') || 'bordered');
+    root.style.setProperty('--sf-button-style', textoPublicadoAtivo('buttonStyle') || 'solid');
   },
 }));

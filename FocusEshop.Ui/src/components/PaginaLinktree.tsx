@@ -11,6 +11,7 @@ import {
   type LinktreeFilial,
 } from '../types/linktree';
 import { logoFocusPorFundo } from '../utils/imageUrl';
+import { urlSegura } from '../utils/urlSegura';
 import { LinkIcon } from 'lucide-react';
 
 /**
@@ -100,7 +101,7 @@ export default function PaginaLinktree({
               ) : (
                 <a
                   key={`link-${indice}`}
-                  href={bloco.url}
+                  href={urlSegura(bloco.url) ?? '#'}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={`${LINKTREE_CLASSE_BOTAO} ${aparencia.formatoBotao === 'cheio' ? 'hover:shadow-lg' : ''}`}
@@ -115,14 +116,19 @@ export default function PaginaLinktree({
         )}
 
         <div className="mt-16 flex flex-col items-center gap-2 text-center">
-          <img
-            src={logoFocusPorFundo('/focus-eshop-logo.png', escuro ? 'escuro' : 'claro')}
-            alt="Focus"
-            className="h-5 w-5 object-contain opacity-75"
-          />
-          <p className={`text-xs uppercase tracking-widest font-semibold ${textoFraco}`}>
-            Tecnologia Focus
-          </p>
+          <a
+            href="https://focus-solutions.tech"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`inline-flex items-center gap-2 text-xs font-semibold transition-opacity hover:opacity-100 ${textoFraco}`}
+          >
+            <span>Desenvolvido por</span>
+            <img
+              src={logoFocusPorFundo('/focus-wordmark-branco.svg', escuro ? 'escuro' : 'claro')}
+              alt="Focus"
+              className="h-4 w-auto object-contain opacity-90"
+            />
+          </a>
         </div>
       </div>
     </div>

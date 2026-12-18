@@ -46,10 +46,20 @@ describe('abasStore', () => {
     expect(proxima).toBe('/teste/pagina-1');
   });
 
-  it('não fecha a única aba restante', () => {
+  it('fecha a última aba, voltando ao estado vazio (Início)', () => {
     useAbasStore.getState().abrir(aba(1));
     expect(useAbasStore.getState().fechar('/teste/pagina-1')).toBeNull();
-    expect(useAbasStore.getState().abas).toHaveLength(1);
+    expect(useAbasStore.getState().abas).toHaveLength(0);
+    expect(useAbasStore.getState().ativa).toBeNull();
+  });
+
+  it('fecharTodas fecha todas as abas abertas', () => {
+    const { abrir } = useAbasStore.getState();
+    abrir(aba(1));
+    abrir(aba(2));
+    useAbasStore.getState().fecharTodas();
+    expect(useAbasStore.getState().abas).toHaveLength(0);
+    expect(useAbasStore.getState().ativa).toBeNull();
   });
 
   it('reordena as abas', () => {

@@ -901,6 +901,19 @@ function ProdutoForm({ produto, categorias, departamentos, marcas, onClose, onSa
   onSalvo: () => void;
 }) {
   const [form, setForm] = useState({ ...produto });
+
+  // Detalhes configuráveis do produto, guardados como JSON no próprio form.
+  type DetalheProdutoForm = { titulo: string; conteudo: string; exibicao: 'chip' | 'texto' | 'aba' };
+  const detalhesForm: DetalheProdutoForm[] = (() => {
+    try {
+      const parsed = JSON.parse(form.detalhesJson ?? '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  })();
+  const setDetalhesForm = (lista: DetalheProdutoForm[]) =>
+    setForm({ ...form, detalhesJson: lista.length ? JSON.stringify(lista) : null });
   const [erro, setErro] = useState('');
   const [uploading, setUploading] = useState(false);
   const [arquivo, setArquivo] = useState<File | null>(null);
@@ -1044,6 +1057,51 @@ function ProdutoForm({ produto, categorias, departamentos, marcas, onClose, onSa
                 <label className="text-sm font-medium text-gray-700">Custo</label>
                 <input type="number" step={0.01} min={0} value={form.precoCusto ?? ''} onChange={e => { const val = e.target.value; setForm({ ...form, precoCusto: val === '' ? undefined : parseFloat(val) }); }} className="w-full border border-gray-300 rounded-lg p-2.5 outline-none focus:border-primary text-sm mt-0.5" placeholder="Base da margem nos relatórios" />
               </div>
+          </div>
+          <div className="rounded-xl border border-gray-200 p-4">
+            <div className="flex items-start justify-between gap-3 mb-2">
+              <div>
+                <p className="text-sm font-medium text-gray-700">Detalhes do produto</p>
+                <p className="text-xs text-gray-400">Categorias extras da vitrine: chip (junto ao nome), texto (no corpo) ou aba (em "Detalhes do Produto").</p>
+              </div>
+              <button type="button" onClick={() => setDetalhesForm([...detalhesForm, { titulo: '', conteudo: '', exibicao: 'aba' }])} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gray-100 text-xs font-semibold text-gray-700 hover:bg-gray-200 transition-colors shrink-0">
+                <Plus size={13} /> Adicionar
+              </button>
+            </div>
+            <div className="space-y-2">
+              {detalhesForm.length === 0 && <p className="text-xs text-gray-400 py-2">Nenhum detalhe cadastrado.</p>}
+              {detalhesForm.map((detalhe, i) => (
+                <div key={i} className="rounded-lg border border-gray-100 bg-gray-50 p-3 space-y-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input
+                      value={detalhe.titulo}
+                      onChange={e => setDetalhesForm(detalhesForm.map((d, j) => j === i ? { ...d, titulo: e.target.value } : d))}
+                      placeholder="Título (ex.: Sabor)"
+                      className="border border-gray-200 rounded-lg px-2.5 py-1.5 text-sm bg-white outline-none focus:border-primary"
+                    />
+                    <select
+                      value={detalhe.exibicao}
+                      onChange={e => setDetalhesForm(detalhesForm.map((d, j) => j === i ? { ...d, exibicao: e.target.value as DetalheProdutoForm['exibicao'] } : d))}
+                      className="border border-gray-200 rounded-lg px-2.5 py-1.5 text-sm bg-white outline-none focus:border-primary cursor-pointer"
+                    >
+                      <option value="aba">Aba em Detalhes</option>
+                      <option value="chip">Chip junto ao nome</option>
+                      <option value="texto">Texto no corpo</option>
+                    </select>
+                    <button type="button" onClick={() => setDetalhesForm(detalhesForm.filter((_, j) => j !== i))} className="justify-self-start sm:justify-self-end flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-red-600 hover:bg-red-50 transition-colors">
+                      <Trash2 size={13} /> Remover
+                    </button>
+                  </div>
+                  <textarea
+                    value={detalhe.conteudo}
+                    onChange={e => setDetalhesForm(detalhesForm.map((d, j) => j === i ? { ...d, conteudo: e.target.value } : d))}
+                    rows={3}
+                    placeholder="Conteúdo (aceita quebras de linha)"
+                    className="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-sm bg-white outline-none focus:border-primary resize-y"
+                  />
+                </div>
+              ))}
+            </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>

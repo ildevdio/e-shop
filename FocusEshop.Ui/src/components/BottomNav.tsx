@@ -1,6 +1,6 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import { useState } from 'react';
-import { Home, Package, Truck, MessageSquare, Menu, LayoutGrid } from 'lucide-react';
+import { Package, Truck, MessageSquare, Menu, LayoutGrid } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useSistemaStore } from '../store/sistemaStore';
 import { getSlug } from '../services/tenantSetup';
@@ -19,8 +19,6 @@ export default function BottomNav() {
   const hasSetor = (nome: string) => setores.some(s => normalize(s) === normalize(nome));
 
   const navItems = [];
-
-  navItems.push({ icon: Home, label: 'Início', path: '/' });
 
   if (isAdmin || hasSetor('Comercial') || hasSetor('Vendedor')) {
     // Sem WhatsApp, /comercial é bloqueada: o atalho leva direto aos pedidos.
@@ -86,19 +84,13 @@ export default function BottomNav() {
       </nav>
 
       {menuDockAberto && (
-        <>
-          <div
-            className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm transition-opacity duration-300"
-            onClick={() => setMenuDockAberto(false)}
-          />
-          <Sidebar
-            role={role}
-            setores={setores}
-            usuarioId={usuarioId}
-            variant="dock"
-            onClose={() => setMenuDockAberto(false)}
-          />
-        </>
+        <Sidebar
+          role={role}
+          setores={setores}
+          usuarioId={usuarioId}
+          variant="dock"
+          onClose={() => setMenuDockAberto(false)}
+        />
       )}
     </div>
   );

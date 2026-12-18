@@ -150,8 +150,22 @@ export default function EmpresaDetalhe() {
     }
   };
 
+  // Recarrega só a lista de empresas (para o seletor de vínculo) sem pisar
+  // nas edições em andamento do formulário.
+  const recarregarEmpresas = async () => {
+    try {
+      const resp = await fetch(`${API_URL}/Configuracoes/empresas`, { headers: headersJson() });
+      if (!resp.ok) return;
+      const lista: Empresa[] = await resp.json();
+      setEmpresas(lista);
+      setEmpresa(lista.find(e => e.id === empresaId) ?? null);
+    } catch {
+      // silencioso: mantém a lista atual
+    }
+  };
+
   useEffect(() => {
-    if (Number.isFinite(empresaId)) carregar();
+    if (slug === 'focus' && Number.isFinite(empresaId)) carregar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [empresaId]);
 
@@ -273,6 +287,22 @@ export default function EmpresaDetalhe() {
     await carregar();
     alerta(`Módulos aplicados em ${ok} de ${selecionadas.length} empresa(s).`, ok === selecionadas.length ? 'sucesso' : 'aviso');
   };
+
+  // A URL pode ser digitada por qualquer usuário logado; o perfil completo é
+  // exclusivo da plataforma da Focus (a API também recusaria os dados).
+  if (slug !== 'focus') {
+    return (
+      <div className="flex h-full items-center justify-center p-8">
+        <div className="max-w-md rounded-2xl border border-gray-100 bg-white p-8 text-center shadow-sm">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-gray-100">
+            <Building2 className="h-6 w-6 text-gray-500" />
+          </div>
+          <h2 className="text-lg font-semibold text-gray-900">Perfil de empresa</h2>
+          <p className="mt-2 text-sm text-gray-500">Disponível apenas na plataforma da Focus.</p>
+        </div>
+      </div>
+    );
+  }
 
   if (carregando) {
     return (
@@ -418,7 +448,7 @@ export default function EmpresaDetalhe() {
             empresaAtualId={empresa.id}
             valor={vinculo}
             onChange={setVinculo}
-            onRecarregar={carregar}
+            onRecarregar={recarregarEmpresas}
           />
         )}
 

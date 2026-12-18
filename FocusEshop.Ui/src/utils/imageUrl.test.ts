@@ -79,11 +79,15 @@ describe('logoFocusPorFundo', () => {
   it('troca lupa e wordmark brancos pela versao roxa em fundo claro', () => {
     expect(logoFocusPorFundo('/focus-eshop-logo.png', 'claro')).toBe('/focus-logo-roxo.png');
     expect(logoFocusPorFundo('/focuswordmark.png', 'claro')).toBe('/focuswordmark-roxo.png');
+    expect(logoFocusPorFundo('/focus-logo-branco.svg', 'claro')).toBe('/focus-logo-roxo.svg');
+    expect(logoFocusPorFundo('/focus-wordmark-branco.svg', 'claro')).toBe('/focus-wordmark-roxo.svg');
   });
 
   it('troca lupa e wordmark roxos pela versao branca em fundo escuro', () => {
     expect(logoFocusPorFundo('/focus-logo-roxo.png', 'escuro')).toBe('/focus-eshop-logo.png');
     expect(logoFocusPorFundo('/focuswordmark-roxo.png', 'escuro')).toBe('/focuswordmark.png');
+    expect(logoFocusPorFundo('/focus-logo-roxo.svg', 'escuro')).toBe('/focus-logo-branco.svg');
+    expect(logoFocusPorFundo('/focus-wordmark-roxo.svg', 'escuro')).toBe('/focus-wordmark-branco.svg');
   });
 
   it('preserva logos personalizadas de clientes sem alteracao', () => {

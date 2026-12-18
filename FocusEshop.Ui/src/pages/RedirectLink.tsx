@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useSistemaStore } from '../store/sistemaStore';
+import { urlSegura } from '../utils/urlSegura';
 
 interface Redirecionamento {
   alias: string;
@@ -40,8 +41,13 @@ export default function RedirectLink() {
       const regra = regras.find(r => (r.alias ?? '').toLowerCase().trim() === aliasLimp);
 
       if (regra && regra.tipo === 'externo' && regra.url) {
-        window.location.replace(regra.url);
-        return;
+        // Só http(s): um "javascript:" gravado na configuração executaria
+        // script na sessão de quem clicasse no link curto.
+        const destino = urlSegura(regra.url);
+        if (destino) {
+          window.location.replace(destino);
+          return;
+        }
       }
 
       const base = `/${slug}/commerce`;

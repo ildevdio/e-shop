@@ -4,6 +4,7 @@ import { useAuthStore } from '../store/authStore';
 import { ArrowLeft, Eye, EyeOff, KeyRound, Loader2, Wheat } from 'lucide-react';
 import Grainient from '../components/ui/Grainient';
 import TechGridPattern from '../components/TechGridPattern';
+import HalftonePattern from '../components/HalftonePattern';
 import { useSistemaStore, CONFIG_PADRAO } from '../store/sistemaStore';
 import { getSlug, tenantHeaders } from '../services/tenantSetup';
 import { logoFocusPorFundo } from '../utils/imageUrl';
@@ -150,7 +151,12 @@ export default function Login() {
         />
       </div>
       <div className="absolute inset-0 bg-black/25" />
-      {ehFocus && <TechGridPattern opacity={0.26} color="#5500B2" size={56} />}
+      {ehFocus && (
+        <>
+          <TechGridPattern opacity={0.26} color="#5500B2" size={56} />
+          <HalftonePattern className="inset-0" opacidade={0.14} />
+        </>
+      )}
 
       {/* ── Botão voltar para /login ── */}
       <button

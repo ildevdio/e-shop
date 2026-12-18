@@ -18,7 +18,7 @@ export interface InfoRota {
  */
 const ROTAS: Record<string, InfoRota> = {
   '/': { titulo: 'Início', icone: Home },
-  '/painel': { titulo: 'Painel', icone: BarChart3 },
+  '/dashboard': { titulo: 'Dashboard', icone: BarChart3 },
   '/empresas': { titulo: 'Empresas', icone: Building2 },
   '/empresas/nova': { titulo: 'Nova Empresa', icone: Building2 },
   '/configuracoes': { titulo: 'Configurações', icone: Settings },

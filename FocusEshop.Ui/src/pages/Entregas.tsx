@@ -5,6 +5,7 @@ import { pedidoService } from '../services/pedidoService';
 import { useAuthStore } from '../store/authStore';
 import { useSistemaStore } from '../store/sistemaStore';
 import Expedicao from './Expedicao';
+import { urlSegura } from '../utils/urlSegura';
 
 type TelaAtiva = 'lista' | 'conferir' | 'detalhes-entrega';
 type PagamentoStep = 'warning' | 'recebeu' | 'valor' | 'confirmar' | null;
@@ -398,8 +399,8 @@ export default function Entregas() {
               </button>
               <button
                 onClick={() => {
-                  const link = entregaSelecionada.rota?.linkGoogleMaps;
-                  if (link) window.open(link, '_blank');
+                  const link = urlSegura(entregaSelecionada.rota?.linkGoogleMaps);
+                  if (link) window.open(link, '_blank', 'noopener,noreferrer');
                 }}
                 className="w-full bg-white/5 border border-white/10 rounded-xl p-4 text-sm font-medium flex items-center justify-center gap-3 text-gray-300 hover:bg-white/10 transition-colors"
               >

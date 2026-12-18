@@ -47,12 +47,19 @@ function injectMeta(html: string, meta: {
   url: string;
   siteName: string;
   type?: string;
+  jsonLd?: Record<string, unknown> | null;
 }) {
   const title = meta.title || 'Focus - Sistema de Gestão';
   const description = meta.description || 'Sistema de gestão';
   const image = meta.image || '';
   const url = esc(meta.url);
   const siteName = esc(meta.siteName || title);
+
+  // JSON-LD ajuda o Google a entender que a página é uma loja, e não um site
+  // genérico. O `<` vira escape unicode para nunca fechar o <script> cedo.
+  const jsonLdTag = meta.jsonLd
+    ? `<script type="application/ld+json">${JSON.stringify(meta.jsonLd).replace(/</g, '\\u003c')}</script>\n    `
+    : '';
 
   const titleTag = `<title>${esc(title)}</title>`;
   const descriptionTags =
@@ -62,7 +69,8 @@ function injectMeta(html: string, meta: {
     `    <meta property="og:type" content="${meta.type || 'website'}" />\n` +
     `    <meta property="og:site_name" content="${siteName}" />\n` +
     (image ? `<meta property="og:image" content="${esc(image)}" />\n    ` : '') +
-    (url ? `<meta property="og:url" content="${url}" />\n    <link rel="canonical" href="${url}" />\n    ` : '');
+    (url ? `<meta property="og:url" content="${url}" />\n    <link rel="canonical" href="${url}" />\n    ` : '') +
+    jsonLdTag;
 
   // Remove quaisquer tags antigas de descrição/OG/canonical para evitar duplicação
   let out = html
@@ -173,14 +181,26 @@ export default async function handler(
           logourl?: string | null;
           tipoEmpresa?: string;
         };
-        const landing = eCommerce ? `${base}/${slug}/commerce` : `${base}/${slug}`;
+        // A raiz do tenant redireciona para a vitrine (App.tsx), então o
+        // canonical aponta direto para lá: uma URL só no índice do Google.
+        const landing = `${base}/${slug}/commerce`;
+        const image = absoluteUrl(d.logourl || '', base);
+        const nome = d.nomeEmpresa || 'Focus';
         html = injectMeta(template, {
-          title: d.nomeEmpresa || 'Focus',
+          title: nome,
           description: d.slogan || d.nomeEmpresa || 'Loja virtual',
-          image: absoluteUrl(d.logourl || '', base),
+          image,
           url: landing,
-          siteName: d.nomeEmpresa || 'Focus',
-          type: eCommerce ? 'website' : 'website',
+          siteName: nome,
+          type: 'website',
+          jsonLd: {
+            '@context': 'https://schema.org',
+            '@type': 'Store',
+            name: nome,
+            description: d.slogan || nome,
+            url: landing,
+            ...(image ? { image } : {}),
+          },
         });
       }
     } catch {

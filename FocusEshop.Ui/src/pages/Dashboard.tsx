@@ -8,7 +8,8 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import GrainPattern from '../components/GrainPattern';
-import TechGridPattern from '../components/TechGridPattern';
+import HalftoneInterativo from '../components/HalftoneInterativo';
+
 import { pedidoService } from '../services/pedidoService';
 import { logisticaService } from '../services/logisticaService';
 import { entregaService } from '../services/entregaService';
@@ -171,18 +172,14 @@ export default function Dashboard() {
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-5 p-4 sm:p-6">
       <div className="relative overflow-hidden rounded-2xl border border-border bg-primary p-6 text-primary-foreground anim-fade-in-up sm:p-7">
-        {usarEstiloGraos ? (
-          <GrainPattern opacity={0.10} color="#fafafa" className="inset-0 w-full h-full" animated />
-        ) : (
-          <TechGridPattern opacity={0.14} color="#ffffff" size={44} className="inset-0 w-full h-full" />
-        )}
+        <HalftoneInterativo className="inset-0 w-full h-full" cor="255,255,255" base={0.1} destaque={0.35} />
         <div className="absolute top-0 right-0 w-52 h-52 bg-white/[0.04] rounded-full -translate-y-1/2 translate-x-1/4" />
         <div className="relative z-10">
           <div className="flex items-center gap-2 mb-3">
             {usarEstiloGraos ? (
               <Wheat size={15} className="text-white/40" />
             ) : (
-              <img src="/focus-eshop-logo.png" alt="Focus" className="h-4 w-4 object-contain opacity-75" />
+              <img src="/focus-logo-branco.svg" alt="Focus" className="h-4 w-4 object-contain opacity-75" />
             )}
             <span className="text-[10px] font-semibold text-white/60 uppercase tracking-[0.2em]">{config.nomeEmpresa}{config.slogan ? ` — ${config.slogan}` : ''}</span>
           </div>

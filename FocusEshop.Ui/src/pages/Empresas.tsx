@@ -183,7 +183,7 @@ export default function Empresas() {
                           style={{ backgroundColor: emp.corPrincipal || '#5500b2' }}
                         >
                           {emp.slug === 'focus' ? (
-                            <img src="/focus-eshop-logo.png" alt="Focus" className="h-5 w-5 object-contain" />
+                            <img src="/focus-logo-branco.svg" alt="Focus" className="h-5 w-5 object-contain" />
                           ) : (
                             <Building2 className="h-4 w-4" />
                           )}

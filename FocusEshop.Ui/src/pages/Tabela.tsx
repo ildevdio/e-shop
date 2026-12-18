@@ -18,6 +18,7 @@ import { calcularTotais } from '../utils/totaisCarrinho';
 import { useSistemaStore, DESIGNS_ECOMMERCE, CONFIG_PADRAO } from '../store/sistemaStore';
 import { tenantHeaders } from '../services/tenantSetup';
 import { STATUS_PEDIDO_LABEL, STATUS_PEDIDO_CORES } from '../constants/statusPedido';
+import { urlSegura } from '../utils/urlSegura';
 
 const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:5050') + '/api';
 
@@ -101,6 +102,25 @@ function descricaoProduto(p: Produto): { rotulo: string; valor: string }[] {
   if (p.pesoUnidade > 0) itens.push({ rotulo: 'Peso por unidade', valor: `${p.pesoUnidade} kg` });
   if (p.categoria?.nome) itens.push({ rotulo: 'Categoria', valor: p.categoria.nome });
   return itens;
+}
+
+export interface DetalheProduto {
+  titulo: string;
+  conteudo: string;
+  exibicao: 'chip' | 'texto' | 'aba';
+}
+
+/** Lê os detalhes configuráveis do produto (JSON), tolerando dados antigos/inválidos. */
+function detalhesDoProduto(p: Produto): DetalheProduto[] {
+  try {
+    const parsed = JSON.parse(p.detalhesJson ?? '[]');
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((d: unknown): d is DetalheProduto =>
+      Boolean(d) && typeof (d as DetalheProduto).titulo === 'string' && (d as DetalheProduto).titulo.trim() !== ''
+      && ['chip', 'texto', 'aba'].includes((d as DetalheProduto).exibicao));
+  } catch {
+    return [];
+  }
 }
 
 function CardWild({ produto, qtd, onQtd, onAbrir, showMarca, isAtacado, promo }: any) {
@@ -767,6 +787,7 @@ export default function Tabela() {
   const [simulandoFrete, setSimulandoFrete] = useState(false);
   const [freteSimulado, setFreteSimulado] = useState<{ disponivel: boolean; distanciaKm?: number; valorFrete?: number; valorIdaVolta?: number; mensagem: string } | null>(null);
   const [produtoDetalhe, setProdutoDetalhe] = useState<Produto | null>(null);
+  const [abaDetalheProduto, setAbaDetalheProduto] = useState('especificacoes');
   const [qtdDetalhe, setQtdDetalhe] = useState(1);
   const [vista, setVista] = useState<'catalogo' | 'produto' | 'carrinho'>('catalogo');
   const [menuFiltros, setMenuFiltros] = useState(false);
@@ -1311,7 +1332,9 @@ const salvarCarrinhoRef = useRef<number | null>(null);
       setVista('catalogo');
       setTimeout(() => aplicarFiltroDepartamento(id || null), 60);
     } else if (b.linkTipo === 'externo' && b.linkValor) {
-      window.open(b.linkValor, '_blank', 'noopener,noreferrer');
+      // Só http(s): link de banner com "javascript:" executaria script.
+      const destino = urlSegura(b.linkValor);
+      if (destino) window.open(destino, '_blank', 'noopener,noreferrer');
     }
   };
 
@@ -2154,6 +2177,17 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                   {produtoDetalhe.vendidoAGranel && ' · A granel'}
                 </p>
 
+                {detalhesDoProduto(produtoDetalhe).filter(d => d.exibicao === 'chip').length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {detalhesDoProduto(produtoDetalhe).filter(d => d.exibicao === 'chip').map((d, i) => (
+                      <span key={i} className="inline-flex items-center gap-1.5 rounded-full border border-ecom-border bg-ecom-surface px-3 py-1 text-xs">
+                        <span className="font-semibold text-ecom-muted">{d.titulo}:</span>
+                        <span className="font-bold text-ecom-text">{d.conteudo}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
                 {produtoDetalhe.estoque <= 0 && (
                   <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 mb-6 text-sm font-bold uppercase tracking-wider">
                     <span className="h-2 w-2 rounded-full bg-red-600 shrink-0" />
@@ -2257,21 +2291,65 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                   </button>
                 )}
 
-                <div className="mt-8 border-t border-ecom-border pt-6">
-                  <p className="text-[10px] uppercase tracking-widest font-bold text-ecom-muted mb-3">Informações do produto</p>
-                  {descricaoProduto(produtoDetalhe).length > 0 ? (
-                    <dl className="divide-y divide-ecom-border border border-ecom-border rounded-2xl overflow-hidden">
-                      {descricaoProduto(produtoDetalhe).map(item => (
-                        <div key={item.rotulo} className="flex justify-between gap-4 px-4 py-2.5 bg-ecom-card text-sm">
-                          <dt className="font-semibold text-ecom-muted">{item.rotulo}</dt>
-                          <dd className="font-bold text-ecom-text text-right">{item.valor}</dd>
+                {(() => {
+                  const detalhes = detalhesDoProduto(produtoDetalhe);
+                  const textos = detalhes.filter(d => d.exibicao === 'texto');
+                  const especificacoes = descricaoProduto(produtoDetalhe);
+                  const abas = [
+                    ...detalhes.filter(d => d.exibicao === 'aba').map((d, i) => ({ id: `aba-${i}`, titulo: d.titulo, conteudo: d.conteudo })),
+                    ...(especificacoes.length > 0 ? [{ id: 'especificacoes', titulo: 'Especificações', conteudo: '' }] : []),
+                  ];
+                  if (textos.length === 0 && abas.length === 0) {
+                    return (
+                      <div className="mt-8 border-t border-ecom-border pt-6">
+                        <p className="text-[10px] uppercase tracking-widest font-bold text-ecom-muted mb-3">Informações do produto</p>
+                        <p className="text-sm text-ecom-muted italic">Sem informações adicionais disponíveis.</p>
+                      </div>
+                    );
+                  }
+                  const abaAtiva = abas.find(a => a.id === abaDetalheProduto) ?? abas[0];
+                  return (
+                    <div className="mt-8 border-t border-ecom-border pt-6">
+                      {textos.map((d, i) => (
+                        <div key={i} className="mb-4">
+                          <p className="text-[10px] uppercase tracking-widest font-bold text-ecom-muted mb-1">{d.titulo}</p>
+                          <p className="text-sm text-ecom-text whitespace-pre-line leading-relaxed">{d.conteudo}</p>
                         </div>
                       ))}
-                    </dl>
-                  ) : (
-                    <p className="text-sm text-ecom-muted italic">Sem informações adicionais disponíveis.</p>
-                  )}
-                </div>
+
+                      {abas.length > 0 && abaAtiva && (
+                        <>
+                          <h3 className="font-heading text-lg font-bold text-ecom-text mb-3">Detalhes do Produto</h3>
+                          <div className="flex gap-1 overflow-x-auto border-b border-ecom-border">
+                            {abas.map(a => (
+                              <button
+                                key={a.id}
+                                onClick={() => setAbaDetalheProduto(a.id)}
+                                className={`shrink-0 border-b-2 px-4 py-2 text-xs font-bold uppercase tracking-wide transition-colors ${abaAtiva.id === a.id ? 'border-primary text-ecom-text' : 'border-transparent text-ecom-muted hover:text-ecom-text'}`}
+                              >
+                                {a.titulo}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="pt-4 text-sm text-ecom-text">
+                            {abaAtiva.id === 'especificacoes' ? (
+                              <dl className="divide-y divide-ecom-border border border-ecom-border rounded-2xl overflow-hidden">
+                                {especificacoes.map(item => (
+                                  <div key={item.rotulo} className="flex justify-between gap-4 px-4 py-2.5 bg-ecom-card text-sm">
+                                    <dt className="font-semibold text-ecom-muted">{item.rotulo}</dt>
+                                    <dd className="font-bold text-ecom-text text-right">{item.valor}</dd>
+                                  </div>
+                                ))}
+                              </dl>
+                            ) : (
+                              <p className="whitespace-pre-line leading-relaxed">{abaAtiva.conteudo}</p>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </div>
@@ -3361,9 +3439,17 @@ const salvarCarrinhoRef = useRef<number | null>(null);
             </div>
           </div>
           <div className="border-t border-white/10">
-            <div className="max-w-7xl mx-auto px-4 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-white/40">
+            <div className="max-w-7xl mx-auto px-4 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-white/40">
               <span>© {new Date().getFullYear()} {config.nomeEmpresa}. Todos os direitos reservados.</span>
-              <span>Varejo & Atacado</span>
+              <a
+                href="https://focus-solutions.tech"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 text-white/50 transition-colors hover:text-white/80"
+              >
+                <span>Desenvolvido por</span>
+                <img src="/focus-wordmark-branco.svg" alt="Focus" className="h-3.5 w-auto object-contain opacity-90" />
+              </a>
             </div>
           </div>
         </footer>

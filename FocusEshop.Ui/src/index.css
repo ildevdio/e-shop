@@ -7,9 +7,15 @@
   --color-card: #ffffff;
   --color-card-foreground: #000000;
 
-  /* Identidade Focus V3: Roxo Focus #5500B2, Preto Absoluto #000000, Branco Puro #FFFFFF. */
+  /* Identidade Focus V4: Roxo Focus #5500B2, Preto #000000, Branco #FFFFFF. */
   --color-primary: #5500b2;
   --color-primary-foreground: #ffffff;
+
+  /* Paleta de apoio V4 - só fundos e interface, nunca no logo. */
+  --color-brand-deep: #23024f;
+  --color-brand-lavanda: #f2eef9;
+  --color-brand-violeta: #9f88f0;
+  --color-brand-borda: #cccccc;
 
   --color-secondary: #f5f5f7;
   --color-secondary-foreground: #000000;
@@ -56,6 +62,30 @@
   --font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
   --font-heading: 'Playfair Display', Georgia, 'Times New Roman', serif;
   --font-body: 'Montserrat', 'Segoe UI', system-ui, sans-serif;
+
+  /* Ajustes finos publicados no editor de loja. Valores neutros até o tema ser aplicado. */
+  --sf-radius: 10px;
+  --sf-shadow: 0 2px 14px rgba(0, 0, 0, 0.06);
+  --sf-spacing: 2.5rem;
+  --sf-content-width: 1280px;
+  --sf-title-size: 1.25rem;
+  --sf-body-size: 0.875rem;
+  --sf-line-height: 1.5;
+  --sf-title-weight: 700;
+  --sf-body-weight: 400;
+  --sf-product-aspect: 1 / 1;
+  --sf-card-style: bordered;
+  --sf-button-style: solid;
+}
+
+/* Vitrine pública: ajustes publicados no editor. Os padrões repetem o tamanho
+   anterior, então lojas sem personalização continuam exatamente como antes. */
+.sf-storefront .max-w-7xl {
+  max-width: var(--sf-content-width);
+}
+
+.sf-storefront .aspect-square {
+  aspect-ratio: var(--sf-product-aspect);
 }
 
 * {
@@ -101,6 +131,12 @@ body {
   to { opacity: 1; transform: scale(1); }
 }
 
+/* Menu da dock mobile: entra deslizando de baixo para cima. */
+@keyframes slide-in-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
 .grain-animate {
   animation: grain-breathe 8s ease-in-out infinite;
 }
@@ -109,6 +145,7 @@ body {
 .anim-fade-in { animation: fade-in 0.4s ease-out both; }
 .anim-slide-in-left { animation: slide-in-left 0.4s ease-out both; }
 .anim-scale-in { animation: scale-in 0.35s ease-out both; }
+.anim-slide-in-up { animation: slide-in-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
 .anim-delay-1 { animation-delay: 0.05s; }
 .anim-delay-2 { animation-delay: 0.1s; }
@@ -182,4 +219,55 @@ body {
 ::selection {
   background: rgba(85, 0, 178, 0.16);
   color: #000000;
+}
+
+/* ✦ Halftone interativo e bolhas flutuantes (identidade Focus V4) ✦ */
+
+@keyframes halftone-deriva {
+  0%, 100% { background-position: 0 0; }
+  50% { background-position: 10px 14px; }
+}
+.halftone-deriva {
+  animation: halftone-deriva 16s ease-in-out infinite;
+}
+
+@keyframes flutuar {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+.bolha-flutuante {
+  animation: flutuar 5.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .halftone-deriva,
+  .bolha-flutuante,
+  .anim-slide-in-up {
+    animation: none;
+  }
+}
+
+/* ✦ Hover 3D dos botões ✦ */
+
+/* Leve inclinação em perspectiva + elevação ao passar o mouse; o clique
+   "afunda" o botão. Só botões habilitados, para não fingir ação em
+   desabilitados. */
+button:not(:disabled) {
+  transition: transform 180ms ease, box-shadow 180ms ease,
+    background-color 180ms ease, border-color 180ms ease, color 180ms ease, opacity 180ms ease;
+}
+button:not(:disabled):hover {
+  transform: perspective(600px) translateY(-2px) rotateX(4deg) scale(1.02);
+  box-shadow: 0 10px 20px -8px rgba(0, 0, 0, 0.28);
+}
+button:not(:disabled):active {
+  transform: perspective(600px) translateY(0) rotateX(0deg) scale(0.98);
+  box-shadow: 0 3px 8px -4px rgba(0, 0, 0, 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled):hover,
+  button:not(:disabled):active {
+    transform: none;
+  }
 }

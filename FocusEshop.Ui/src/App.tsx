@@ -1,5 +1,7 @@
-import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
+import { ShieldAlert } from 'lucide-react';
+import { tokenExpirado, empresaSessao } from './services/sessao';
 import Layout from './components/Layout';
 import LayoutPublico from './components/LayoutPublico';
 import WakeUpBanner from './components/WakeUpBanner';
@@ -12,6 +14,7 @@ import Empresas from './pages/Empresas';
 import EmpresaDetalhe from './pages/EmpresaDetalhe';
 import NovaEmpresa from './pages/NovaEmpresa';
 import Configuracoes from './pages/Configuracoes';
+import PersonalizarLoja from './pages/PersonalizarLoja';
 import Chat from './pages/Chat';
 import Empresa from './pages/Empresa';
 import EmpresaAvisos from './pages/EmpresaAvisos';
@@ -37,18 +40,69 @@ import Financeiro from './pages/Financeiro';
 import Links from './pages/Links';
 import RedirectLink from './pages/RedirectLink';
 import { useAuthStore } from './store/authStore';
+import { useAbasStore } from './store/abasStore';
 import { useSistemaStore, CONFIG_PADRAO } from './store/sistemaStore';
 import { isShopDomain } from './services/tenantSetup';
 import { midiaUrl } from './utils/imageUrl';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const token = useAuthStore((state) => state.token);
+  const empresas = useAuthStore((state) => state.empresas);
   const { slug } = useParams();
-  if (!token) {
+  const location = useLocation();
+  // Token vencido = sessão encerrada, mesmo ainda estando no localStorage.
+  if (token && tokenExpirado(token)) {
+    useAuthStore.getState().logout();
+  }
+  if (!token || tokenExpirado(token)) {
+    // O link da empresa é a porta da vitrine: sem sessão, a raiz do tenant
+    // abre a loja pública em vez do login. A equipe continua entrando por
+    // /:slug/login. `focus` não tem vitrine, então segue o fluxo antigo.
+    const raizDoTenant = slug && slug !== 'focus'
+      && (location.pathname === `/${slug}` || location.pathname === `/${slug}/`);
+    if (slug && raizDoTenant) return <Navigate to={`/${slug}/commerce`} replace />;
     if (isShopDomain()) return <Navigate to="/login" replace />;
-    return <Navigate to={`/${slug ?? ''}/login`} replace />;
+    const destino = slug ?? empresaSessao();
+    return <Navigate to={destino ? `/${destino}/login` : '/login'} replace />;
+  }
+  // Sessão não navega para outro tenant trocando a URL. A API já recusaria as
+  // chamadas (403), mas a tela carregaria o tema/configuração alheia antes -
+  // bloqueia antes de renderizar o Layout. Lista vazia (sessão antiga) deixa
+  // a API decidir, para não trancar ninguém para fora.
+  if (slug && empresas.length > 0 && !empresas.some((e) => e.slug === slug)) {
+    return <SemAcesso slugPedido={slug} />;
   }
   return <>{children}</>;
+}
+
+/** Tela de aviso para URL de empresa à qual o usuário não tem vínculo. */
+function SemAcesso({ slugPedido }: { slugPedido: string }) {
+  const empresas = useAuthStore((state) => state.empresas);
+  const propria = empresas[0]?.slug;
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background p-6">
+      <div className="w-full max-w-md rounded-3xl border border-border bg-card p-8 text-center shadow-sm">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <ShieldAlert size={24} />
+        </div>
+        <h1 className="mt-4 font-heading text-xl font-bold text-foreground">Sem acesso a esta empresa</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Sua conta não tem vínculo com <span className="font-semibold text-foreground">{slugPedido}</span>.
+          Entre com um usuário dessa empresa ou volte para a sua.
+        </p>
+        <div className="mt-6 flex flex-col gap-2">
+          {propria && (
+            <a href={`/${propria}`} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90">
+              Ir para {propria}
+            </a>
+          )}
+          <a href="/login" className="rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted">
+            Escolher outra empresa
+          </a>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function TenantLoginRoute() {
@@ -59,14 +113,32 @@ function TenantLoginRoute() {
 
 function HomeRoute() {
   const { slug } = useParams();
+  const token = useAuthStore((state) => state.token);
   if (isShopDomain()) return <Navigate to="/login" replace />;
+  // Sem sessão de usuário válida, volta para o login da empresa lembrada
+  // (sessão de empresa dura 3 dias).
+  if (!slug && (!token || tokenExpirado(token))) {
+    const lembrada = empresaSessao();
+    if (lembrada) return <Navigate to={`/${lembrada}/login`} replace />;
+  }
   return <Navigate to={slug ? `/${slug}` : '/focus-eshop'} replace />;
 }
 
 function IndexRoute() {
   const { slug } = useParams();
+  const abas = useAbasStore(state => state.abas);
+  const ativa = useAbasStore(state => state.ativa);
   if (slug === 'focus') return <Navigate to={`/focus/empresas`} replace />;
+  // Início só aparece quando não há nenhuma aba: com abas abertas, volta
+  // para a aba ativa.
+  if (abas.length > 0 && ativa) return <Navigate to={ativa} replace />;
   return <Inicio />;
+}
+
+/** Rota antiga do Painel, agora Dashboard. */
+function PainelRedirect() {
+  const { slug } = useParams();
+  return <Navigate to={`/${slug ?? ''}/dashboard`} replace />;
 }
 
 function CommerceRoute({ children }: { children: React.ReactNode }) {
@@ -113,13 +185,17 @@ function App() {
 
   useEffect(() => {
     const url = logoUrl || CONFIG_PADRAO.logoUrl;
-    const usaLogoPadraoFocus = !url || url === '/focus-eshop-logo.png' || url === '/focus-logo-roxo.png';
+    const usaLogoPadraoFocus = !url
+      || url === '/focus-eshop-logo.png'
+      || url === '/focus-logo-roxo.png'
+      || url === '/focus-logo-roxo.svg'
+      || url === '/focus-logo-branco.svg';
     const hrefIcone = usaLogoPadraoFocus ? '/favicon.svg' : midiaUrl(url);
     const link = document.querySelector<HTMLLinkElement>("link[rel='icon']");
     if (link && hrefIcone) link.href = hrefIcone;
 
-    // Para og:image (compartilhamento), a versão roxa da lupa garante contraste em cards claros.
-    const hrefOg = usaLogoPadraoFocus ? '/focus-logo-roxo.png' : midiaUrl(url);
+    // Para og:image (compartilhamento), a versão roxa garante contraste em cards claros.
+    const hrefOg = usaLogoPadraoFocus ? '/focus-logo-roxo.svg' : midiaUrl(url);
     if (hrefOg) {
       const absoluto = /^https?:\/\//i.test(hrefOg) ? hrefOg : new URL(hrefOg, window.location.origin).href;
       setMeta('meta[property="og:image"]', absoluto);
@@ -139,11 +215,13 @@ function App() {
         
         <Route path="/:slug" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
           <Route index element={<IndexRoute />} />
-          <Route path="painel" element={<Dashboard />} />
+          <Route path="dashboard" element={<Dashboard />} />
+          <Route path="painel" element={<PainelRedirect />} />
         <Route path="empresas" element={<Empresas />} />
           <Route path="empresas/nova" element={<NovaEmpresa />} />
         <Route path="empresas/:id" element={<EmpresaDetalhe />} />
           <Route path="configuracoes" element={<Configuracoes />} />
+          <Route path="personalizar-loja" element={<PersonalizarLoja />} />
           <Route path="chat" element={<Chat />} />
 
           <Route path="empresa" element={<Empresa />} />
@@ -177,7 +255,7 @@ function App() {
         </Route>
 
         <Route path="/:slug/commerce" element={<CommerceRoute><LayoutPublico /></CommerceRoute>}>
-          <Route index element={<Tabela />} />
+          <Route index element={<div className="sf-storefront"><Tabela /></div>} />
         </Route>
         
         <Route path="/:slug/links" element={<CommerceRoute><Links /></CommerceRoute>} />

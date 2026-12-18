@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { getSlug } from '../services/tenantSetup';
-import { alerta } from './alertaStore';
+import { toast } from './alertaStore';
 
 export interface Aba {
   /** Caminho completo da rota (com o slug do tenant). */
@@ -20,9 +20,22 @@ function carregarInicial(): { abas: Aba[]; ativa: string | null } {
     if (!raw) return { abas: [], ativa: null };
     const dados = JSON.parse(raw);
     if (!Array.isArray(dados?.abas)) return { abas: [], ativa: null };
-    const abas = dados.abas.filter((a: unknown): a is Aba =>
-      Boolean(a) && typeof (a as Aba).path === 'string' && typeof (a as Aba).titulo === 'string');
-    const ativa = abas.some((a: Aba) => a.path === dados.ativa) ? (dados.ativa as string) : (abas[0]?.path ?? null);
+
+    // Início não é aba: descarta abas antigas da página inicial e migra a
+    // antiga rota /painel, renomeada para /dashboard.
+    const slug = getSlug();
+    const home = slug ? `/${slug}` : '/';
+    const migrar = (path: string) => path.replace(/\/painel$/, '/dashboard');
+    const abas = dados.abas
+      .filter((a: unknown): a is Aba =>
+        Boolean(a) && typeof (a as Aba).path === 'string' && typeof (a as Aba).titulo === 'string')
+      .filter((a: Aba) => a.path !== home && a.path !== '/')
+      .map((a: Aba) => a.path.endsWith('/painel')
+        ? { ...a, path: migrar(a.path), titulo: 'Dashboard' }
+        : a);
+
+    const ativaSalva = typeof dados.ativa === 'string' ? migrar(dados.ativa) : dados.ativa;
+    const ativa = abas.some((a: Aba) => a.path === ativaSalva) ? (ativaSalva as string) : (abas[0]?.path ?? null);
     return { abas, ativa };
   } catch {
     return { abas: [], ativa: null };
@@ -46,6 +59,11 @@ interface AbasState {
   ativar: (path: string) => void;
   /** Fecha e, se era a ativa, devolve o caminho da próxima aba. */
   fechar: (path: string) => string | null;
+  /**
+   * Fecha todas as abas e apaga o que estava salvo no navegador. Usado ao
+   * sair da empresa (logout ou troca) e ao clicar na logo, que volta ao Início.
+   */
+  fecharTodas: () => void;
   reordenar: (de: number, para: number) => void;
 }
 
@@ -70,7 +88,7 @@ export const useAbasStore = create<AbasState>((set, get) => ({
       // pareceria perda de trabalho.
       const antiga = novas.find(a => a.path !== aba.path && a.path !== ativa) ?? novas[0];
       novas = novas.filter(a => a.path !== antiga.path);
-      alerta(`Limite de ${MAX_ABAS} abas atingido. A aba "${antiga.titulo}" foi fechada para abrir "${aba.titulo}".`, 'aviso');
+      toast(`Limite de ${MAX_ABAS} abas. "${antiga.titulo}" foi fechada para abrir "${aba.titulo}".`);
     }
 
     set({ abas: novas, ativa: aba.path });
@@ -86,8 +104,9 @@ export const useAbasStore = create<AbasState>((set, get) => ({
     const { abas, ativa } = get();
     const indice = abas.findIndex(a => a.path === path);
     if (indice < 0) return null;
-    if (abas.length === 1) return null; // a última aba não fecha
 
+    // A última aba também fecha: sem abas, o Início volta a ser a página
+    // padrão (quem decide navegar para ele é quem chama fechar).
     const novas = abas.filter(a => a.path !== path);
     let proxima = ativa;
     if (ativa === path) {
@@ -96,6 +115,23 @@ export const useAbasStore = create<AbasState>((set, get) => ({
     set({ abas: novas, ativa: proxima });
     persistir(novas, proxima);
     return ativa === path ? proxima : null;
+  },
+
+  fecharTodas: () => {
+    set({ abas: [], ativa: null });
+    try {
+      if (typeof window === 'undefined') return;
+      // Apaga o estado de todas as empresas, não só o da atual: ao trocar de
+      // empresa as abas antigas não devem reaparecer quando ela for reaberta.
+      const chaves: string[] = [];
+      for (let i = 0; i < window.sessionStorage.length; i++) {
+        const chave = window.sessionStorage.key(i);
+        if (chave?.startsWith('abas_')) chaves.push(chave);
+      }
+      chaves.forEach(chave => window.sessionStorage.removeItem(chave));
+    } catch {
+      // armazenamento indisponível - as abas vivem só na memória
+    }
   },
 
   reordenar: (de, para) => {

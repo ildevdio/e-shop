@@ -73,6 +73,18 @@ export interface VendasPorPagamento {
   ticketMedio: number;
 }
 
+export interface Dre {
+  totalPedidos: number;
+  receitaBruta: number;
+  descontos: number;
+  acrescimos: number;
+  frete: number;
+  receitaLiquida: number;
+  cmv: number;
+  lucroBruto: number;
+  margemPercentual: number;
+}
+
 export const relatorioService = {
   // Erros de API sobem para a página: mostrar lista vazia no lugar de um erro
   // faria a tela mentir ("Nenhum dado encontrado" quando na verdade a consulta falhou).
@@ -104,5 +116,10 @@ export const relatorioService = {
   getVendasPorPagamento: async (params: { dataInicio?: string; dataFim?: string }): Promise<VendasPorPagamento[]> => {
     const response = await axios.get(`${API_URL}/vendas-por-pagamento`, { params });
     return response.data?.dados ?? [];
+  },
+
+  getDre: async (params: { dataInicio?: string; dataFim?: string }): Promise<Dre> => {
+    const response = await axios.get(`${API_URL}/dre`, { params });
+    return response.data;
   },
 };

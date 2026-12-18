@@ -1,11 +1,74 @@
-import { useState, useEffect } from 'react';
-import { BarChart3, TrendingUp, Users, ShoppingBag, Package, ArrowLeft, Loader2, Calendar, Download, FileText, FileSpreadsheet, CreditCard } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import {
+  BarChart3, TrendingUp, TrendingDown, Package, ArrowLeft, Loader2,
+  Calendar, Download, FileText, FileSpreadsheet, CreditCard, Info,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getSlug } from '../services/tenantSetup';
-import { relatorioService, type VendasPeriodo, type TopProduto, type ClienteTop, type DesempenhoVendedor, type EstoqueMargem, type VendasPorPagamento } from '../services/relatorioService';
+import {
+  relatorioService, type VendasPeriodo, type TopProduto, type ClienteTop, type DesempenhoVendedor,
+  type EstoqueMargem, type VendasPorPagamento, type Dre,
+} from '../services/relatorioService';
 import { exportPdf, exportXlsx, type ExportSection, type ExportSheet } from '../utils/exportRelatorio';
+import TabelaRelatorio, { type ColunaRelatorio } from '../components/TabelaRelatorio';
+import { GraficoLinha, GraficoRosca } from '../components/GraficosRelatorio';
+import { alerta } from '../store/alertaStore';
 
-type TabId = 'vendas' | 'produtos' | 'clientes' | 'vendedores' | 'estoque' | 'pagamentos';
+/** Tipos de dado que as telas consomem (uma consulta por fonte, com cache). */
+type Fonte = 'vendas' | 'produtos' | 'clientes' | 'vendedores' | 'estoque' | 'pagamentos' | 'dre';
+type RelatorioId =
+  | 'vendas-periodo' | 'meios-pagamento' | 'vendedores' | 'clientes'
+  | 'produtos-top' | 'abc' | 'estoque-data'
+  | 'dre' | 'apuracao';
+type Agrupamento = 'diario' | 'semanal' | 'mensal';
+
+interface CategoriaRelatorios {
+  id: string;
+  label: string;
+  icon: typeof BarChart3;
+  relatorios: { id: RelatorioId; label: string; descricao: string }[];
+}
+
+const CATEGORIAS: CategoriaRelatorios[] = [
+  {
+    id: 'vendas', label: 'Vendas', icon: BarChart3,
+    relatorios: [
+      { id: 'vendas-periodo', label: 'Vendas por período', descricao: 'Faturamento, pedidos e ticket médio no intervalo.' },
+      { id: 'meios-pagamento', label: 'Meios de pagamento', descricao: 'Participação de cada forma de pagamento.' },
+      { id: 'vendedores', label: 'Desempenho por vendedor', descricao: 'Pedidos, clientes e ticket por vendedor.' },
+      { id: 'clientes', label: 'Clientes que mais compram', descricao: 'Ranking por faturamento e ticket médio.' },
+    ],
+  },
+  {
+    id: 'produtos', label: 'Produtos e estoque', icon: Package,
+    relatorios: [
+      { id: 'produtos-top', label: 'Produtos mais vendidos', descricao: 'Quantidade e valor por produto no período.' },
+      { id: 'abc', label: 'Movimento ABC', descricao: 'Curva ABC de faturamento: A até 80%, B até 95%, C o resto.' },
+      { id: 'estoque-data', label: 'Estoque na data', descricao: 'Posição estimada no início do período e cobertura em dias.' },
+    ],
+  },
+  {
+    id: 'financeiro', label: 'Financeiro', icon: CreditCard,
+    relatorios: [
+      { id: 'dre', label: 'DRE', descricao: 'Receita, descontos, frete, CMV e lucro bruto.' },
+      { id: 'apuracao', label: 'Apuração geral', descricao: 'Resumo consolidado do período com DRE e pagamentos.' },
+    ],
+  },
+];
+
+const FONTES_DO_RELATORIO: Record<RelatorioId, Fonte[]> = {
+  'vendas-periodo': ['vendas'],
+  'meios-pagamento': ['pagamentos'],
+  'vendedores': ['vendedores'],
+  'clientes': ['clientes'],
+  'produtos-top': ['produtos'],
+  'abc': ['estoque'],
+  'estoque-data': ['estoque'],
+  'dre': ['dre'],
+  'apuracao': ['vendas', 'pagamentos', 'dre'],
+};
+
+const CHAVE_FILTROS = 'relatorios_filtros_' + (getSlug() || 'default');
 
 function formatPreco(v: number) {
   return `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
@@ -21,39 +84,137 @@ function inicioMes() {
   return formatDataInput(d);
 }
 
+function periodoAnterior(dataInicio: string, dataFim: string): { dataInicio: string; dataFim: string } {
+  const ini = new Date(`${dataInicio}T00:00:00`);
+  const fim = new Date(`${dataFim}T00:00:00`);
+  const dias = Math.max(1, Math.round((fim.getTime() - ini.getTime()) / 86400000) + 1);
+  const fimAnterior = new Date(ini.getTime() - 86400000);
+  const iniAnterior = new Date(fimAnterior.getTime() - (dias - 1) * 86400000);
+  return { dataInicio: formatDataInput(iniAnterior), dataFim: formatDataInput(fimAnterior) };
+}
+
+function diasEntre(dataInicio: string, dataFim: string): number {
+  const ini = new Date(`${dataInicio}T00:00:00`);
+  const fim = new Date(`${dataFim}T00:00:00`);
+  return Math.max(1, Math.round((fim.getTime() - ini.getTime()) / 86400000) + 1);
+}
+
+function lerFiltros(): { relatorio: RelatorioId; dataInicio: string; dataFim: string; agrupamento: Agrupamento } {
+  const padrao = { relatorio: 'vendas-periodo' as RelatorioId, dataInicio: inicioMes(), dataFim: formatDataInput(new Date()), agrupamento: 'diario' as Agrupamento };
+  try {
+    const raw = sessionStorage.getItem(CHAVE_FILTROS);
+    if (!raw) return padrao;
+    const dados = JSON.parse(raw);
+    const ids = CATEGORIAS.flatMap(c => c.relatorios.map(r => r.id));
+    return {
+      relatorio: ids.includes(dados?.relatorio) ? dados.relatorio : padrao.relatorio,
+      dataInicio: typeof dados?.dataInicio === 'string' ? dados.dataInicio : padrao.dataInicio,
+      dataFim: typeof dados?.dataFim === 'string' ? dados.dataFim : padrao.dataFim,
+      agrupamento: ['diario', 'semanal', 'mensal'].includes(dados?.agrupamento) ? dados.agrupamento : padrao.agrupamento,
+    };
+  } catch {
+    return padrao;
+  }
+}
+
+function Variacao({ atual, anterior }: { atual: number; anterior: number }) {
+  if (!anterior || anterior <= 0) return null;
+  const pct = ((atual - anterior) / anterior) * 100;
+  const subiu = pct >= 0;
+  return (
+    <span className={`mt-1 inline-flex items-center gap-0.5 text-[11px] font-semibold ${subiu ? 'text-emerald-600' : 'text-red-600'}`}>
+      {subiu ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
+      {Math.abs(pct).toFixed(0)}% vs anterior
+    </span>
+  );
+}
+
+interface KpiAba {
+  label: string;
+  valor: string;
+  cor: string;
+  variacao?: { atual: number; anterior: number };
+}
+
+const colunaPosicao = <T,>(): ColunaRelatorio<T> => ({
+  chave: 'pos', rotulo: '#', valor: () => '', semOrdenacao: true,
+  render: (_item, i) => <span className="text-gray-400">{i + 1}</span>,
+});
+
 export default function Relatorios() {
-  const [tab, setTab] = useState<TabId>('vendas');
-  const [dataInicio, setDataInicio] = useState(inicioMes);
-  const [dataFim, setDataFim] = useState(formatDataInput(new Date()));
+  const [filtrosIniciais] = useState(lerFiltros);
+  const [relatorio, setRelatorio] = useState<RelatorioId>(filtrosIniciais.relatorio);
+  const [dataInicio, setDataInicio] = useState(filtrosIniciais.dataInicio);
+  const [dataFim, setDataFim] = useState(filtrosIniciais.dataFim);
+  const [agrupamento, setAgrupamento] = useState<Agrupamento>(filtrosIniciais.agrupamento);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState('');
 
   const [vendas, setVendas] = useState<VendasPeriodo | null>(null);
+  const [vendasAnterior, setVendasAnterior] = useState<VendasPeriodo | null>(null);
   const [topProdutos, setTopProdutos] = useState<TopProduto[]>([]);
   const [clientesTop, setClientesTop] = useState<ClienteTop[]>([]);
   const [vendedores, setVendedores] = useState<DesempenhoVendedor[]>([]);
   const [estoque, setEstoque] = useState<EstoqueMargem[]>([]);
   const [vendasPorPagamento, setVendasPorPagamento] = useState<VendasPorPagamento[]>([]);
+  const [dre, setDre] = useState<Dre | null>(null);
+
+  const cache = useRef(new Map<string, unknown>());
+  const montado = useRef(false);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(CHAVE_FILTROS, JSON.stringify({ relatorio, dataInicio, dataFim, agrupamento }));
+    } catch { /* armazenamento indisponível */ }
+  }, [relatorio, dataInicio, dataFim, agrupamento]);
+
+  const chaveFonte = (f: Fonte) => `${f}|${dataInicio}|${dataFim}|${agrupamento}`;
+
+  const buscarFonte = async (f: Fonte): Promise<unknown> => {
+    const params = { dataInicio, dataFim };
+    switch (f) {
+      case 'vendas': return relatorioService.getVendasPeriodo({ ...params, agrupamento });
+      case 'produtos': return relatorioService.getTopProdutos({ ...params, limite: 20 });
+      case 'clientes': return relatorioService.getClientesTop({ ...params, limite: 20 });
+      case 'vendedores': return relatorioService.getDesempenhoVendedor(params);
+      case 'estoque': return relatorioService.getEstoqueMargem({ ...params, limite: 500 });
+      case 'pagamentos': return relatorioService.getVendasPorPagamento(params);
+      case 'dre': return relatorioService.getDre(params);
+    }
+  };
+
+  const aplicarFonte = (f: Fonte, dados: unknown) => {
+    if (f === 'vendas') setVendas(dados as VendasPeriodo);
+    else if (f === 'produtos') setTopProdutos(dados as TopProduto[]);
+    else if (f === 'clientes') setClientesTop(dados as ClienteTop[]);
+    else if (f === 'vendedores') setVendedores(dados as DesempenhoVendedor[]);
+    else if (f === 'estoque') setEstoque(dados as EstoqueMargem[]);
+    else if (f === 'pagamentos') setVendasPorPagamento(dados as VendasPorPagamento[]);
+    else if (f === 'dre') setDre(dados as Dre);
+  };
+
+  const carregarFonte = async (f: Fonte) => {
+    const chave = chaveFonte(f);
+    if (cache.current.has(chave)) {
+      aplicarFonte(f, cache.current.get(chave));
+      return;
+    }
+    const dados = await buscarFonte(f);
+    cache.current.set(chave, dados);
+    aplicarFonte(f, dados);
+  };
 
   const carregar = async () => {
     setCarregando(true);
     setErro('');
-    const params = { dataInicio, dataFim };
     try {
-      const [v, p, c, ve, es, vp] = await Promise.all([
-        relatorioService.getVendasPeriodo({ ...params, agrupamento: 'diario' }),
-        relatorioService.getTopProdutos({ ...params, limite: 20 }),
-        relatorioService.getClientesTop({ ...params, limite: 20 }),
-        relatorioService.getDesempenhoVendedor(params),
-        relatorioService.getEstoqueMargem({ ...params, limite: 30 }),
-        relatorioService.getVendasPorPagamento(params),
-      ]);
-      setVendas(v);
-      setTopProdutos(p);
-      setClientesTop(c);
-      setVendedores(ve);
-      setEstoque(es);
-      setVendasPorPagamento(vp);
+      const fontes = FONTES_DO_RELATORIO[relatorio];
+      fontes.forEach(f => cache.current.delete(chaveFonte(f)));
+      await Promise.all(fontes.map(carregarFonte));
+      if (fontes.includes('vendas')) {
+        const anterior = periodoAnterior(dataInicio, dataFim);
+        setVendasAnterior(await relatorioService.getVendasPeriodo({ ...anterior, agrupamento }));
+      }
     } catch {
       setErro('Não foi possível carregar os relatórios. Verifique a conexão e tente novamente.');
     } finally {
@@ -63,106 +224,329 @@ export default function Relatorios() {
 
   useEffect(() => { carregar(); }, []);
 
-  const secaoVendas = (): ExportSection => {
-    const dados = vendas?.dados ?? [];
-    return {
-      title: `Vendas por Período (${dataInicio} a ${dataFim})`,
-      headers: ['Período', 'Pedidos', 'Faturamento'],
-      rows: dados.map(d => [d.periodo, d.totalPedidos, formatPreco(d.valorFinal)]),
-      summary: [
-        { label: 'Total de Pedidos', value: String(vendas?.totalPedidos ?? 0) },
-        { label: 'Faturamento', value: formatPreco(vendas?.valorTotalGeral ?? 0) },
-        { label: 'Ticket Médio', value: formatPreco(vendas?.ticketMedioGeral ?? 0) },
-      ],
-    };
+  // Troca de relatório: busca sob demanda (o cache evita repetir).
+  useEffect(() => {
+    if (!montado.current) { montado.current = true; return; }
+    setCarregando(true);
+    setErro('');
+    Promise.all(FONTES_DO_RELATORIO[relatorio].map(carregarFonte))
+      .catch(() => setErro('Não foi possível carregar este relatório. Tente novamente.'))
+      .finally(() => setCarregando(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [relatorio]);
+
+  const aplicarAtalho = (dias: number | 'mes') => {
+    const hoje = new Date();
+    if (dias === 'mes') {
+      setDataInicio(inicioMes());
+      setDataFim(formatDataInput(hoje));
+      return;
+    }
+    const inicio = new Date(hoje);
+    inicio.setDate(hoje.getDate() - dias);
+    setDataInicio(formatDataInput(inicio));
+    setDataFim(formatDataInput(hoje));
   };
 
-  const secaoProdutos = (): ExportSection => ({
-    title: `Produtos Mais Vendidos (${dataInicio} a ${dataFim})`,
-    headers: ['#', 'Produto', 'Qtd Vendida', 'Valor Total', 'Pedidos', '% do Total'],
-    rows: topProdutos.map((p, i) => [i + 1, p.produtoNome, p.quantidadeVendida, formatPreco(p.valorTotal), p.numPedidos, `${p.percentual}%`]),
+  const diasPeriodo = diasEntre(dataInicio, dataFim);
+
+  // ---------- Derivados ----------
+
+  /** Curva ABC sobre a receita de todos os produtos carregados. */
+  const curvaAbc = (() => {
+    const total = estoque.reduce((s, e) => s + e.receitaTotal, 0);
+    let acumulado = 0;
+    return [...estoque]
+      .sort((a, b) => b.receitaTotal - a.receitaTotal)
+      .map(e => {
+        acumulado += e.receitaTotal;
+        const acumuladoPct = total > 0 ? (acumulado / total) * 100 : 0;
+        return { ...e, acumuladoPct, classe: acumuladoPct <= 80 ? 'A' : acumuladoPct <= 95 ? 'B' : 'C' };
+      });
+  })();
+
+  /** Posição de estoque estimada: o sistema não guarda histórico de movimentação. */
+  const estoqueNaData = estoque.map(e => {
+    const inicio = e.estoqueAtual + e.quantidadeVendida;
+    const consumoDia = e.quantidadeVendida / diasPeriodo;
+    const cobertura = consumoDia > 0 ? Math.round(e.estoqueAtual / consumoDia) : null;
+    return { ...e, estoqueInicio: inicio, cobertura };
   });
 
-  const secaoClientes = (): ExportSection => ({
-    title: `Clientes que Mais Compram (${dataInicio} a ${dataFim})`,
-    headers: ['#', 'Cliente', 'CPF/CNPJ', 'Pedidos', 'Faturamento', 'Ticket Médio'],
-    rows: clientesTop.map((c, i) => [i + 1, c.clienteNome, c.cpfCnpj, c.totalPedidos, formatPreco(c.valorTotal), formatPreco(c.ticketMedio)]),
-  });
+  // ---------- Exportação ----------
 
-  const secaoVendedores = (): ExportSection => ({
-    title: `Desempenho por Vendedor (${dataInicio} a ${dataFim})`,
-    headers: ['#', 'Vendedor', 'Pedidos', 'Clientes', 'Faturamento', 'Ticket Médio'],
-    rows: vendedores.map((v, i) => [i + 1, v.vendedorNome, v.totalPedidos, v.numClientes, formatPreco(v.valorTotal), formatPreco(v.ticketMedio)]),
-  });
-
-  const secaoEstoque = (): ExportSection => ({
-    title: `Estoque e Giro de Produtos`,
-    headers: ['Produto', 'Estoque', 'Vendido', 'Receita', 'Preço Varejo', 'Custo', 'Margem', 'Margem %', 'Giro'],
-    rows: estoque.map(e => [e.produtoNome, e.estoqueAtual, e.quantidadeVendida, formatPreco(e.receitaTotal), formatPreco(e.precoVarejo), formatPreco(e.precoCusto ?? 0), formatPreco(e.margemValor ?? 0), `${e.margemPercentual ?? 0}%`, `${e.giroEstoque}x`]),
-  });
-
-  const secaoPagamentos = (): ExportSection => ({
-    title: `Vendas por Meio de Pagamento (${dataInicio} a ${dataFim})`,
-    headers: ['#', 'Meio de Pagamento', 'Pedidos', 'Valor Total', '% do Total', 'Ticket Médio'],
-    rows: vendasPorPagamento.map((p, i) => [i + 1, p.meioPagamento, p.totalPedidos, formatPreco(p.valorTotal), `${p.percentual}%`, formatPreco(p.ticketMedio)]),
+  const secaoVendas = (v: VendasPeriodo | null): ExportSection => ({
+    title: `Vendas por Período (${dataInicio} a ${dataFim})`,
+    headers: ['Período', 'Pedidos', 'Faturamento', 'Ticket Médio'],
+    rows: (v?.dados ?? []).map(d => [d.periodo, d.totalPedidos, formatPreco(d.valorFinal), formatPreco(d.ticketMedio)]),
     summary: [
-      { label: 'Total de Pedidos', value: String(vendasPorPagamento.reduce((s, p) => s + p.totalPedidos, 0)) },
-      { label: 'Faturamento Total', value: formatPreco(vendasPorPagamento.reduce((s, p) => s + p.valorTotal, 0)) },
+      { label: 'Total de Pedidos', value: String(v?.totalPedidos ?? 0) },
+      { label: 'Faturamento', value: formatPreco(v?.valorTotalGeral ?? 0) },
+      { label: 'Ticket Médio', value: formatPreco(v?.ticketMedioGeral ?? 0) },
     ],
   });
 
-  const secoes: Record<TabId, () => ExportSection> = {
-    vendas: secaoVendas,
-    produtos: secaoProdutos,
-    clientes: secaoClientes,
-    vendedores: secaoVendedores,
-    estoque: secaoEstoque,
-    pagamentos: secaoPagamentos,
-  };
+  const secaoProdutos = (lista: TopProduto[]): ExportSection => ({
+    title: `Produtos Mais Vendidos (${dataInicio} a ${dataFim})`,
+    headers: ['#', 'Produto', 'Qtd Vendida', 'Valor Total', 'Pedidos', '% do Total'],
+    rows: lista.map((p, i) => [i + 1, p.produtoNome, p.quantidadeVendida, formatPreco(p.valorTotal), p.numPedidos, `${p.percentual}%`]),
+  });
 
-  const nomeTab: Record<TabId, string> = {
-    vendas: 'vendas',
-    produtos: 'produtos',
-    clientes: 'clientes',
-    vendedores: 'vendedores',
-    estoque: 'estoque',
-    pagamentos: 'pagamentos',
+  const secaoClientes = (lista: ClienteTop[]): ExportSection => ({
+    title: `Clientes que Mais Compram (${dataInicio} a ${dataFim})`,
+    headers: ['#', 'Cliente', 'CPF/CNPJ', 'Pedidos', 'Faturamento', 'Ticket Médio'],
+    rows: lista.map((c, i) => [i + 1, c.clienteNome, c.cpfCnpj, c.totalPedidos, formatPreco(c.valorTotal), formatPreco(c.ticketMedio)]),
+  });
+
+  const secaoVendedores = (lista: DesempenhoVendedor[]): ExportSection => ({
+    title: `Desempenho por Vendedor (${dataInicio} a ${dataFim})`,
+    headers: ['#', 'Vendedor', 'Pedidos', 'Clientes', 'Faturamento', 'Ticket Médio'],
+    rows: lista.map((v, i) => [i + 1, v.vendedorNome, v.totalPedidos, v.numClientes, formatPreco(v.valorTotal), formatPreco(v.ticketMedio)]),
+  });
+
+  const secaoPagamentos = (lista: VendasPorPagamento[]): ExportSection => ({
+    title: `Vendas por Meio de Pagamento (${dataInicio} a ${dataFim})`,
+    headers: ['#', 'Meio de Pagamento', 'Pedidos', 'Valor Total', '% do Total', 'Ticket Médio'],
+    rows: lista.map((p, i) => [i + 1, p.meioPagamento, p.totalPedidos, formatPreco(p.valorTotal), `${p.percentual}%`, formatPreco(p.ticketMedio)]),
+  });
+
+  const secaoAbc = (): ExportSection => ({
+    title: `Movimento ABC (${dataInicio} a ${dataFim})`,
+    headers: ['#', 'Produto', 'Classe', 'Receita', '% Acumulado', 'Estoque'],
+    rows: curvaAbc.map((e, i) => [i + 1, e.produtoNome, e.classe, formatPreco(e.receitaTotal), `${e.acumuladoPct.toFixed(1)}%`, e.estoqueAtual]),
+  });
+
+  const secaoEstoqueData = (): ExportSection => ({
+    title: `Estoque na data (${dataFim})`,
+    headers: ['Produto', 'Estoque atual', 'Vendido no período', 'Estoque estimado no início', 'Cobertura (dias)'],
+    rows: estoqueNaData.map(e => [e.produtoNome, e.estoqueAtual, e.quantidadeVendida, e.estoqueInicio, e.cobertura ?? '—']),
+  });
+
+  const secaoDre = (d: Dre | null): ExportSection => ({
+    title: `DRE (${dataInicio} a ${dataFim})`,
+    headers: ['Linha', 'Valor'],
+    rows: d ? [
+      ['Receita bruta', formatPreco(d.receitaBruta)],
+      ['(-) Descontos', formatPreco(d.descontos)],
+      ['(+) Acréscimos', formatPreco(d.acrescimos)],
+      ['(+) Frete', formatPreco(d.frete)],
+      ['= Receita líquida', formatPreco(d.receitaLiquida)],
+      ['(-) CMV', formatPreco(d.cmv)],
+      ['= Lucro bruto', formatPreco(d.lucroBruto)],
+      ['Margem bruta', `${d.margemPercentual}%`],
+    ] : [],
+  });
+
+  const secaoDaAba = (): ExportSection => {
+    switch (relatorio) {
+      case 'vendas-periodo': return secaoVendas(vendas);
+      case 'meios-pagamento': return secaoPagamentos(vendasPorPagamento);
+      case 'vendedores': return secaoVendedores(vendedores);
+      case 'clientes': return secaoClientes(clientesTop);
+      case 'produtos-top': return secaoProdutos(topProdutos);
+      case 'abc': return secaoAbc();
+      case 'estoque-data': return secaoEstoqueData();
+      case 'dre': return secaoDre(dre);
+      case 'apuracao': return secaoDre(dre);
+    }
   };
 
   const exportarAba = async (formato: 'pdf' | 'xlsx') => {
-    const secao = secoes[tab]();
-    const base = `relatorio-${nomeTab[tab]}-${dataInicio}_a_${dataFim}`;
-    if (formato === 'pdf') {
-      await exportPdf([secao], `${base}.pdf`);
-    } else {
-      await exportXlsx([{ name: secao.title, headers: secao.headers, rows: secao.rows }], `${base}.xlsx`);
+    const secao = secaoDaAba();
+    if (secao.rows.length === 0) {
+      alerta('Nenhum dado para exportar neste relatório. Gere-o primeiro.', 'aviso');
+      return;
+    }
+    const base = `relatorio-${relatorio}-${dataInicio}_a_${dataFim}`;
+    try {
+      if (formato === 'pdf') {
+        await exportPdf([secao], `${base}.pdf`);
+      } else {
+        await exportXlsx([{ name: secao.title, headers: secao.headers, rows: secao.rows }], `${base}.xlsx`);
+      }
+    } catch {
+      alerta('Não foi possível gerar o arquivo. Tente novamente.', 'erro');
     }
   };
 
   const exportarCompleto = async (formato: 'pdf' | 'xlsx') => {
+    setCarregando(true);
+    setErro('');
     const base = `relatorio-completo-${dataInicio}_a_${dataFim}`;
-    if (formato === 'pdf') {
-      const secoesCompletas: ExportSection[] = (['vendas', 'produtos', 'clientes', 'vendedores', 'estoque', 'pagamentos'] as TabId[]).map(t => secoes[t]());
-      await exportPdf(secoesCompletas, `${base}.pdf`);
-    } else {
-      const sheets: ExportSheet[] = (['vendas', 'produtos', 'clientes', 'vendedores', 'estoque', 'pagamentos'] as TabId[]).map(t => {
-        const s = secoes[t]();
-        return { name: nomeTab[t], headers: s.headers, rows: s.rows };
-      });
-      await exportXlsx(sheets, `${base}.xlsx`);
+    try {
+      const [v, p, c, ve, es, vp, d] = await Promise.all(
+        (['vendas', 'produtos', 'clientes', 'vendedores', 'estoque', 'pagamentos', 'dre'] as Fonte[]).map(buscarFonte)
+      );
+      const secoes: ExportSection[] = [
+        secaoVendas(v as VendasPeriodo), secaoProdutos(p as TopProduto[]), secaoClientes(c as ClienteTop[]),
+        secaoVendedores(ve as DesempenhoVendedor[]), secaoPagamentos(vp as VendasPorPagamento[]), secaoDre(d as Dre),
+        {
+          title: `Estoque (posição atual)`,
+          headers: ['Produto', 'Estoque', 'Vendido', 'Receita', 'Preço Varejo', 'Custo', 'Margem', 'Margem %'],
+          rows: (es as EstoqueMargem[]).map(e => [e.produtoNome, e.estoqueAtual, e.quantidadeVendida, formatPreco(e.receitaTotal), formatPreco(e.precoVarejo), formatPreco(e.precoCusto ?? 0), formatPreco(e.margemValor ?? 0), `${e.margemPercentual ?? 0}%`]),
+        },
+      ];
+      if (secoes.every(s => s.rows.length === 0)) {
+        alerta('Nenhum dado no período selecionado para exportar.', 'aviso');
+        return;
+      }
+      if (formato === 'pdf') {
+        await exportPdf(secoes, `${base}.pdf`);
+      } else {
+        const nomes = ['vendas', 'produtos', 'clientes', 'vendedores', 'pagamentos', 'dre', 'estoque'];
+        const sheets: ExportSheet[] = secoes.map((s, i) => ({ name: nomes[i] ?? s.title, headers: s.headers, rows: s.rows }));
+        await exportXlsx(sheets, `${base}.xlsx`);
+      }
+    } catch {
+      setErro('Não foi possível carregar todos os dados para o export completo. Tente novamente.');
+    } finally {
+      setCarregando(false);
     }
   };
 
-  const tabs: { id: TabId; label: string; icon: any }[] = [
-    { id: 'vendas', label: 'Vendas', icon: BarChart3 },
-    { id: 'produtos', label: 'Produtos', icon: ShoppingBag },
-    { id: 'clientes', label: 'Clientes', icon: Users },
-    { id: 'vendedores', label: 'Vendedores', icon: TrendingUp },
-    { id: 'estoque', label: 'Estoque', icon: Package },
-    { id: 'pagamentos', label: 'Pagamentos', icon: CreditCard },
+  // ---------- Colunas ----------
+
+  const colunasPeriodos: ColunaRelatorio<{ periodo: string; totalPedidos: number; valorFinal: number; ticketMedio: number }>[] = [
+    { chave: 'periodo', rotulo: 'Período', valor: d => d.periodo },
+    { chave: 'pedidos', rotulo: 'Pedidos', alinhamento: 'right', valor: d => d.totalPedidos },
+    { chave: 'valor', rotulo: 'Faturamento', alinhamento: 'right', valor: d => d.valorFinal, render: d => <span className="font-semibold">{formatPreco(d.valorFinal)}</span> },
+    { chave: 'ticket', rotulo: 'Ticket Médio', alinhamento: 'right', valor: d => d.ticketMedio, render: d => <span className="text-gray-500">{formatPreco(d.ticketMedio)}</span> },
   ];
 
-  const maxValor = vendas ? Math.max(...vendas.dados.map(d => d.valorFinal), 1) : 1;
+  const colunasProdutos: ColunaRelatorio<TopProduto>[] = [
+    colunaPosicao<TopProduto>(),
+    { chave: 'nome', rotulo: 'Produto', valor: p => p.produtoNome },
+    { chave: 'qtd', rotulo: 'Qtd Vendida', alinhamento: 'right', valor: p => p.quantidadeVendida },
+    { chave: 'valor', rotulo: 'Valor Total', alinhamento: 'right', valor: p => p.valorTotal, render: p => <span className="font-semibold">{formatPreco(p.valorTotal)}</span> },
+    { chave: 'pedidos', rotulo: 'Pedidos', alinhamento: 'right', valor: p => p.numPedidos, render: p => <span className="text-gray-500">{p.numPedidos}</span> },
+    {
+      chave: 'pct', rotulo: '% do Total', alinhamento: 'right', valor: p => p.percentual,
+      render: p => (
+        <div className="flex items-center justify-end gap-2">
+          <div className="h-2 w-16 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-gray-900" style={{ width: `${p.percentual}%` }} /></div>
+          <span className="w-10 text-right text-xs text-gray-500">{p.percentual}%</span>
+        </div>
+      ),
+    },
+  ];
+
+  const colunasClientes: ColunaRelatorio<ClienteTop>[] = [
+    colunaPosicao<ClienteTop>(),
+    { chave: 'nome', rotulo: 'Cliente', valor: c => c.clienteNome },
+    { chave: 'cpf', rotulo: 'CPF/CNPJ', valor: c => c.cpfCnpj, render: c => <span className="text-gray-500">{c.cpfCnpj}</span> },
+    { chave: 'pedidos', rotulo: 'Pedidos', alinhamento: 'right', valor: c => c.totalPedidos },
+    { chave: 'valor', rotulo: 'Faturamento', alinhamento: 'right', valor: c => c.valorTotal, render: c => <span className="font-semibold">{formatPreco(c.valorTotal)}</span> },
+    { chave: 'ticket', rotulo: 'Ticket Médio', alinhamento: 'right', valor: c => c.ticketMedio, render: c => <span className="text-gray-500">{formatPreco(c.ticketMedio)}</span> },
+  ];
+
+  const colunasVendedores: ColunaRelatorio<DesempenhoVendedor>[] = [
+    colunaPosicao<DesempenhoVendedor>(),
+    { chave: 'nome', rotulo: 'Vendedor', valor: v => v.vendedorNome },
+    { chave: 'pedidos', rotulo: 'Pedidos', alinhamento: 'right', valor: v => v.totalPedidos },
+    { chave: 'clientes', rotulo: 'Clientes', alinhamento: 'right', valor: v => v.numClientes },
+    { chave: 'valor', rotulo: 'Faturamento', alinhamento: 'right', valor: v => v.valorTotal, render: v => <span className="font-semibold">{formatPreco(v.valorTotal)}</span> },
+    { chave: 'ticket', rotulo: 'Ticket Médio', alinhamento: 'right', valor: v => v.ticketMedio, render: v => <span className="text-gray-500">{formatPreco(v.ticketMedio)}</span> },
+  ];
+
+  const colunasPagamentos: ColunaRelatorio<VendasPorPagamento>[] = [
+    colunaPosicao<VendasPorPagamento>(),
+    { chave: 'meio', rotulo: 'Meio de Pagamento', valor: p => p.meioPagamento, render: p => <span className="font-medium text-gray-900">{p.meioPagamento}</span> },
+    { chave: 'pedidos', rotulo: 'Pedidos', alinhamento: 'right', valor: p => p.totalPedidos },
+    { chave: 'valor', rotulo: 'Valor Total', alinhamento: 'right', valor: p => p.valorTotal, render: p => <span className="font-semibold">{formatPreco(p.valorTotal)}</span> },
+    { chave: 'pct', rotulo: '% do Total', alinhamento: 'right', valor: p => p.percentual, render: p => <span className="text-gray-500">{p.percentual}%</span> },
+    { chave: 'ticket', rotulo: 'Ticket Médio', alinhamento: 'right', valor: p => p.ticketMedio, render: p => <span className="text-gray-500">{formatPreco(p.ticketMedio)}</span> },
+  ];
+
+  const colunasAbc: ColunaRelatorio<(typeof curvaAbc)[number]>[] = [
+    colunaPosicao<(typeof curvaAbc)[number]>(),
+    { chave: 'produto', rotulo: 'Produto', valor: e => e.produtoNome },
+    {
+      chave: 'classe', rotulo: 'Classe', alinhamento: 'right', valor: e => e.classe,
+      render: e => <span className={`rounded px-2 py-0.5 text-xs font-bold ${e.classe === 'A' ? 'bg-emerald-100 text-emerald-700' : e.classe === 'B' ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-600'}`}>{e.classe}</span>,
+    },
+    { chave: 'receita', rotulo: 'Receita', alinhamento: 'right', valor: e => e.receitaTotal, render: e => <span className="font-semibold">{formatPreco(e.receitaTotal)}</span> },
+    { chave: 'acumulado', rotulo: '% Acumulado', alinhamento: 'right', valor: e => e.acumuladoPct, render: e => <span className="text-gray-500">{e.acumuladoPct.toFixed(1)}%</span> },
+    { chave: 'estoque', rotulo: 'Estoque', alinhamento: 'right', valor: e => e.estoqueAtual },
+  ];
+
+  const colunasEstoqueData: ColunaRelatorio<(typeof estoqueNaData)[number]>[] = [
+    { chave: 'produto', rotulo: 'Produto', valor: e => e.produtoNome, render: e => <span className="font-medium text-gray-900">{e.produtoNome}</span> },
+    {
+      chave: 'atual', rotulo: 'Estoque atual', alinhamento: 'right', valor: e => e.estoqueAtual,
+      render: e => <span className={`font-semibold ${e.estoqueAtual <= 0 ? 'text-red-600' : e.estoqueAtual <= 5 ? 'text-amber-600' : 'text-gray-900'}`}>{e.estoqueAtual}</span>,
+    },
+    { chave: 'vendido', rotulo: 'Vendido no período', alinhamento: 'right', valor: e => e.quantidadeVendida },
+    { chave: 'inicio', rotulo: 'Estimado no início', alinhamento: 'right', valor: e => e.estoqueInicio, render: e => <span className="text-gray-500">{e.estoqueInicio}</span> },
+    {
+      chave: 'cobertura', rotulo: 'Cobertura', alinhamento: 'right', valor: e => e.cobertura ?? -1,
+      render: e => e.cobertura === null
+        ? <span className="text-xs text-gray-400">sem vendas</span>
+        : <span className={`rounded px-2 py-0.5 text-xs font-medium ${e.cobertura < 7 ? 'bg-red-100 text-red-700' : e.cobertura < 30 ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>{e.cobertura} dias</span>,
+    },
+  ];
+
+  // ---------- KPIs contextuais ----------
+
+  const kpis: KpiAba[] = (() => {
+    switch (relatorio) {
+      case 'vendas-periodo':
+        return [
+          { label: 'Total de Pedidos', valor: String(vendas?.totalPedidos ?? '—'), cor: 'bg-blue-50 text-blue-600', variacao: { atual: vendas?.totalPedidos ?? 0, anterior: vendasAnterior?.totalPedidos ?? 0 } },
+          { label: 'Faturamento Total', valor: formatPreco(vendas?.valorTotalGeral ?? 0), cor: 'bg-green-50 text-green-600', variacao: { atual: vendas?.valorTotalGeral ?? 0, anterior: vendasAnterior?.valorTotalGeral ?? 0 } },
+          { label: 'Ticket Médio', valor: formatPreco(vendas?.ticketMedioGeral ?? 0), cor: 'bg-purple-50 text-purple-600', variacao: { atual: vendas?.ticketMedioGeral ?? 0, anterior: vendasAnterior?.ticketMedioGeral ?? 0 } },
+        ];
+      case 'meios-pagamento':
+        return [
+          { label: 'Meios Usados', valor: String(vendasPorPagamento.length), cor: 'bg-blue-50 text-blue-600' },
+          { label: 'Faturamento', valor: formatPreco(vendasPorPagamento.reduce((s, p) => s + p.valorTotal, 0)), cor: 'bg-green-50 text-green-600' },
+          { label: 'Mais Usado', valor: vendasPorPagamento[0]?.meioPagamento ?? '—', cor: 'bg-purple-50 text-purple-600' },
+        ];
+      case 'vendedores':
+        return [
+          { label: 'Vendedores', valor: String(vendedores.length), cor: 'bg-blue-50 text-blue-600' },
+          { label: 'Maior Faturamento', valor: formatPreco(vendedores[0]?.valorTotal ?? 0), cor: 'bg-green-50 text-green-600' },
+          { label: 'Pedidos do Top', valor: String(vendedores[0]?.totalPedidos ?? 0), cor: 'bg-purple-50 text-purple-600' },
+        ];
+      case 'clientes':
+        return [
+          { label: 'Clientes Atendidos', valor: String(clientesTop.length), cor: 'bg-blue-50 text-blue-600' },
+          { label: 'Maior Faturamento', valor: formatPreco(clientesTop[0]?.valorTotal ?? 0), cor: 'bg-green-50 text-green-600' },
+          { label: 'Ticket Médio Top', valor: formatPreco(clientesTop[0]?.ticketMedio ?? 0), cor: 'bg-purple-50 text-purple-600' },
+        ];
+      case 'produtos-top':
+        return [
+          { label: 'Produtos Listados', valor: String(topProdutos.length), cor: 'bg-orange-50 text-orange-600' },
+          { label: 'Qtd Vendida', valor: String(topProdutos.reduce((s, p) => s + p.quantidadeVendida, 0)), cor: 'bg-blue-50 text-blue-600' },
+          { label: 'Maior Faturamento', valor: formatPreco(topProdutos[0]?.valorTotal ?? 0), cor: 'bg-green-50 text-green-600' },
+        ];
+      case 'abc': {
+        const porClasse = (c: string) => curvaAbc.filter(e => e.classe === c);
+        return (['A', 'B', 'C'] as const).map(c => ({
+          label: `Classe ${c}`,
+          valor: `${porClasse(c).length} produtos`,
+          cor: c === 'A' ? 'bg-emerald-50 text-emerald-600' : c === 'B' ? 'bg-amber-50 text-amber-600' : 'bg-gray-100 text-gray-500',
+        }));
+      }
+      case 'estoque-data':
+        return [
+          { label: 'Produtos', valor: String(estoqueNaData.length), cor: 'bg-blue-50 text-blue-600' },
+          { label: 'Sem estoque', valor: String(estoqueNaData.filter(e => e.estoqueAtual <= 0).length), cor: 'bg-red-50 text-red-600' },
+          { label: 'Cobertura < 7 dias', valor: String(estoqueNaData.filter(e => e.cobertura !== null && e.cobertura < 7).length), cor: 'bg-amber-50 text-amber-600' },
+        ];
+      case 'dre':
+      case 'apuracao':
+        return [
+          { label: 'Receita Líquida', valor: formatPreco(dre?.receitaLiquida ?? 0), cor: 'bg-blue-50 text-blue-600' },
+          { label: 'CMV', valor: formatPreco(dre?.cmv ?? 0), cor: 'bg-amber-50 text-amber-600' },
+          { label: 'Lucro Bruto', valor: formatPreco(dre?.lucroBruto ?? 0), cor: (dre?.lucroBruto ?? 0) >= 0 ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-600' },
+          { label: 'Margem Bruta', valor: `${dre?.margemPercentual ?? 0}%`, cor: 'bg-purple-50 text-purple-600' },
+        ];
+    }
+  })();
+
+  const categoriaAtiva = CATEGORIAS.find(c => c.relatorios.some(r => r.id === relatorio)) ?? CATEGORIAS[0];
+  const relatorioAtivo = categoriaAtiva.relatorios.find(r => r.id === relatorio) ?? categoriaAtiva.relatorios[0];
+  const tituloPeriodo = agrupamento === 'semanal' ? 'Vendas por Semana' : agrupamento === 'mensal' ? 'Vendas por Mês' : 'Vendas por Dia';
 
   return (
     <div className="space-y-6">
@@ -172,42 +556,54 @@ export default function Relatorios() {
         </Link>
         <div className="flex-1">
           <h1 className="text-2xl font-serif font-bold text-gray-900">Relatórios</h1>
-          <p className="text-gray-500 mt-1">Métricas de vendas, produtos e clientes.</p>
+          <p className="text-gray-500 mt-1">Métricas de vendas, produtos e financeiro.</p>
         </div>
       </div>
 
+      {/* Categorias */}
       <div className="flex flex-wrap gap-2">
-        {tabs.map(t => (
-          <button key={t.id} onClick={() => setTab(t.id)}
-            className={`px-4 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 transition-all ${tab === t.id ? 'bg-white shadow-sm text-black ring-1 ring-gray-200/50' : 'text-gray-500 hover:text-gray-700 hover:bg-white/50'}`}>
-            <t.icon size={16} /> {t.label}
+        {CATEGORIAS.map(c => {
+          const ativa = c.id === categoriaAtiva.id;
+          return (
+            <button
+              key={c.id}
+              onClick={() => setRelatorio(c.relatorios[0].id)}
+              className={`px-4 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 transition-all ${ativa ? 'bg-white shadow-sm text-black ring-1 ring-gray-200/50' : 'text-gray-500 hover:text-gray-700 hover:bg-white/50'}`}
+            >
+              <c.icon size={16} /> {c.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Relatórios da categoria */}
+      <div className="flex flex-wrap gap-2">
+        {categoriaAtiva.relatorios.map(r => (
+          <button
+            key={r.id}
+            onClick={() => setRelatorio(r.id)}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${relatorio === r.id ? 'border-primary bg-primary text-white' : 'border-gray-200 bg-white text-gray-600 hover:border-primary/40'}`}
+          >
+            {r.label}
           </button>
         ))}
       </div>
 
       <div className="bg-white rounded-[2rem] shadow-sm border border-gray-100 p-6">
+        <div className="mb-5">
+          <h2 className="text-sm font-semibold text-gray-800">{relatorioAtivo.label}</h2>
+          <p className="text-xs text-gray-400 mt-0.5">{relatorioAtivo.descricao}</p>
+        </div>
+
         <div className="mb-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-            <div className="bg-blue-50 rounded-xl p-4">
-              <p className="text-xs text-blue-600 uppercase tracking-wider font-semibold">Total de Pedidos</p>
-              <p className="text-2xl font-bold text-gray-900 mt-1">{vendas?.totalPedidos ?? 0}</p>
-            </div>
-            <div className="bg-green-50 rounded-xl p-4">
-              <p className="text-xs text-green-600 uppercase tracking-wider font-semibold">Faturamento Total</p>
-              <p className="text-2xl font-bold text-gray-900 mt-1">{formatPreco(vendas?.valorTotalGeral ?? 0)}</p>
-            </div>
-            <div className="bg-purple-50 rounded-xl p-4">
-              <p className="text-xs text-purple-600 uppercase tracking-wider font-semibold">Ticket Médio</p>
-              <p className="text-2xl font-bold text-gray-900 mt-1">{formatPreco(vendas?.ticketMedioGeral ?? 0)}</p>
-            </div>
-            <div className="bg-orange-50 rounded-xl p-4">
-              <p className="text-xs text-orange-600 uppercase tracking-wider font-semibold">Produtos Vendidos</p>
-              <p className="text-2xl font-bold text-gray-900 mt-1">{topProdutos.reduce((s, p) => s + p.quantidadeVendida, 0)}</p>
-            </div>
-            <div className="bg-indigo-50 rounded-xl p-4">
-              <p className="text-xs text-indigo-600 uppercase tracking-wider font-semibold">Clientes Atendidos</p>
-              <p className="text-2xl font-bold text-gray-900 mt-1">{clientesTop.length}</p>
-            </div>
+            {kpis.map(k => (
+              <div key={k.label} className={`rounded-xl p-4 ${k.cor}`}>
+                <p className="text-xs uppercase tracking-wider font-semibold">{k.label}</p>
+                <p className="text-2xl font-bold text-gray-900 mt-1 truncate" title={k.valor}>{k.valor}</p>
+                {k.variacao && <Variacao atual={k.variacao.atual} anterior={k.variacao.anterior} />}
+              </div>
+            ))}
           </div>
         </div>
 
@@ -218,11 +614,33 @@ export default function Relatorios() {
             <span className="text-gray-400">até</span>
             <input type="date" value={dataFim} onChange={e => setDataFim(e.target.value)} className="border border-gray-200 rounded-xl px-3 py-2 text-sm outline-none focus:border-primary" />
           </div>
+
+          <div className="flex items-center gap-1">
+            {([['Hoje', 0], ['7 dias', 6], ['30 dias', 29]] as const).map(([rotulo, dias]) => (
+              <button key={rotulo} onClick={() => aplicarAtalho(dias)} className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-gray-500 hover:bg-gray-100 transition-colors">{rotulo}</button>
+            ))}
+            <button onClick={() => aplicarAtalho('mes')} className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-gray-500 hover:bg-gray-100 transition-colors">Este mês</button>
+          </div>
+
+          {relatorio === 'vendas-periodo' && (
+            <select
+              value={agrupamento}
+              onChange={e => setAgrupamento(e.target.value as Agrupamento)}
+              className="border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white cursor-pointer outline-none focus:border-primary"
+              aria-label="Agrupamento do relatório de vendas"
+            >
+              <option value="diario">Diário</option>
+              <option value="semanal">Semanal</option>
+              <option value="mensal">Mensal</option>
+            </select>
+          )}
+
           <button onClick={carregar} disabled={carregando}
             className="px-5 py-2 bg-gray-900 text-white rounded-xl text-sm font-medium hover:bg-gray-800 transition-colors flex items-center gap-2 disabled:opacity-50">
             {carregando ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
             Gerar Relatório
           </button>
+
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <span className="text-xs text-gray-400 uppercase tracking-wider">Exportar</span>
             <button onClick={() => exportarAba('pdf')} disabled={carregando}
@@ -256,262 +674,94 @@ export default function Relatorios() {
           </div>
         ) : (
           <>
-            {tab === 'vendas' && vendas && (
+            {relatorio === 'vendas-periodo' && vendas && (
               <div className="space-y-6">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="bg-gray-50 rounded-xl p-4">
-                    <p className="text-xs text-gray-500 uppercase tracking-wider">Total de Pedidos</p>
-                    <p className="text-2xl font-bold text-gray-900 mt-1">{vendas.totalPedidos}</p>
-                  </div>
-                  <div className="bg-gray-50 rounded-xl p-4">
-                    <p className="text-xs text-gray-500 uppercase tracking-wider">Faturamento</p>
-                    <p className="text-2xl font-bold text-gray-900 mt-1">{formatPreco(vendas.valorTotalGeral)}</p>
-                  </div>
-                  <div className="bg-gray-50 rounded-xl p-4">
-                    <p className="text-xs text-gray-500 uppercase tracking-wider">Ticket Médio</p>
-                    <p className="text-2xl font-bold text-gray-900 mt-1">{formatPreco(vendas.ticketMedioGeral)}</p>
-                  </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-gray-700 mb-3">{tituloPeriodo}</h3>
+                  <GraficoLinha dados={vendas.dados.map(d => ({ rotulo: d.periodo, valor: d.valorFinal }))} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-gray-700 mb-3">Detalhe por período</h3>
+                  <TabelaRelatorio colunas={colunasPeriodos} dados={vendas.dados} chave={d => d.periodo} placeholderBusca="Buscar período..." />
+                </div>
+              </div>
+            )}
+
+            {relatorio === 'meios-pagamento' && (
+              <div>
+                <GraficoRosca dados={vendasPorPagamento.map(p => ({ rotulo: p.meioPagamento, valor: p.valorTotal }))} />
+                <div className="mt-4">
+                  <TabelaRelatorio colunas={colunasPagamentos} dados={vendasPorPagamento} chave={(_p, i) => i} placeholderBusca="Buscar meio de pagamento..." />
+                </div>
+              </div>
+            )}
+
+            {relatorio === 'vendedores' && (
+              <TabelaRelatorio colunas={colunasVendedores} dados={vendedores} chave={v => v.vendedorId} placeholderBusca="Buscar vendedor..." />
+            )}
+
+            {relatorio === 'clientes' && (
+              <TabelaRelatorio colunas={colunasClientes} dados={clientesTop} chave={c => c.clienteId} placeholderBusca="Buscar cliente..." />
+            )}
+
+            {relatorio === 'produtos-top' && (
+              <TabelaRelatorio colunas={colunasProdutos} dados={topProdutos} chave={p => p.produtoId} placeholderBusca="Buscar produto..." />
+            )}
+
+            {relatorio === 'abc' && (
+              <div>
+                <div className="mb-4 rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 text-xs text-gray-500">
+                  Classe A: produtos que somam até 80% da receita · B: até 95% · C: os demais. Ordenado por receita no período.
+                </div>
+                <TabelaRelatorio colunas={colunasAbc} dados={curvaAbc} chave={e => e.produtoId} placeholderBusca="Buscar produto..." porPagina={20} />
+              </div>
+            )}
+
+            {relatorio === 'estoque-data' && (
+              <div>
+                <div className="mb-4 flex items-start gap-2 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs text-blue-800">
+                  <Info size={14} className="mt-0.5 shrink-0" />
+                  O sistema não guarda histórico de movimentação de estoque. A posição no início do período é <strong>estimada</strong>: estoque atual + quantidade vendida no período. A cobertura é o estoque atual dividido pelo consumo médio diário.
+                </div>
+                <TabelaRelatorio colunas={colunasEstoqueData} dados={estoqueNaData} chave={e => e.produtoId} placeholderBusca="Buscar produto..." porPagina={20} />
+              </div>
+            )}
+
+            {(relatorio === 'dre' || relatorio === 'apuracao') && dre && (
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+                <div className="lg:col-span-2 overflow-x-auto">
+                  <h3 className="text-sm font-semibold text-gray-700 mb-3">DRE do período</h3>
+                  <table className="w-full text-left text-sm">
+                    <tbody>
+                      {[
+                        ['Receita bruta', dre.receitaBruta, 'text-gray-900 font-semibold'],
+                        ['(-) Descontos', -dre.descontos, 'text-red-600'],
+                        ['(+) Acréscimos', dre.acrescimos, 'text-gray-500'],
+                        ['(+) Frete', dre.frete, 'text-gray-500'],
+                        ['= Receita líquida', dre.receitaLiquida, 'text-gray-900 font-bold border-t'],
+                        ['(-) CMV (custo dos produtos vendidos)', -dre.cmv, 'text-red-600'],
+                        ['= Lucro bruto', dre.lucroBruto, dre.lucroBruto >= 0 ? 'text-emerald-700 font-bold border-t' : 'text-red-700 font-bold border-t'],
+                      ].map(([rotulo, valor, classe]) => (
+                        <tr key={String(rotulo)} className="border-b border-gray-100">
+                          <td className={`py-2.5 ${classe}`}>{rotulo}</td>
+                          <td className={`py-2.5 text-right ${classe}`}>{formatPreco(valor as number)}</td>
+                        </tr>
+                      ))}
+                      <tr>
+                        <td className="py-2.5 font-semibold text-gray-700">Margem bruta</td>
+                        <td className="py-2.5 text-right font-bold text-purple-700">{dre.margemPercentual}%</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <p className="mt-3 text-[11px] text-gray-400">CMV calculado com o custo cadastrado de cada produto no momento do relatório.</p>
                 </div>
 
-                {vendasPorPagamento.length > 0 && (
-                  <div className="mt-6">
-                    <h3 className="text-sm font-semibold text-gray-700 mb-3">Vendas por Meio de Pagamento</h3>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-sm">
-                        <thead>
-                          <tr className="border-b border-gray-200 text-gray-600 text-xs uppercase">
-                            <th className="pb-2">Meio de Pagamento</th>
-                            <th className="pb-2 text-right">Pedidos</th>
-                            <th className="pb-2 text-right">Valor Total</th>
-                            <th className="pb-2 text-right">%</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {vendasPorPagamento.map((p, i) => (
-                            <tr key={i} className="border-b border-gray-100">
-                              <td className="py-2 text-sm">{p.meioPagamento}</td>
-                              <td className="py-2 text-sm text-right">{p.totalPedidos}</td>
-                              <td className="py-2 text-sm text-right font-semibold">{formatPreco(p.valorTotal)}</td>
-                              <td className="py-2 text-sm text-right text-gray-500">{p.percentual}%</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                {relatorio === 'apuracao' && (
+                  <div>
+                    <h3 className="text-sm font-semibold text-gray-700 mb-3">Pagamentos</h3>
+                    <GraficoRosca dados={vendasPorPagamento.map(p => ({ rotulo: p.meioPagamento, valor: p.valorTotal }))} />
                   </div>
                 )}
-
-                <div>
-                  <h3 className="text-sm font-semibold text-gray-700 mb-3">Vendas por Dia</h3>
-                  <div className="space-y-2">
-                    {vendas.dados.map((d, i) => (
-                      <div key={i} className="flex items-center gap-3">
-                        <span className="text-xs text-gray-500 w-20 shrink-0">{d.periodo}</span>
-                        <div className="flex-1 bg-gray-100 rounded-full h-6 overflow-hidden">
-                          <div className="bg-gray-900 h-full rounded-full flex items-center px-3 transition-all" style={{ width: `${Math.max((d.valorFinal / maxValor) * 100, 8)}%` }}>
-                            <span className="text-[10px] font-bold text-white whitespace-nowrap">{formatPreco(d.valorFinal)}</span>
-                          </div>
-                        </div>
-                        <span className="text-xs text-gray-400 w-12 text-right">{d.totalPedidos}x</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {tab === 'produtos' && (
-              <div>
-                <h3 className="text-sm font-semibold text-gray-700 mb-3">Produtos Mais Vendidos</h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm min-w-[560px]">
-                    <thead>
-                      <tr className="border-b border-gray-200">
-                        <th className="pb-2 font-semibold text-gray-600">#</th>
-                        <th className="pb-2 font-semibold text-gray-600">Produto</th>
-                        <th className="pb-2 font-semibold text-gray-600 text-right">Qtd Vendida</th>
-                        <th className="pb-2 font-semibold text-gray-600 text-right">Valor Total</th>
-                        <th className="pb-2 font-semibold text-gray-600 text-right">Pedidos</th>
-                        <th className="pb-2 font-semibold text-gray-600 text-right">% do Total</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {topProdutos.length === 0 ? (
-                        <tr><td colSpan={6} className="py-8 text-center text-gray-400">Nenhum dado encontrado.</td></tr>
-                      ) : topProdutos.map((p, i) => (
-                        <tr key={p.produtoId} className="border-b border-gray-100">
-                          <td className="py-3 text-gray-400">{i + 1}</td>
-                          <td className="py-3 font-medium text-gray-900">{p.produtoNome}</td>
-                          <td className="py-3 text-right">{p.quantidadeVendida}</td>
-                          <td className="py-3 text-right font-semibold">{formatPreco(p.valorTotal)}</td>
-                          <td className="py-3 text-right text-gray-500">{p.numPedidos}</td>
-                          <td className="py-3 text-right">
-                            <div className="flex items-center justify-end gap-2">
-                              <div className="w-16 bg-gray-100 rounded-full h-2 overflow-hidden">
-                                <div className="bg-gray-900 h-full rounded-full" style={{ width: `${p.percentual}%` }} />
-                              </div>
-                              <span className="text-xs text-gray-500 w-10 text-right">{p.percentual}%</span>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            {tab === 'clientes' && (
-              <div>
-                <h3 className="text-sm font-semibold text-gray-700 mb-3">Clientes que Mais Compram</h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm min-w-[560px]">
-                    <thead>
-                      <tr className="border-b border-gray-200">
-                        <th className="pb-2 font-semibold text-gray-600">#</th>
-                        <th className="pb-2 font-semibold text-gray-600">Cliente</th>
-                        <th className="pb-2 font-semibold text-gray-600">CPF/CNPJ</th>
-                        <th className="pb-2 font-semibold text-gray-600 text-right">Pedidos</th>
-                        <th className="pb-2 font-semibold text-gray-600 text-right">Faturamento</th>
-                        <th className="pb-2 font-semibold text-gray-600 text-right">Ticket Médio</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {clientesTop.length === 0 ? (
-                        <tr><td colSpan={6} className="py-8 text-center text-gray-400">Nenhum dado encontrado.</td></tr>
-                      ) : clientesTop.map((c, i) => (
-                        <tr key={c.clienteId} className="border-b border-gray-100">
-                          <td className="py-3 text-gray-400">{i + 1}</td>
-                          <td className="py-3 font-medium text-gray-900">{c.clienteNome}</td>
-                          <td className="py-3 text-gray-500">{c.cpfCnpj}</td>
-                          <td className="py-3 text-right">{c.totalPedidos}</td>
-                          <td className="py-3 text-right font-semibold">{formatPreco(c.valorTotal)}</td>
-                          <td className="py-3 text-right text-gray-500">{formatPreco(c.ticketMedio)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            {tab === 'vendedores' && (
-              <div>
-                <h3 className="text-sm font-semibold text-gray-700 mb-3">Desempenho por Vendedor</h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm min-w-[560px]">
-                    <thead>
-                      <tr className="border-b border-gray-200">
-                        <th className="pb-2 font-semibold text-gray-600">#</th>
-                        <th className="pb-2 font-semibold text-gray-600">Vendedor</th>
-                        <th className="pb-2 font-semibold text-gray-600 text-right">Pedidos</th>
-                        <th className="pb-2 font-semibold text-gray-600 text-right">Clientes</th>
-                        <th className="pb-2 font-semibold text-gray-600 text-right">Faturamento</th>
-                        <th className="pb-2 font-semibold text-gray-600 text-right">Ticket Médio</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {vendedores.length === 0 ? (
-                        <tr><td colSpan={6} className="py-8 text-center text-gray-400">Nenhum dado encontrado.</td></tr>
-                      ) : vendedores.map((v, i) => (
-                        <tr key={v.vendedorId} className="border-b border-gray-100">
-                          <td className="py-3 text-gray-400">{i + 1}</td>
-                          <td className="py-3 font-medium text-gray-900">{v.vendedorNome}</td>
-                          <td className="py-3 text-right">{v.totalPedidos}</td>
-                          <td className="py-3 text-right">{v.numClientes}</td>
-                          <td className="py-3 text-right font-semibold">{formatPreco(v.valorTotal)}</td>
-                          <td className="py-3 text-right text-gray-500">{formatPreco(v.ticketMedio)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            {tab === 'estoque' && (
-              <div>
-                <h3 className="text-sm font-semibold text-gray-700 mb-3">Estoque e Giro de Produtos</h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm min-w-[560px]">
-                    <thead>
-                      <tr className="border-b border-gray-200">
-                        <th className="pb-2 font-semibold text-gray-600">Produto</th>
-                        <th className="pb-2 font-semibold text-gray-600 text-right">Estoque</th>
-                        <th className="pb-2 font-semibold text-gray-600 text-right">Vendido</th>
-                        <th className="pb-2 font-semibold text-gray-600 text-right">Receita</th>
-                        <th className="pb-2 font-semibold text-gray-600 text-right">Preço Varejo</th>
-                        <th className="pb-2 font-semibold text-gray-600 text-right">Margem</th>
-                        <th className="pb-2 font-semibold text-gray-600 text-right">Giro</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {estoque.length === 0 ? (
-                        <tr><td colSpan={7} className="py-8 text-center text-gray-400">Nenhum dado encontrado.</td></tr>
-                      ) : estoque.map(e => (
-                        <tr key={e.produtoId} className="border-b border-gray-100">
-                          <td className="py-3 font-medium text-gray-900">{e.produtoNome}</td>
-                          <td className="py-3 text-right">
-                            <span className={`font-semibold ${e.estoqueAtual <= 0 ? 'text-red-600' : e.estoqueAtual <= 5 ? 'text-amber-600' : 'text-gray-900'}`}>
-                              {e.estoqueAtual}
-                            </span>
-                          </td>
-                          <td className="py-3 text-right">{e.quantidadeVendida}</td>
-                          <td className="py-3 text-right font-semibold">{formatPreco(e.receitaTotal)}</td>
-                          <td className="py-3 text-right text-gray-500">{formatPreco(e.precoVarejo)}</td>
-                          <td className="py-3 text-right">
-                            {(e.precoCusto ?? 0) > 0 ? (
-                              <span className={`px-2 py-0.5 rounded text-xs font-medium ${(e.margemValor ?? 0) >= 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
-                                {formatPreco(e.margemValor ?? 0)} · {e.margemPercentual ?? 0}%
-                              </span>
-                            ) : (
-                              <span className="text-xs text-gray-400">sem custo</span>
-                            )}
-                          </td>
-                          <td className="py-3 text-right">
-                            <span className={`px-2 py-0.5 rounded text-xs font-medium ${e.giroEstoque >= 5 ? 'bg-emerald-100 text-emerald-700' : e.giroEstoque >= 2 ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>
-                              {e.giroEstoque}x
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            {tab === 'pagamentos' && (
-              <div>
-                <h3 className="text-sm font-semibold text-gray-700 mb-3">Vendas por Meio de Pagamento</h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm min-w-[560px]">
-                    <thead>
-                      <tr className="border-b border-gray-200">
-                        <th className="pb-2 font-semibold text-gray-600">#</th>
-                        <th className="pb-2 font-semibold text-gray-600">Meio de Pagamento</th>
-                        <th className="pb-2 font-semibold text-gray-600 text-right">Pedidos</th>
-                        <th className="pb-2 font-semibold text-gray-600 text-right">Valor Total</th>
-                        <th className="pb-2 font-semibold text-gray-600 text-right">% do Total</th>
-                        <th className="pb-2 font-semibold text-gray-600 text-right">Ticket Médio</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {vendasPorPagamento.length === 0 ? (
-                        <tr><td colSpan={6} className="py-8 text-center text-gray-400">Nenhum dado encontrado.</td></tr>
-                      ) : vendasPorPagamento.map((p, i) => (
-                        <tr key={i} className="border-b border-gray-100">
-                          <td className="py-3 text-gray-400">{i + 1}</td>
-                          <td className="py-3 font-medium text-gray-900">{p.meioPagamento}</td>
-                          <td className="py-3 text-right">{p.totalPedidos}</td>
-                          <td className="py-3 text-right font-semibold">{formatPreco(p.valorTotal)}</td>
-                          <td className="py-3 text-right text-gray-500">{p.percentual}%</td>
-                          <td className="py-3 text-right text-gray-500">{formatPreco(p.ticketMedio)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
               </div>
             )}
           </>

@@ -70,9 +70,14 @@ export function logoFocusPorFundo(url: string | null | undefined, fundo: 'claro'
   if (fundo === 'claro') {
     if (limpa === '/focus-eshop-logo.png') return '/focus-logo-roxo.png';
     if (limpa === '/focuswordmark.png') return '/focuswordmark-roxo.png';
+    // Assets oficiais V4 (SVG)
+    if (limpa === '/focus-logo-branco.svg') return '/focus-logo-roxo.svg';
+    if (limpa === '/focus-wordmark-branco.svg') return '/focus-wordmark-roxo.svg';
   } else {
     if (limpa === '/focus-logo-roxo.png') return '/focus-eshop-logo.png';
     if (limpa === '/focuswordmark-roxo.png') return '/focuswordmark.png';
+    if (limpa === '/focus-logo-roxo.svg') return '/focus-logo-branco.svg';
+    if (limpa === '/focus-wordmark-roxo.svg') return '/focus-wordmark-branco.svg';
   }
   return midiaUrl(limpa);
 }

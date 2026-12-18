@@ -1,18 +1,18 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Home, Settings, MessageSquare, Package, Map, CheckSquare, Truck,
-  Bell, Users, ClipboardList, Wheat, BookOpen, ShieldCheck, Building2, X,
+  Settings, MessageSquare, Package, Map, CheckSquare, Truck,
+  Bell, Users, ClipboardList, BookOpen, ShieldCheck, Building2, X,
   BadgePercent, Tag, BarChart3, MapPin, ArrowRightLeft, CreditCard,
-  ShieldAlert, ChevronDown, Contact,
+  ShieldAlert, ChevronDown, Contact, Palette,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import GrainPattern from './GrainPattern';
-import TechGridPattern from './TechGridPattern';
+import HalftoneInterativo from './HalftoneInterativo';
 import { entregaService } from '../services/entregaService';
 import { useSistemaStore, CONFIG_PADRAO } from '../store/sistemaStore';
 import { useUiStore } from '../store/uiStore';
 import { getSlug } from '../services/tenantSetup';
+import { useAbasStore } from '../store/abasStore';
 import { logoFocusPorFundo } from '../utils/imageUrl';
 
 interface NavItem {
@@ -42,6 +42,8 @@ export default function Sidebar({ role, setores, usuarioId, className, variant =
   const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const hasSetor = (nome: string) => setores.some(s => normalize(s) === normalize(nome));
   const location = useLocation();
+  const navigate = useNavigate();
+  const fecharTodas = useAbasStore(state => state.fecharTodas);
   const [temEntregasPendentes, setTemEntregasPendentes] = useState(false);
   const config = useSistemaStore((state) => state.config);
 
@@ -66,7 +68,6 @@ export default function Sidebar({ role, setores, usuarioId, className, variant =
     setExpandedSections(prev => ({ ...prev, [label]: !prev[label] }));
   };
   const isExpanded = (label: string) => expandedSections[label] ?? true;
-  const initialMount = useRef(true);
 
   const buildSections = useCallback((): NavSection[] => {
     const sections: NavSection[] = [];
@@ -84,8 +85,7 @@ export default function Sidebar({ role, setores, usuarioId, className, variant =
     }
 
     const geralItems: NavItem[] = [
-      { icon: Home, label: 'Início', path: '/' },
-      { icon: BarChart3, label: 'Painel', path: '/painel' },
+      { icon: BarChart3, label: 'Dashboard', path: '/dashboard' },
       { icon: BookOpen, label: 'Catálogo', path: '/catalogo' },
     ];
     sections.push({ label: 'GERAL', items: geralItems });
@@ -193,6 +193,7 @@ export default function Sidebar({ role, setores, usuarioId, className, variant =
     const sysItems: NavItem[] = [];
     if (isAdmin || hasSetor('Compras')) {
       sysItems.push({ icon: Settings, label: 'Configurações', path: '/configuracoes' });
+      sysItems.push({ icon: Palette, label: 'Personalizar loja', path: '/personalizar-loja' });
     }
     if (sysItems.length > 0) {
       sections.push({ label: 'SISTEMA / CONFIGURAÇÕES', items: sysItems });
@@ -212,15 +213,22 @@ export default function Sidebar({ role, setores, usuarioId, className, variant =
   const { sidebarAberta, setSidebarAberta } = useUiStore();
 
   const isDock = variant === 'dock';
-  const ehFocus = slug === 'focus';
-  const usarEstiloGraos = !ehFocus && (config.tipoEmpresa === 'naturais' || config.tipoEmpresa === 'distribuidora');
   const logoSidebar = logoFocusPorFundo(config.logoUrl || CONFIG_PADRAO.logoUrl, 'escuro');
 
+  // Clicar na logo fecha todas as abas e volta para o Início.
+  const irParaInicio = () => {
+    fecharTodas();
+    if (isDock) onClose?.(); else setSidebarAberta(false);
+    navigate(base || '/');
+  };
+
+  // Só fecha o menu quando a rota realmente muda por causa de um clique nele.
+  // Comparar com o caminho anterior evita fechar na montagem (e no duplo
+  // efeito do StrictMode no desenvolvimento).
+  const ultimoCaminho = useRef(location.pathname);
   useEffect(() => {
-    if (initialMount.current) {
-      initialMount.current = false;
-      return;
-    }
+    if (ultimoCaminho.current === location.pathname) return;
+    ultimoCaminho.current = location.pathname;
     if (isDock) {
       onClose?.();
     } else {
@@ -233,27 +241,28 @@ export default function Sidebar({ role, setores, usuarioId, className, variant =
       {isDock ? (
         <>
           <div
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm transition-opacity duration-300"
+            className="anim-fade-in fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"
             onClick={() => onClose?.()}
             aria-hidden="true"
           />
           <aside
-            className={`fixed inset-0 z-50 flex h-screen w-full flex-col bg-sidebar text-sidebar-foreground ${className ?? ''}`.trim()}
+            className={`anim-slide-in-up fixed inset-0 z-50 flex h-screen w-full flex-col bg-sidebar text-sidebar-foreground ${className ?? ''}`.trim()}
           >
-            {usarEstiloGraos ? (
-              <GrainPattern opacity={0.05} color="#404040" className="inset-0 w-full h-full" animated />
-            ) : (
-              <TechGridPattern opacity={0.14} color="#FFFFFF" size={40} className="inset-0 w-full h-full" />
-            )}
+            <HalftoneInterativo className="inset-0 w-full h-full" cor="255,255,255" base={0.07} destaque={0.3} />
 
             <div className="relative z-10 flex h-16 items-center border-b border-sidebar-border px-5">
-              <div className="flex items-center gap-3 flex-1">
+              <button
+                type="button"
+                onClick={irParaInicio}
+                title="Ir para o início"
+                className="flex flex-1 items-center gap-3 text-left"
+              >
                 <img src={logoSidebar} alt={config.nomeEmpresa} className="h-10 w-10 p-1 object-contain" />
                 <div className="flex flex-col leading-tight">
                   <span className="font-heading font-semibold tracking-wide text-sidebar-foreground">{config.nomeEmpresa}</span>
                   <span className="text-[10px] text-sidebar-muted uppercase tracking-wider">{config.slogan}</span>
                 </div>
-              </div>
+              </button>
               <button
                 type="button"
                 onClick={() => onClose?.()}
@@ -315,14 +324,10 @@ export default function Sidebar({ role, setores, usuarioId, className, variant =
               })}
             </nav>
 
-            <div className="relative z-10 border-t border-sidebar-border px-5 py-3">
-              <div className="flex items-center gap-2">
-                {usarEstiloGraos ? (
-                  <Wheat size={10} className="text-sidebar-muted" />
-                ) : (
-                  <img src="/focus-eshop-logo.png" alt="Focus" className="h-3.5 w-3.5 object-contain opacity-60" />
-                )}
-                <p className="text-[10px] text-sidebar-muted uppercase tracking-wider">Focus · v0.1</p>
+            <div className="relative z-10 border-t border-sidebar-border px-5 py-1.5">
+              <div className="flex items-center gap-2.5">
+                <img src="/focus-logo-branco.svg" alt="Focus" className="h-7 w-7 shrink-0 object-contain" />
+                <img src="/focus-wordmark-branco.svg" alt="Focus" className="h-5 w-auto object-contain" />
               </div>
             </div>
           </aside>
@@ -342,20 +347,21 @@ export default function Sidebar({ role, setores, usuarioId, className, variant =
               sidebarAberta ? 'translate-x-0 shadow-2xl' : '-translate-x-full lg:translate-x-0'
             } ${className ?? ''}`.trim()}
           >
-            {usarEstiloGraos ? (
-              <GrainPattern opacity={0.05} color="#404040" className="inset-0 w-full h-full" animated />
-            ) : (
-              <TechGridPattern opacity={0.14} color="#FFFFFF" size={40} className="inset-0 w-full h-full" />
-            )}
+            <HalftoneInterativo className="inset-0 w-full h-full" cor="255,255,255" base={0.07} destaque={0.3} />
 
             <div className="relative z-10 flex h-16 items-center border-b border-sidebar-border px-3.5">
-              <div className="flex min-w-0 items-center gap-2.5">
+              <button
+                type="button"
+                onClick={irParaInicio}
+                title="Ir para o início"
+                className="flex min-w-0 items-center gap-2.5 text-left"
+              >
                 <img src={logoSidebar} alt={config.nomeEmpresa} className="h-9 w-9 shrink-0 p-1 object-contain" />
                 <div className="flex min-w-0 flex-col leading-tight">
                   <span className="truncate font-heading text-sm font-semibold tracking-wide text-sidebar-foreground">{config.nomeEmpresa}</span>
                   <span className="truncate text-[10px] text-sidebar-muted uppercase tracking-wider">{config.slogan}</span>
                 </div>
-              </div>
+              </button>
               <button
                 type="button"
                 onClick={() => setSidebarAberta(false)}
@@ -417,14 +423,10 @@ export default function Sidebar({ role, setores, usuarioId, className, variant =
               })}
             </nav>
 
-            <div className="relative z-10 border-t border-sidebar-border px-3.5 py-3">
-              <div className="flex items-center gap-2">
-                {usarEstiloGraos ? (
-                  <Wheat size={10} className="text-sidebar-muted" />
-                ) : (
-                  <img src="/focus-eshop-logo.png" alt="Focus" className="h-3.5 w-3.5 object-contain opacity-60" />
-                )}
-                <p className="text-[10px] text-sidebar-muted uppercase tracking-wider">Focus · v0.1</p>
+            <div className="relative z-10 border-t border-sidebar-border px-3.5 py-1.5">
+              <div className="flex items-center gap-2.5">
+                <img src="/focus-logo-branco.svg" alt="Focus" className="h-7 w-7 shrink-0 object-contain" />
+                <img src="/focus-wordmark-branco.svg" alt="Focus" className="h-5 w-auto object-contain" />
               </div>
             </div>
           </aside>
