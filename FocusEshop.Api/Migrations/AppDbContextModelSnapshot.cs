@@ -958,6 +958,15 @@ namespace FocusEshop.Api.Migrations
                     b.Property<string>("SmtpUsuario")
                         .HasColumnType("text");
 
+                    b.Property<string>("StorefrontDraftJson")
+                        .HasColumnType("text");
+
+                    b.Property<string>("StorefrontPublishedJson")
+                        .HasColumnType("text");
+
+                    b.Property<int>("StorefrontSchemaVersion")
+                        .HasColumnType("integer");
+
                     b.Property<string>("SubtextoHero")
                         .HasColumnType("text");
 
@@ -1035,6 +1044,7 @@ namespace FocusEshop.Api.Migrations
                             Slogan = "Amendoim & Especiarias",
                             Slug = "focus-eshop",
                             SmtpUsarSsl = true,
+                            StorefrontSchemaVersion = 1,
                             TipoCarrinho = "pagina",
                             TipoEmpresa = "distribuidora",
                             TipoMenu = "dock",
@@ -1081,6 +1091,7 @@ namespace FocusEshop.Api.Migrations
                             Slogan = "Plataforma de Gestão",
                             Slug = "focus",
                             SmtpUsarSsl = true,
+                            StorefrontSchemaVersion = 1,
                             TipoCarrinho = "pagina",
                             TipoEmpresa = "distribuidora",
                             TipoMenu = "dock",
@@ -2354,6 +2365,9 @@ namespace FocusEshop.Api.Migrations
                     b.Property<bool>("Destaque")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("DetalhesJson")
+                        .HasColumnType("text");
+
                     b.Property<string>("Embalagem")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
@@ -2869,6 +2883,9 @@ namespace FocusEshop.Api.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -2883,48 +2900,56 @@ namespace FocusEshop.Api.Migrations
                         {
                             Id = 1,
                             Categorias = "Vendas;Clientes;Pedidos",
+                            EmpresaId = 1,
                             Nome = "Comercial"
                         },
                         new
                         {
                             Id = 2,
                             Categorias = "Expedição;Conferência",
+                            EmpresaId = 1,
                             Nome = "Separação"
                         },
                         new
                         {
                             Id = 3,
                             Categorias = "Roteirização;Entregas",
+                            EmpresaId = 1,
                             Nome = "Logística"
                         },
                         new
                         {
                             Id = 4,
                             Categorias = "Qualidade;Embarque",
+                            EmpresaId = 1,
                             Nome = "Conferência"
                         },
                         new
                         {
                             Id = 5,
                             Categorias = "Fretes;Rastreamento",
+                            EmpresaId = 1,
                             Nome = "Entregas"
                         },
                         new
                         {
                             Id = 6,
                             Categorias = "Fornecedores;Orçamentos",
+                            EmpresaId = 1,
                             Nome = "Compras"
                         },
                         new
                         {
                             Id = 7,
                             Categorias = "Prospecção;Negociação",
+                            EmpresaId = 1,
                             Nome = "Vendedor"
                         },
                         new
                         {
                             Id = 8,
                             Categorias = "Títulos;Parcela;Relatórios",
+                            EmpresaId = 1,
                             Nome = "Financeiro"
                         });
                 });

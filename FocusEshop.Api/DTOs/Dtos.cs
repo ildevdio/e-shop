@@ -519,6 +519,11 @@ namespace FocusEshop.Api.DTOs
         // Access Token do Mercado Pago (criptografado no banco).
         // Nulo = não mexer. String vazia = apagar o token gravado.
         public string? MercadoPagoAccessToken { get; set; }
+
+        // Personalização da vitrine (JSON versionado). Edição via endpoints /storefront.
+        public string? StorefrontDraftJson { get; set; }
+        public string? StorefrontPublishedJson { get; set; }
+        public int? StorefrontSchemaVersion { get; set; }
     }
 
     public class MeioPagamentoDto
@@ -533,6 +538,12 @@ namespace FocusEshop.Api.DTOs
         public bool Ativo { get; set; } = true;
         public int Ordem { get; set; } = 999;
         public string? ConfigExtras { get; set; }
+    }
+
+    public class StorefrontSaveDto
+    {
+        public string? DraftJson { get; set; }
+        public int? SchemaVersion { get; set; }
     }
 
     public class FaixaFreteDto

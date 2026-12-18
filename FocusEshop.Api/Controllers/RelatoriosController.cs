@@ -98,6 +98,67 @@ namespace FocusEshop.Api.Controllers
             });
         }
 
+        /// <summary>
+        /// DRE simplificado do período: receita, descontos, frete, CMV
+        /// (custo dos produtos vendidos) e lucro bruto.
+        /// </summary>
+        [HttpGet("dre")]
+        public async Task<IActionResult> Dre(
+            [FromQuery] string? dataInicio,
+            [FromQuery] string? dataFim)
+        {
+            var query = _context.Pedidos
+                .Where(p => p.Status != "Cancelado" && p.Status != "Devolvido");
+
+            if (DateTime.TryParse(dataInicio, out var di))
+                query = query.Where(p => p.DataCriacao >= ToUtc(di));
+            if (DateTime.TryParse(dataFim, out var df))
+                query = query.Where(p => p.DataCriacao <= ToUtc(df).AddDays(1).AddTicks(-1));
+
+            var pedidos = await query
+                .Select(p => new { p.ValorTotal, p.ValorFinal, p.Desconto, p.DescontoCupom, p.Acrescimo, p.ValorFrete })
+                .ToListAsync();
+
+            var itensQuery = _context.ItensPedido
+                .Where(i => i.Pedido!.Status != "Cancelado" && i.Pedido!.Status != "Devolvido");
+
+            if (DateTime.TryParse(dataInicio, out var di2))
+                itensQuery = itensQuery.Where(i => i.Pedido!.DataCriacao >= ToUtc(di2));
+            if (DateTime.TryParse(dataFim, out var df2))
+                itensQuery = itensQuery.Where(i => i.Pedido!.DataCriacao <= ToUtc(df2).AddDays(1).AddTicks(-1));
+
+            var itens = await itensQuery
+                .Select(i => new { i.ProdutoId, i.Quantidade })
+                .ToListAsync();
+
+            var custos = await _context.Produtos
+                .Select(p => new { p.Id, p.PrecoCusto })
+                .ToDictionaryAsync(p => p.Id, p => p.PrecoCusto);
+
+            var receitaBruta = pedidos.Sum(p => p.ValorTotal);
+            var descontos = pedidos.Sum(p => p.Desconto) + pedidos.Sum(p => p.DescontoCupom);
+            var acrescimos = pedidos.Sum(p => p.Acrescimo);
+            var frete = pedidos.Sum(p => p.ValorFrete);
+            var receitaLiquida = pedidos.Sum(p => p.ValorFinal);
+            var cmv = itens.Sum(i => i.Quantidade * custos.GetValueOrDefault(i.ProdutoId));
+            var lucroBruto = receitaLiquida - cmv;
+
+            return Ok(new
+            {
+                totalPedidos = pedidos.Count,
+                receitaBruta,
+                descontos,
+                acrescimos,
+                frete,
+                receitaLiquida,
+                cmv,
+                lucroBruto,
+                margemPercentual = receitaLiquida > 0
+                    ? Math.Round(lucroBruto / receitaLiquida * 100, 1)
+                    : 0,
+            });
+        }
+
         [HttpGet("top-produtos")]
         public async Task<IActionResult> TopProdutos(
             [FromQuery] string? dataInicio,

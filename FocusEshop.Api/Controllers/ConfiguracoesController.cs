@@ -1180,6 +1180,11 @@ namespace FocusEshop.Api.Controllers
                 mercadoPagoAccessToken = incluirSegredos ? config.MercadoPagoAccessToken : null,
                 cartaoDisponivel = !string.IsNullOrWhiteSpace(config.MercadoPagoAccessToken),
 
+                // Personalização da vitrine (storefront). Publicado vai para a vitrine; rascunho só para admin.
+                storefrontPublishedJson = config.StorefrontPublishedJson,
+                storefrontDraftJson = incluirSegredos ? config.StorefrontDraftJson : null,
+                storefrontSchemaVersion = config.StorefrontSchemaVersion,
+
                 // Meios de pagamento configurados
                 meiosPagamento = config.MeiosPagamento
                     .Where(m => m.Ativo)
@@ -1199,6 +1204,131 @@ namespace FocusEshop.Api.Controllers
                     })
                     .ToList()
             };
+        }
+
+        // ===== Storefront (personalização visual) =====
+
+        [HttpGet("storefront")]
+        [Authorize]
+        public async Task<IActionResult> GetStorefront()
+        {
+            var config = _tenant.EmpresaId > 0
+                ? await _context.ConfiguracoesSistema.FirstOrDefaultAsync(c => c.Id == _tenant.EmpresaId && c.Ativo)
+                : await _context.ConfiguracoesSistema.FirstOrDefaultAsync(c => c.Ativo);
+
+            if (config == null) return NotFound(new { message = "Empresa não encontrada." });
+
+            return Ok(new
+            {
+                storefrontDraftJson = config.StorefrontDraftJson,
+                storefrontPublishedJson = config.StorefrontPublishedJson,
+                storefrontSchemaVersion = config.StorefrontSchemaVersion,
+            });
+        }
+
+        [HttpPut("storefront/draft")]
+        [Authorize]
+        public async Task<IActionResult> SalvarStorefrontDraft([FromBody] StorefrontSaveDto dto)
+        {
+            var config = _tenant.EmpresaId > 0
+                ? await _context.ConfiguracoesSistema.FirstOrDefaultAsync(c => c.Id == _tenant.EmpresaId && c.Ativo)
+                : await _context.ConfiguracoesSistema.FirstOrDefaultAsync(c => c.Ativo);
+
+            if (config == null) return NotFound(new { message = "Empresa não encontrada." });
+
+            if (dto.DraftJson != null)
+            {
+                if (dto.DraftJson.Length > 500_000)
+                    return BadRequest(new { message = "A configuração visual é grande demais." });
+                try
+                {
+                    using var doc = JsonDocument.Parse(dto.DraftJson);
+                    if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                        return BadRequest(new { message = "Configuração visual inválida." });
+                }
+                catch (JsonException)
+                {
+                    return BadRequest(new { message = "Configuração visual inválida (JSON malformado)." });
+                }
+            }
+
+            config.StorefrontDraftJson = dto.DraftJson;
+            if (dto.SchemaVersion.HasValue && dto.SchemaVersion.Value > 0)
+                config.StorefrontSchemaVersion = dto.SchemaVersion.Value;
+
+            await _context.SaveChangesAsync();
+            return Ok(new { ok = true, storefrontSchemaVersion = config.StorefrontSchemaVersion });
+        }
+
+        [HttpPost("storefront/publish")]
+        [Authorize]
+        public async Task<IActionResult> PublicarStorefront([FromBody] StorefrontSaveDto? dto)
+        {
+            var config = _tenant.EmpresaId > 0
+                ? await _context.ConfiguracoesSistema.FirstOrDefaultAsync(c => c.Id == _tenant.EmpresaId && c.Ativo)
+                : await _context.ConfiguracoesSistema.FirstOrDefaultAsync(c => c.Ativo);
+
+            if (config == null) return NotFound(new { message = "Empresa não encontrada." });
+
+            var draft = dto?.DraftJson ?? config.StorefrontDraftJson;
+            if (string.IsNullOrWhiteSpace(draft))
+                return BadRequest(new { message = "Não há rascunho para publicar." });
+
+            if (draft.Length > 500_000)
+                return BadRequest(new { message = "A configuração visual é grande demais." });
+            try
+            {
+                using var doc = JsonDocument.Parse(draft);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                    return BadRequest(new { message = "Configuração visual inválida." });
+            }
+            catch (JsonException)
+            {
+                return BadRequest(new { message = "Configuração visual inválida (JSON malformado)." });
+            }
+
+            config.StorefrontDraftJson = draft;
+            config.StorefrontPublishedJson = draft;
+            if (dto?.SchemaVersion.HasValue == true && dto.SchemaVersion.Value > 0)
+                config.StorefrontSchemaVersion = dto.SchemaVersion.Value;
+
+            // Mantém campos legados básicos em sincronia quando possível (compat)
+            try
+            {
+                using var doc = JsonDocument.Parse(draft);
+                var root = doc.RootElement;
+                if (root.TryGetProperty("theme", out var themeEl) && themeEl.ValueKind == JsonValueKind.String)
+                {
+                    var theme = themeEl.GetString();
+                    if (theme is "claro" or "wild" or "pop") config.DesignEcommerce = theme;
+                }
+                if (root.TryGetProperty("identity", out var ident) && ident.ValueKind == JsonValueKind.Object)
+                {
+                    if (ident.TryGetProperty("primaryColor", out var pc) && pc.ValueKind == JsonValueKind.String) config.CorPrincipal = pc.GetString() ?? config.CorPrincipal;
+                    if (ident.TryGetProperty("secondaryColor", out var sc) && sc.ValueKind == JsonValueKind.String) config.CorSecundaria = sc.GetString() ?? config.CorSecundaria;
+                    if (ident.TryGetProperty("textColor", out var tc) && tc.ValueKind == JsonValueKind.String) config.CorFonte = tc.GetString();
+                    if (ident.TryGetProperty("headingFont", out var ff) && ff.ValueKind == JsonValueKind.String) config.Fonte = ff.GetString() ?? config.Fonte;
+                }
+            }
+            catch { /* compat best-effort */ }
+
+            await _context.SaveChangesAsync();
+            return Ok(new { ok = true, storefrontSchemaVersion = config.StorefrontSchemaVersion });
+        }
+
+        [HttpPost("storefront/discard")]
+        [Authorize]
+        public async Task<IActionResult> DescartarStorefrontDraft()
+        {
+            var config = _tenant.EmpresaId > 0
+                ? await _context.ConfiguracoesSistema.FirstOrDefaultAsync(c => c.Id == _tenant.EmpresaId && c.Ativo)
+                : await _context.ConfiguracoesSistema.FirstOrDefaultAsync(c => c.Ativo);
+
+            if (config == null) return NotFound(new { message = "Empresa não encontrada." });
+
+            config.StorefrontDraftJson = config.StorefrontPublishedJson;
+            await _context.SaveChangesAsync();
+            return Ok(new { ok = true });
         }
 
         private async Task<string?> ValidarMatrizAsync(int? matrizId, int? propriaId)

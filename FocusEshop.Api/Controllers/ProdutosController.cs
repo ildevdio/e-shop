@@ -157,6 +157,7 @@ namespace FocusEshop.Api.Controllers
                 VendidoAGranel = dto.VendidoAGranel,
                 Embalagem = dto.Embalagem,
                 UnidadeVenda = dto.UnidadeVenda,
+                DetalhesJson = dto.DetalhesJson,
                 ImagemUrl = dto.ImagemUrl,
                 Ativo = dto.Ativo,
                 Destaque = dto.Destaque,
@@ -189,6 +190,7 @@ namespace FocusEshop.Api.Controllers
             produto.VendidoAGranel = dto.VendidoAGranel;
             produto.Embalagem = dto.Embalagem;
             produto.UnidadeVenda = dto.UnidadeVenda;
+            produto.DetalhesJson = dto.DetalhesJson;
             produto.ImagemUrl = dto.ImagemUrl;
             produto.Ativo = dto.Ativo;
             produto.Destaque = dto.Destaque;

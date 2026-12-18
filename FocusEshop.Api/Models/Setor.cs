@@ -4,10 +4,16 @@ using System.Text.Json;
 
 namespace FocusEshop.Api.Models
 {
-    public class Setor
+    /// <summary>
+    /// Setor de usuários. Pertence a uma empresa (IEmpresa): o filtro global
+    /// do AppDbContext garante que um tenant nunca enxergue setores de outro.
+    /// </summary>
+    public class Setor : IEmpresa
     {
         [Key]
         public int Id { get; set; }
+
+        public int EmpresaId { get; set; }
 
         [Required]
         [StringLength(100)]

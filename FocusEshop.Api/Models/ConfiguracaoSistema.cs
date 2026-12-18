@@ -192,5 +192,11 @@ namespace FocusEshop.Api.Models
         public bool ModuloWhatsappAtivo { get; set; }
         public bool ModuloIfoodAtivo { get; set; }
         public bool ModuloBancoExternoAtivo { get; set; }
+
+        // Personalização visual da vitrine (editor tipo Shopify).
+        // JSON versionado com tema/identidade/seções. Draft = edição; Published = loja pública.
+        public string? StorefrontDraftJson { get; set; }
+        public string? StorefrontPublishedJson { get; set; }
+        public int StorefrontSchemaVersion { get; set; } = 1;
     }
 }

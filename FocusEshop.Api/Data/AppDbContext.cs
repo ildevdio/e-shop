@@ -138,6 +138,7 @@ namespace FocusEshop.Api.Data
                 .HasDefaultValue("produto");
 
             modelBuilder.Entity<Usuario>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
+            modelBuilder.Entity<Setor>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<Cliente>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<Contato>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<Produto>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
@@ -628,14 +629,14 @@ namespace FocusEshop.Api.Data
 
             // Seed: Setores
             modelBuilder.Entity<Setor>().HasData(
-                new Setor { Id = 1, Nome = "Comercial", Categorias = "Vendas;Clientes;Pedidos" },
-                new Setor { Id = 2, Nome = "Separação", Categorias = "Expedição;Conferência" },
-                new Setor { Id = 3, Nome = "Logística", Categorias = "Roteirização;Entregas" },
-                new Setor { Id = 4, Nome = "Conferência", Categorias = "Qualidade;Embarque" },
-                new Setor { Id = 5, Nome = "Entregas", Categorias = "Fretes;Rastreamento" },
-                new Setor { Id = 6, Nome = "Compras", Categorias = "Fornecedores;Orçamentos" },
-                new Setor { Id = 7, Nome = "Vendedor", Categorias = "Prospecção;Negociação" },
-                new Setor { Id = 8, Nome = "Financeiro", Categorias = "Títulos;Parcela;Relatórios" }
+                new Setor { Id = 1, EmpresaId = 1, Nome = "Comercial", Categorias = "Vendas;Clientes;Pedidos" },
+                new Setor { Id = 2, EmpresaId = 1, Nome = "Separação", Categorias = "Expedição;Conferência" },
+                new Setor { Id = 3, EmpresaId = 1, Nome = "Logística", Categorias = "Roteirização;Entregas" },
+                new Setor { Id = 4, EmpresaId = 1, Nome = "Conferência", Categorias = "Qualidade;Embarque" },
+                new Setor { Id = 5, EmpresaId = 1, Nome = "Entregas", Categorias = "Fretes;Rastreamento" },
+                new Setor { Id = 6, EmpresaId = 1, Nome = "Compras", Categorias = "Fornecedores;Orçamentos" },
+                new Setor { Id = 7, EmpresaId = 1, Nome = "Vendedor", Categorias = "Prospecção;Negociação" },
+                new Setor { Id = 8, EmpresaId = 1, Nome = "Financeiro", Categorias = "Títulos;Parcela;Relatórios" }
             );
 
             // Seed: Unidades de medida

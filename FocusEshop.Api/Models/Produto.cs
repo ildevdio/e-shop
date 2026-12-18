@@ -56,6 +56,13 @@ namespace FocusEshop.Api.Models
         [StringLength(50)]
         public string? UnidadeVenda { get; set; }
 
+        /// <summary>
+        /// Categorias de detalhes do produto em JSON: [{ titulo, conteudo,
+        /// exibicao: "chip" | "texto" | "aba" }]. "chip" aparece junto ao
+        /// nome, "texto" no corpo e "aba" na seção de detalhes da vitrine.
+        /// </summary>
+        public string? DetalhesJson { get; set; }
+
         [StringLength(200)]
         public string? ImagemUrl { get; set; }
 

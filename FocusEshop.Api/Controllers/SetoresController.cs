@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using FocusEshop.Api.Data;
 using FocusEshop.Api.Models;
+using FocusEshop.Api.Services;
 
 namespace FocusEshop.Api.Controllers
 {
@@ -11,10 +12,12 @@ namespace FocusEshop.Api.Controllers
     public class SetoresController : ControllerBase
     {
         private readonly AppDbContext _context;
+        private readonly ITenantContext _tenant;
 
-        public SetoresController(AppDbContext context)
+        public SetoresController(AppDbContext context, ITenantContext tenant)
         {
             _context = context;
+            _tenant = tenant;
         }
 
         [HttpGet]
@@ -45,6 +48,7 @@ namespace FocusEshop.Api.Controllers
 
             var setor = new Setor
             {
+                EmpresaId = _tenant.EmpresaId,
                 Nome = nome,
                 Categorias = NormalizarCategorias(dto.Categorias)
             };
@@ -56,7 +60,9 @@ namespace FocusEshop.Api.Controllers
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateSetor(int id, [FromBody] SetorDto dto)
         {
-            var setor = await _context.Setores.FindAsync(id);
+            // FirstOrDefault (e não FindAsync) para o filtro global de empresa valer:
+            // FindAsync ignora query filters e permitiria editar setor de outro tenant.
+            var setor = await _context.Setores.FirstOrDefaultAsync(s => s.Id == id);
             if (setor == null) return NotFound();
 
             var nome = dto.Nome?.Trim() ?? string.Empty;
@@ -92,7 +98,7 @@ namespace FocusEshop.Api.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteSetor(int id)
         {
-            var setor = await _context.Setores.FindAsync(id);
+            var setor = await _context.Setores.FirstOrDefaultAsync(s => s.Id == id);
             if (setor == null) return NotFound();
             // Verificar se há usuários associados a este setor
             if (_context.UsuarioSetores.Any(us => us.SetorId == id))
