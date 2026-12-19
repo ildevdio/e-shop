@@ -293,7 +293,7 @@ export const DESIGNS_ECOMMERCE: Record<string, DesignEcommerce> = {
       navAlphaMin: 0,
       navTexto: '#ffffff',
       navBtnConta: 'backdrop-blur-md bg-white/10 border border-white/25 text-white hover:bg-white/20',
-      navBtnCarrinho: 'bg-white text-[#1A1917] hover:bg-[#F2F0EB]',
+      navBtnCarrinho: 'bg-ecom-strong text-white hover:opacity-90',
       navBtnMenu: 'backdrop-blur-md bg-white/10 border border-white/25 text-white hover:bg-white/20',
       cardClasse: 'rounded-lg border border-ecom-border bg-ecom-card',
       cardSombra: 'shadow-[0_1px_6px_rgba(20,19,18,0.04)] hover:shadow-[0_18px_44px_rgba(20,19,18,0.10)] hover:-translate-y-1',
@@ -347,10 +347,10 @@ export const DESIGNS_ECOMMERCE: Record<string, DesignEcommerce> = {
       navRgb: '250,248,245',
       navAlphaMax: 0.98,
       navAlphaMin: 0.92,
-      navTexto: '#141210',
-      navBtnConta: 'bg-transparent border border-black/20 text-[#141210] hover:bg-[#141210] hover:text-white',
-      navBtnCarrinho: 'bg-[#141210] text-white hover:bg-primary',
-      navBtnMenu: 'bg-transparent border border-black/20 text-[#141210] hover:bg-[#141210] hover:text-white',
+      navTexto: 'var(--color-ecom-text)',
+      navBtnConta: 'bg-transparent border border-ecom-strong/25 text-ecom-strong hover:bg-ecom-strong hover:text-white',
+      navBtnCarrinho: 'bg-ecom-strong text-white hover:opacity-90',
+      navBtnMenu: 'bg-transparent border border-ecom-strong/25 text-ecom-strong hover:bg-ecom-strong hover:text-white',
       cardClasse: 'rounded-sm border border-ecom-border bg-ecom-card',
       cardSombra: 'shadow-none hover:shadow-[0_18px_44px_rgba(20,18,16,0.10)] hover:-translate-y-0.5',
       botaoClasse: 'rounded-sm uppercase tracking-[0.22em] text-[11px] font-semibold',
@@ -375,16 +375,16 @@ export const DESIGNS_ECOMMERCE: Record<string, DesignEcommerce> = {
       navRgb: '248,248,246',
       navAlphaMax: 0.98,
       navAlphaMin: 0.9,
-      navTexto: '#171717',
-      navBtnConta: 'bg-transparent border-2 border-[#171717] text-[#171717] hover:bg-[#171717] hover:text-white',
-      navBtnCarrinho: 'bg-[#FF5B35] text-white hover:bg-[#e64a26]',
-      navBtnMenu: 'bg-transparent border-2 border-[#171717] text-[#171717] hover:bg-[#171717] hover:text-white',
+      navTexto: 'var(--color-ecom-text)',
+      navBtnConta: 'bg-transparent border-2 border-ecom-strong text-ecom-strong hover:bg-ecom-strong hover:text-white',
+      navBtnCarrinho: 'bg-ecom-secondary text-ecom-secondary-foreground hover:opacity-90',
+      navBtnMenu: 'bg-transparent border-2 border-ecom-strong text-ecom-strong hover:bg-ecom-strong hover:text-white',
       cardClasse: 'rounded-2xl border-2 border-ecom-text bg-ecom-card',
       cardSombra: 'shadow-[4px_4px_0_0_var(--color-ecom-text)] hover:shadow-[6px_6px_0_0_var(--color-ecom-text)] hover:-translate-y-0.5',
       botaoClasse: 'rounded-full uppercase tracking-wide font-black',
       stepperClasse: 'rounded-full border-2 border-ecom-text',
       heroOverlay: 'bg-gradient-to-t from-black/70 via-black/20 to-transparent',
-      tickerClasse: 'bg-[#171717] text-white',
+      tickerClasse: 'bg-ecom-strong text-white',
       tituloTransform: 'uppercase',
     },
   },
@@ -403,9 +403,9 @@ export const DESIGNS_ECOMMERCE: Record<string, DesignEcommerce> = {
       navRgb: '246,243,233',
       navAlphaMax: 0.99,
       navAlphaMin: 0.94,
-      navTexto: '#33372F',
+      navTexto: 'var(--color-ecom-text)',
       navBtnConta: 'border border-ecom-strong/25 bg-transparent text-ecom-text hover:border-ecom-strong hover:bg-ecom-strong hover:text-white',
-      navBtnCarrinho: 'bg-ecom-strong text-white hover:bg-[#253a29]',
+      navBtnCarrinho: 'bg-ecom-strong text-white hover:opacity-90',
       navBtnMenu: 'border border-ecom-strong/25 bg-transparent text-ecom-text hover:bg-ecom-strong hover:text-white',
       cardClasse: 'rounded-xl border border-ecom-border bg-ecom-card',
       cardSombra: 'shadow-[0_2px_16px_rgba(48,71,53,0.05)] hover:shadow-[0_18px_36px_rgba(48,71,53,0.13)] hover:-translate-y-1',
@@ -955,10 +955,12 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
     let ecomText = corFonte;
     let ecomMuted = design.muted;
     let ecomBorder = design.border;
-    let ecomStrong = design.strong;
+    // O "forte" da vitrine é a cor de ação configurada pela loja, não o tom
+    // fixo do design: botões, etiquetas e faixas devem seguir a identidade.
+    let ecomStrong = corBotao;
     let ecomStrongEscura = darken(ecomStrong, 0.2);
-    let ecomDeep = darken(cor, 0.7);
-    let ecomTint = mix(cor, '#ffffff', 0.55);
+    let ecomDeep = darken(corBotao, 0.7);
+    let ecomTint = mix(corBotao, '#ffffff', 0.55);
     let ecomWarn = secundaria;
     let ecomWarnForeground = secundariaForeground;
 
@@ -1000,6 +1002,12 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
     root.style.setProperty('--color-ecom-muted', ecomMuted);
     root.style.setProperty('--color-ecom-border', ecomBorder);
     root.style.setProperty('--color-ecom-strong', ecomStrong);
+    // Texto sobre a cor de ação: o contraste configurado para os botões, ou
+    // calculado sobre o tom do Wild, que deriva da paleta da loja.
+    root.style.setProperty(
+      '--color-ecom-strong-foreground',
+      temaId === 'wild' ? (luminancia(ecomStrong) > 0.55 ? '#0a0a0a' : '#ffffff') : foreground,
+    );
     root.style.setProperty('--color-ecom-strong-escura', ecomStrongEscura);
     root.style.setProperty('--color-ecom-deep', ecomDeep);
     root.style.setProperty('--color-ecom-tint', ecomTint);

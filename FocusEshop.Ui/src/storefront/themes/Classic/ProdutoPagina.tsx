@@ -141,7 +141,7 @@ export function ProdutoPagina() {
           <button
             onClick={adicionarDoDetalhe}
             disabled={esgotado}
-            className={`mt-4 w-full py-4 text-[10px] uppercase tracking-[0.3em] transition-opacity ${esgotado ? 'cursor-not-allowed bg-ecom-fill text-ecom-muted' : 'bg-ecom-strong text-white hover:opacity-85'}`}
+            className={`mt-4 w-full py-4 text-[10px] uppercase tracking-[0.3em] transition-opacity ${esgotado ? 'cursor-not-allowed bg-ecom-fill text-ecom-muted' : 'bg-ecom-strong text-ecom-strong-foreground hover:opacity-85'}`}
           >
             {esgotado ? 'Produto esgotado' : `Adicionar ${qtdDetalhe} ${produto.unidadeVenda?.toLowerCase() || (qtdDetalhe === 1 ? 'item' : 'itens')}`}
           </button>

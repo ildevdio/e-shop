@@ -101,7 +101,7 @@ function Header() {
   return (
     <>
     <header className="sticky top-0 z-40 border-b border-ecom-border bg-ecom-bg/95 backdrop-blur">
-      <div className="bg-ecom-strong text-white">
+      <div className="bg-ecom-strong text-ecom-strong-foreground">
         <Container className="flex min-h-9 items-center justify-between gap-4 py-2 text-[10px] font-semibold uppercase tracking-[0.16em] sm:tracking-[0.22em]">
           <span className="truncate">{config.slogan || 'Produtos naturais selecionados'}</span>
           <span className="hidden items-center gap-4 md:flex">
@@ -157,7 +157,7 @@ function Header() {
           {mostrarCarrinho && (
             <button
               onClick={abrirCarrinho}
-              className="relative inline-flex items-center gap-2 rounded-full bg-ecom-strong px-3.5 py-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white transition-opacity hover:opacity-90"
+              className="relative inline-flex items-center gap-2 rounded-full bg-ecom-strong px-3.5 py-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ecom-strong-foreground transition-opacity hover:opacity-90"
             >
               <ShoppingBag size={15} />
               <span className="hidden sm:inline">Sacola</span>
@@ -250,7 +250,7 @@ function Header() {
               )}
               <button onClick={() => { abrirCarrinho(); setMenuAberto(false); }} className="flex items-center gap-2.5 rounded-xl border border-ecom-border bg-ecom-card px-4 py-3 text-left text-sm text-ecom-text">
                 <ShoppingBag size={15} className="text-ecom-strong" /> Minha sacola
-                {totalItensCarrinho > 0 && <span className="ml-auto rounded-full bg-ecom-strong px-2 py-0.5 text-[9px] font-bold text-white">{totalItensCarrinho}</span>}
+                {totalItensCarrinho > 0 && <span className="ml-auto rounded-full bg-ecom-strong px-2 py-0.5 text-[9px] font-bold text-ecom-strong-foreground">{totalItensCarrinho}</span>}
               </button>
               <LinkWhatsApp className="flex items-center gap-2.5 rounded-xl border border-ecom-border bg-ecom-card px-4 py-3 text-sm text-ecom-text">
                 <MessageCircle size={15} className="text-ecom-strong" /> Falar no WhatsApp
@@ -291,11 +291,12 @@ function Hero() {
         ? produtoImagemUrl(produtosDestaque[0])
         : '';
 
+  // O véu da foto usa a cor forte configurada, não um verde fixo do tema.
   const overlayClasse = overlay === 'soft'
-    ? 'bg-gradient-to-t from-[#1d2b20]/50 via-[#1d2b20]/10 to-transparent'
+    ? 'bg-gradient-to-t from-ecom-strong/50 via-ecom-strong/10 to-transparent'
     : overlay === 'strong'
-      ? 'bg-gradient-to-t from-[#1d2b20]/85 via-[#1d2b20]/40 to-[#1d2b20]/10'
-      : 'bg-gradient-to-t from-[#1d2b20]/72 via-[#1d2b20]/25 to-transparent';
+      ? 'bg-gradient-to-t from-ecom-strong/85 via-ecom-strong/40 to-ecom-strong/10'
+      : 'bg-gradient-to-t from-ecom-strong/70 via-ecom-strong/25 to-transparent';
   const alturaClasse = altura === 'sm'
     ? 'min-h-[330px] sm:min-h-[380px]'
     : altura === 'lg'
@@ -563,7 +564,7 @@ function Promocoes() {
     ? 'bg-ecom-secondary text-ecom-secondary-foreground'
     : cor === 'dark'
       ? 'bg-ecom-text text-white'
-      : 'bg-ecom-strong text-white';
+      : 'bg-ecom-strong text-ecom-strong-foreground';
   const imagemBanner = imagem
     ? midiaUrl(imagem)
     : produtosPromo[0]
@@ -692,7 +693,7 @@ function Marcas() {
               <button
                 key={m.id}
                 onClick={() => aplicarFiltroMarca(ativa ? null : m.id)}
-                className={`flex items-center gap-2 rounded-full border px-4 py-2 transition-colors ${ativa ? 'border-ecom-strong bg-ecom-strong text-white' : 'border-ecom-border bg-ecom-card text-ecom-text hover:border-ecom-strong'}`}
+                className={`flex items-center gap-2 rounded-full border px-4 py-2 transition-colors ${ativa ? 'border-ecom-strong bg-ecom-strong text-ecom-strong-foreground' : 'border-ecom-border bg-ecom-card text-ecom-text hover:border-ecom-strong'}`}
               >
                 {m.imagemUrl ? (
                   <img src={midiaUrl(m.imagemUrl)} alt="" className="h-6 w-6 rounded-full object-cover" />
@@ -728,7 +729,7 @@ function Catalogo() {
     aplicarFiltroMarca(null);
   };
   const chip = (ativo: boolean) =>
-    `rounded-full border px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] transition-colors ${ativo ? 'border-ecom-strong bg-ecom-strong text-white' : 'border-ecom-border bg-ecom-card text-ecom-text hover:border-ecom-strong'}`;
+    `rounded-full border px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] transition-colors ${ativo ? 'border-ecom-strong bg-ecom-strong text-ecom-strong-foreground' : 'border-ecom-border bg-ecom-card text-ecom-text hover:border-ecom-strong'}`;
   const semFiltro = qtdFiltrosAtivos === 0 && categoriaFiltrada === null && departamentoFiltrado === null && marcaFiltradaId === null;
 
   return (
@@ -823,14 +824,14 @@ function Rodape() {
   const linksExtras = valor<Array<{ label: string; url: string }>>('footer', 'links', []);
 
   return (
-    <footer className="mt-auto bg-ecom-strong text-white">
+    <footer className="mt-auto bg-ecom-strong text-ecom-strong-foreground">
       <Container className="grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr] lg:py-16">
         <div>
           <div className="flex items-center gap-3">
             {config.logoUrl ? (
               <img src={midiaUrl(config.logoUrl)} alt={config.nomeEmpresa} className="h-11 w-auto max-w-[170px] rounded-md bg-white/90 object-contain p-1" />
             ) : (
-              <Folha size={34} className="text-[#A8B89A]" />
+              <Folha size={34} className="text-white/70" />
             )}
             <p className="font-heading text-2xl leading-none">{config.nomeEmpresa}</p>
           </div>
@@ -916,12 +917,12 @@ function BarraCarrinho() {
           className="mx-auto flex w-full max-w-xl items-center justify-between gap-4 rounded-full border border-ecom-strong/20 bg-ecom-card px-5 py-3 text-ecom-text shadow-[0_16px_40px_rgba(48,71,53,0.25)]"
         >
           <span className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em]">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ecom-strong text-white"><ShoppingBag size={14} /></span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ecom-strong text-ecom-strong-foreground"><ShoppingBag size={14} /></span>
             {totalItensCarrinho} {totalItensCarrinho === 1 ? 'item' : 'itens'}
           </span>
           <span className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em]">
             {moeda(valorTotalCarrinho)}
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ecom-strong text-white"><ArrowRight size={14} /></span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ecom-strong text-ecom-strong-foreground"><ArrowRight size={14} /></span>
           </span>
         </button>
       </div>

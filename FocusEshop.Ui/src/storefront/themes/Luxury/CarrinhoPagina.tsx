@@ -22,7 +22,7 @@ export function CarrinhoPagina() {
         <p className="mt-4 text-sm text-ecom-muted">Sua sacola está vazia. Explore a coleção com calma.</p>
         <button
           onClick={() => setVista('catalogo')}
-          className="mt-10 inline-flex items-center gap-3 border border-ecom-text px-8 py-4 text-[9px] uppercase tracking-[0.3em] text-ecom-text transition-colors hover:bg-ecom-text hover:text-ecom-bg"
+          className="mt-10 inline-flex items-center gap-3 border border-ecom-text px-8 py-4 text-[9px] uppercase tracking-[0.3em] text-ecom-text transition-colors hover:bg-ecom-strong hover:text-ecom-strong-foreground"
         >
           <ArrowLeft size={13} /> Ver coleção
         </button>
@@ -127,7 +127,7 @@ export function CarrinhoPagina() {
 
             <button
               onClick={irParaCheckout}
-              className="mt-6 flex w-full items-center justify-center gap-3 bg-ecom-text py-4 text-[9px] uppercase tracking-[0.3em] text-ecom-bg transition-opacity hover:opacity-85"
+              className="mt-6 flex w-full items-center justify-center gap-3 bg-ecom-strong py-4 text-[9px] uppercase tracking-[0.3em] text-ecom-strong-foreground transition-opacity hover:opacity-85"
             >
               Finalizar compra <ArrowRight size={13} />
             </button>

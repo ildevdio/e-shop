@@ -73,7 +73,7 @@ export function CheckoutPagina() {
         </p>
         <button
           onClick={checkout.concluirPedido}
-          className="mt-10 inline-flex items-center gap-3 border border-ecom-text px-8 py-4 text-[9px] uppercase tracking-[0.3em] text-ecom-text transition-colors hover:bg-ecom-text hover:text-ecom-bg"
+          className="mt-10 inline-flex items-center gap-3 border border-ecom-text px-8 py-4 text-[9px] uppercase tracking-[0.3em] text-ecom-text transition-colors hover:bg-ecom-strong hover:text-ecom-strong-foreground"
         >
           Voltar à coleção <ArrowRight size={13} />
         </button>
@@ -86,7 +86,7 @@ export function CheckoutPagina() {
       <div className="mx-auto w-full max-w-[1400px] px-6 py-28 text-center md:px-10">
         <h1 className="font-heading text-4xl text-ecom-text">Sua sacola está vazia</h1>
         <p className="mt-3 text-sm text-ecom-muted">Escolha uma peça antes de finalizar.</p>
-        <button onClick={() => loja.setVista('catalogo')} className="mt-8 border border-ecom-text px-8 py-4 text-[9px] uppercase tracking-[0.3em] hover:bg-ecom-text hover:text-ecom-bg">
+        <button onClick={() => loja.setVista('catalogo')} className="mt-8 border border-ecom-text px-8 py-4 text-[9px] uppercase tracking-[0.3em] hover:bg-ecom-strong hover:text-ecom-strong-foreground">
           Ver coleção
         </button>
       </div>
@@ -280,7 +280,7 @@ export function CheckoutPagina() {
               onClick={checkout.finalizarPedido}
               disabled={!checkout.podeFinalizar}
               className={`mt-6 flex w-full items-center justify-center gap-3 py-4 text-[9px] uppercase tracking-[0.3em] transition-opacity ${
-                checkout.podeFinalizar ? 'bg-ecom-text text-ecom-bg hover:opacity-85' : 'cursor-not-allowed bg-ecom-fill text-ecom-muted'
+                checkout.podeFinalizar ? 'bg-ecom-strong text-ecom-strong-foreground hover:opacity-85' : 'cursor-not-allowed bg-ecom-fill text-ecom-muted'
               }`}
             >
               {checkout.enviando ? 'Enviando...' : checkout.freteBloqueado ? 'Informe um CEP válido' : 'Confirmar pedido'}

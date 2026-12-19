@@ -135,7 +135,7 @@ export function CheckoutPagina() {
                   onClick={() => checkout.setTipoEntrega(tipo)}
                   className={`flex-1 rounded-full border-2 border-ecom-text py-2.5 text-[10px] font-black uppercase transition-all ${
                     checkout.tipoEntrega === tipo
-                      ? 'bg-ecom-text text-ecom-card shadow-[2px_2px_0_0_var(--color-ecom-text)]'
+                      ? 'bg-ecom-strong text-ecom-strong-foreground shadow-[2px_2px_0_0_var(--color-ecom-text)]'
                       : 'bg-ecom-bg text-ecom-text hover:bg-ecom-surface'
                   }`}
                 >

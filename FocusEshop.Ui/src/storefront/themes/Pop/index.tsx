@@ -34,7 +34,7 @@ function LinkWhatsapp({ className, children }: { className?: string; children: R
 
 function Marquee({ texto }: { texto: string }) {
   return (
-    <div className="overflow-hidden border-y-2 border-ecom-text bg-ecom-text py-1.5 text-white">
+    <div className="overflow-hidden border-y-2 border-ecom-text bg-ecom-strong py-1.5 text-ecom-strong-foreground">
       <div className="flex w-max gap-8 whitespace-nowrap text-[10px] font-black uppercase tracking-[0.24em]">
         {Array.from({ length: 8 }).map((_, i) => <span key={i}>{texto} <span className="text-ecom-secondary">★</span></span>)}
       </div>
@@ -65,7 +65,7 @@ function Header() {
             { rotulo: 'Catálogo', acao: buscarECatalogo },
             { rotulo: 'Categorias', acao: abrirFiltros },
           ].map((item) => (
-            <button key={item.rotulo} onClick={item.acao} className="rounded-full px-3.5 py-2 text-[11px] font-black uppercase tracking-wide text-ecom-text transition-colors hover:bg-ecom-text hover:text-ecom-bg">
+            <button key={item.rotulo} onClick={item.acao} className="rounded-full px-3.5 py-2 text-[11px] font-black uppercase tracking-wide text-ecom-text transition-colors hover:bg-ecom-strong hover:text-ecom-strong-foreground">
               {item.rotulo}
             </button>
           ))}
@@ -84,10 +84,10 @@ function Header() {
         </button>
 
         <div className="flex items-center justify-end gap-2 md:gap-3">
-          <button onClick={() => setBuscaAberta((v) => !v)} aria-label="Buscar" className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-ecom-text bg-ecom-bg text-ecom-text transition-colors hover:bg-ecom-text hover:text-ecom-bg">
+          <button onClick={() => setBuscaAberta((v) => !v)} aria-label="Buscar" className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-ecom-text bg-ecom-bg text-ecom-text transition-colors hover:bg-ecom-strong hover:text-ecom-strong-foreground">
             <Search size={16} strokeWidth={2.5} />
           </button>
-          <button onClick={abrirConta} aria-label="Minha conta" className="hidden h-9 w-9 items-center justify-center rounded-full border-2 border-ecom-text bg-ecom-bg text-ecom-text transition-colors hover:bg-ecom-text hover:text-ecom-bg sm:flex">
+          <button onClick={abrirConta} aria-label="Minha conta" className="hidden h-9 w-9 items-center justify-center rounded-full border-2 border-ecom-text bg-ecom-bg text-ecom-text transition-colors hover:bg-ecom-strong hover:text-ecom-strong-foreground sm:flex">
             <User size={16} strokeWidth={2.5} />
           </button>
           <button onClick={abrirCarrinho} className="flex items-center gap-2 rounded-full border-2 border-ecom-text bg-ecom-secondary px-3 py-1.5 text-[10px] font-black uppercase text-ecom-secondary-foreground shadow-[2px_2px_0_0_var(--color-ecom-text)] transition-transform active:translate-x-0.5 active:translate-y-0.5 active:shadow-none">
@@ -293,14 +293,14 @@ function Stepper({ produto }: { produto: Produto }) {
   }
   if (qtd === 0) {
     return (
-      <button onClick={() => setQtdCarrinho(produto.id, 1)} className="w-full rounded-full border-2 border-ecom-text bg-ecom-bg py-2 text-[10px] font-black uppercase text-ecom-text transition-transform hover:bg-ecom-text hover:text-ecom-bg active:scale-95">
+      <button onClick={() => setQtdCarrinho(produto.id, 1)} className="w-full rounded-full border-2 border-ecom-strong bg-ecom-bg py-2 text-[10px] font-black uppercase text-ecom-strong transition-transform hover:bg-ecom-strong hover:text-ecom-strong-foreground active:scale-95">
         Eu quero
       </button>
     );
   }
   return (
     <div className="flex items-center justify-between rounded-full border-2 border-ecom-text bg-ecom-bg px-1.5 py-1">
-      <button onClick={() => setQtdCarrinho(produto.id, qtd - 1)} className="flex h-6 w-6 items-center justify-center rounded-full bg-ecom-text text-ecom-bg" aria-label="Diminuir"><Minus size={12} strokeWidth={3} /></button>
+      <button onClick={() => setQtdCarrinho(produto.id, qtd - 1)} className="flex h-6 w-6 items-center justify-center rounded-full bg-ecom-strong text-ecom-strong-foreground" aria-label="Diminuir"><Minus size={12} strokeWidth={3} /></button>
       <span className="text-xs font-black">{qtd}</span>
       <button onClick={() => setQtdCarrinho(produto.id, qtd + 1)} className="flex h-6 w-6 items-center justify-center rounded-full bg-ecom-secondary text-ecom-secondary-foreground" aria-label="Aumentar"><Plus size={12} strokeWidth={3} /></button>
     </div>
@@ -430,7 +430,7 @@ function Catalogo() {
 
   const chip = (ativo: boolean) =>
     `rounded-full border-2 border-ecom-text px-3.5 py-1.5 text-[9px] font-black uppercase tracking-wide transition-all ${
-      ativo ? 'bg-ecom-text text-ecom-bg' : 'bg-ecom-card text-ecom-text hover:-translate-y-0.5'
+      ativo ? 'bg-ecom-strong text-ecom-strong-foreground' : 'bg-ecom-card text-ecom-text hover:-translate-y-0.5'
     }`;
 
   return (

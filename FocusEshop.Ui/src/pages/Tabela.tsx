@@ -1601,7 +1601,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
         <aside className={`hidden md:flex fixed left-0 top-0 bottom-0 z-30 flex-col bg-ecom-surface border-r border-ecom-border transition-[width] duration-300 ${sidebarExpandida ? 'w-72' : 'w-16'}`}>
           {sidebarExpandida ? (
             <>
-              <div className={`flex items-center justify-between shrink-0 ${isWild ? 'h-8 px-3 bg-ecom-strong text-white' : 'px-5 py-4 bg-primary text-primary-foreground'}`}>
+              <div className={`flex items-center justify-between shrink-0 ${isWild ? 'h-8 px-3 bg-ecom-strong text-ecom-strong-foreground' : 'px-5 py-4 bg-primary text-primary-foreground'}`}>
                 {cabecalhoMostrarLogo && <img src={midiaUrl(config.logoUrl || CONFIG_PADRAO.logoUrl)} alt={config.nomeEmpresa} className={`object-contain ${isWild ? 'h-6 w-auto max-w-[130px]' : 'h-9 w-auto max-w-[180px]'}`} />}
                 <button onClick={() => setSidebarExpandida(false)} title="Recolher" className={`p-1 rounded-full transition-colors shrink-0 ${isWild ? 'hover:bg-white/15' : 'hover:bg-white/10'}`}><ChevronLeft size={isWild ? 16 : 20} /></button>
               </div>
@@ -1656,7 +1656,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
             <div className={`flex flex-col items-center gap-3 ${isWild ? 'py-0' : 'py-4'}`}>
               {isWild ? (
                 <div className="h-8 w-full shrink-0">
-                  <button onClick={() => setSidebarExpandida(true)} title="Expandir menu" className="h-8 w-full flex items-center justify-center bg-ecom-strong text-white hover:bg-white/15 transition-colors">
+                  <button onClick={() => setSidebarExpandida(true)} title="Expandir menu" className="h-8 w-full flex items-center justify-center bg-ecom-strong text-ecom-strong-foreground hover:bg-white/15 transition-colors">
                     <ChevronRight size={18} />
                   </button>
                 </div>
@@ -1701,7 +1701,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
       {/* ── Nav fixa (dock / hamburguer / lateral) ── */}
       {isWild ? (
         <div className={`fixed top-0 right-0 z-40 transition-[left] duration-300 ${config.tipoMenu === 'lateral' ? (sidebarExpandida ? 'md:left-72' : 'md:left-16') : 'left-0'}`}>
-          <div className="bg-ecom-strong text-white">
+          <div className="bg-ecom-strong text-ecom-strong-foreground">
             <div className="max-w-7xl mx-auto px-4 h-8 flex items-center justify-center sm:justify-between gap-4 text-[11px] font-medium">
               <span className="hidden sm:flex items-center gap-1.5 truncate"><MapPin size={12} className="shrink-0 text-white/70" /> {config.endereco}</span>
               <span className="flex items-center gap-1.5"><Phone size={12} className="shrink-0 text-white/70" /> (81) 98859-3757 · Varejo & Atacado</span>
@@ -2821,7 +2821,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                 <div className="flex items-center gap-2 py-2 overflow-x-auto scrollbar-hide">
                   <button
                     onClick={() => { setFiltro(''); aplicarFiltroDepartamento(null); }}
-                    className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider whitespace-nowrap transition-colors ${categoriaFiltrada === null && marcaFiltradaId === null && departamentoFiltrado === null ? 'bg-ecom-strong text-white' : 'bg-ecom-surface text-ecom-text hover:bg-ecom-fill'}`}
+                    className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider whitespace-nowrap transition-colors ${categoriaFiltrada === null && marcaFiltradaId === null && departamentoFiltrado === null ? 'bg-ecom-strong text-ecom-strong-foreground' : 'bg-ecom-surface text-ecom-text hover:bg-ecom-fill'}`}
                   >
                     Todos
                   </button>
@@ -2831,7 +2831,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                       <button
                         key={d.id}
                         onClick={() => { setFiltro(''); aplicarFiltroDepartamento(d.id); }}
-                        className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider whitespace-nowrap transition-colors ${ativa ? 'bg-ecom-strong text-white' : 'bg-ecom-surface text-ecom-text hover:bg-ecom-fill'}`}
+                        className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-wider whitespace-nowrap transition-colors ${ativa ? 'bg-ecom-strong text-ecom-strong-foreground' : 'bg-ecom-surface text-ecom-text hover:bg-ecom-fill'}`}
                       >
                         {d.nome}
                       </button>
@@ -2881,7 +2881,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 mt-6">
-                  <button onClick={scrollParaCatalogo} className="px-8 py-3.5 bg-ecom-strong hover:bg-ecom-strong-escura text-white font-bold text-xs uppercase tracking-wider rounded-full shadow-[0_8px_24px] shadow-ecom-strong/45 active:scale-95 transition-all">
+                  <button onClick={scrollParaCatalogo} className="px-8 py-3.5 bg-ecom-strong hover:bg-ecom-strong-escura text-ecom-strong-foreground font-bold text-xs uppercase tracking-wider rounded-full shadow-[0_8px_24px] shadow-ecom-strong/45 active:scale-95 transition-all">
                     {heroCta}
                   </button>
                   <a href="https://wa.me/5581988593757" target="_blank" rel="noopener noreferrer" className="px-8 py-3.5 border border-white/30 text-white font-bold text-xs uppercase tracking-wider rounded-full hover:bg-white/10 transition-colors">

@@ -21,7 +21,7 @@ export function CarrinhoPagina() {
         <p className="text-[9px] uppercase tracking-[0.38em] text-ecom-muted">Sacola</p>
         <h1 className="mt-3 font-heading text-4xl text-ecom-text">Sua sacola está vazia</h1>
         <p className="mt-3 text-sm text-ecom-muted">Explore a coleção e escolha suas peças.</p>
-        <button onClick={() => setVista('catalogo')} className="mt-8 inline-flex items-center gap-2 border border-ecom-text px-7 py-3.5 text-[10px] uppercase tracking-[0.26em] text-ecom-text transition-colors hover:bg-ecom-strong hover:text-white">
+        <button onClick={() => setVista('catalogo')} className="mt-8 inline-flex items-center gap-2 border border-ecom-text px-7 py-3.5 text-[10px] uppercase tracking-[0.26em] text-ecom-text transition-colors hover:bg-ecom-strong hover:text-ecom-strong-foreground">
           <ArrowLeft size={14} /> Ver produtos
         </button>
       </div>
@@ -126,7 +126,7 @@ export function CarrinhoPagina() {
                 <dd className="font-heading text-2xl text-ecom-text">{moeda(resumo.total)}</dd>
               </div>
             </dl>
-            <button onClick={irParaCheckout} className="mt-6 flex w-full items-center justify-center gap-2 bg-ecom-strong px-6 py-4 text-[10px] uppercase tracking-[0.28em] text-white transition-opacity hover:opacity-85">
+            <button onClick={irParaCheckout} className="mt-6 flex w-full items-center justify-center gap-2 bg-ecom-strong px-6 py-4 text-[10px] uppercase tracking-[0.28em] text-ecom-strong-foreground transition-opacity hover:opacity-85">
               Ir para o checkout <ArrowRight size={14} />
             </button>
             <p className="mt-3 text-center text-[9px] uppercase tracking-[0.18em] text-ecom-muted">

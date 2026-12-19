@@ -69,7 +69,7 @@ export function ContaPainel({ aberto, onFechar }: PainelProps) {
               <button
                 onClick={acessarConta}
                 disabled={buscandoAcesso}
-                className="mt-6 flex w-full items-center justify-center gap-2 bg-ecom-strong py-3.5 text-[9px] uppercase tracking-[0.28em] text-white transition-opacity hover:opacity-85 disabled:opacity-50"
+                className="mt-6 flex w-full items-center justify-center gap-2 bg-ecom-strong py-3.5 text-[9px] uppercase tracking-[0.28em] text-ecom-strong-foreground transition-opacity hover:opacity-85 disabled:opacity-50"
               >
                 {buscandoAcesso ? <><Loader2 size={13} className="animate-spin" /> Consultando</> : <><KeyRound size={13} /> Acessar</>}
               </button>
@@ -171,7 +171,7 @@ export function CarrinhoDrawer() {
               <ShoppingBag size={26} strokeWidth={1.2} className="mx-auto text-ecom-muted" />
               <p className="mt-4 font-heading text-xl text-ecom-text">Sua sacola está vazia</p>
               <p className="mt-1 text-xs text-ecom-muted">Explore o catálogo e escolha suas peças.</p>
-              <button onClick={fecharCarrinho} className="mt-6 border border-ecom-text px-6 py-3 text-[9px] uppercase tracking-[0.26em] hover:bg-ecom-strong hover:text-white">Ver produtos</button>
+              <button onClick={fecharCarrinho} className="mt-6 border border-ecom-text px-6 py-3 text-[9px] uppercase tracking-[0.26em] hover:bg-ecom-strong hover:text-ecom-strong-foreground">Ver produtos</button>
             </div>
           ) : (
             <ul>
@@ -212,7 +212,7 @@ export function CarrinhoDrawer() {
               <span className="text-[9px] uppercase tracking-[0.2em] text-ecom-muted">Subtotal</span>
               <span className="font-heading text-xl text-ecom-text">{moeda(valorTotalCarrinho)}</span>
             </div>
-            <button onClick={finalizarCompra} className="mt-4 w-full bg-ecom-strong py-4 text-[9px] uppercase tracking-[0.3em] text-white hover:opacity-90">
+            <button onClick={finalizarCompra} className="mt-4 w-full bg-ecom-strong py-4 text-[9px] uppercase tracking-[0.3em] text-ecom-strong-foreground hover:opacity-90">
               Finalizar pedido
             </button>
           </footer>
@@ -267,7 +267,7 @@ export function FiltrosPainel({ aberto, onFechar }: PainelProps) {
                   <button
                     key={m.id}
                     onClick={() => aplicarFiltroMarca(marcaFiltradaId === m.id ? null : m.id)}
-                    className={`border px-3 py-1.5 text-[10px] uppercase tracking-[0.12em] transition-colors ${marcaFiltradaId === m.id ? 'border-ecom-text bg-ecom-text text-white' : 'border-ecom-border text-ecom-text hover:border-ecom-text'}`}
+                    className={`border px-3 py-1.5 text-[10px] uppercase tracking-[0.12em] transition-colors ${marcaFiltradaId === m.id ? 'border-ecom-strong bg-ecom-strong text-ecom-strong-foreground' : 'border-ecom-border text-ecom-text hover:border-ecom-text'}`}
                   >
                     {m.nome}
                   </button>
@@ -284,7 +284,7 @@ export function FiltrosPainel({ aberto, onFechar }: PainelProps) {
           >
             Limpar
           </button>
-          <button onClick={onFechar} className="flex-1 bg-ecom-strong py-3 text-[9px] uppercase tracking-[0.22em] text-white">
+          <button onClick={onFechar} className="flex-1 bg-ecom-strong py-3 text-[9px] uppercase tracking-[0.22em] text-ecom-strong-foreground">
             Ver resultados{qtdFiltrosAtivos > 0 ? ` (${qtdFiltrosAtivos})` : ''}
           </button>
         </footer>

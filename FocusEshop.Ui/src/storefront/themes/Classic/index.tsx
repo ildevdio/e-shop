@@ -50,7 +50,7 @@ function Header() {
   return (
     <>
     <header className="sticky top-0 z-40 border-b border-ecom-border bg-ecom-bg/95 backdrop-blur">
-      <div className="bg-ecom-strong px-4 py-2 text-center text-[9px] uppercase tracking-[0.32em] text-white/90">
+      <div className="bg-ecom-strong px-4 py-2 text-center text-[9px] uppercase tracking-[0.32em] text-ecom-strong-foreground/90">
         {config.slogan || config.endereco || config.nomeEmpresa}
       </div>
 
@@ -80,7 +80,7 @@ function Header() {
           <button onClick={abrirCarrinho} aria-label="Sacola" className="relative hover:opacity-60">
             <ShoppingBag size={19} strokeWidth={1.5} />
             {totalItensCarrinho > 0 && (
-              <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-ecom-strong px-1 text-[9px] font-bold text-white">
+              <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-ecom-strong px-1 text-[9px] font-bold text-ecom-strong-foreground">
                 {totalItensCarrinho}
               </span>
             )}
@@ -171,7 +171,7 @@ function Hero() {
           <h1 className="mt-5 font-heading text-4xl leading-[1.06] text-ecom-text md:text-5xl lg:text-6xl">{titulo}</h1>
           {subtitulo && <p className="mt-6 max-w-md text-sm leading-relaxed text-ecom-muted md:text-base">{subtitulo}</p>}
           <div className="mt-9 flex flex-wrap items-center gap-3">
-            <button onClick={buscarECatalogo} className="inline-flex items-center gap-3 bg-ecom-strong px-7 py-3.5 text-[10px] uppercase tracking-[0.26em] text-white transition-opacity hover:opacity-85">
+            <button onClick={buscarECatalogo} className="inline-flex items-center gap-3 bg-ecom-strong px-7 py-3.5 text-[10px] uppercase tracking-[0.26em] text-ecom-strong-foreground transition-opacity hover:opacity-85">
               {cta} <ArrowRight size={14} />
             </button>
             <LinkWhatsapp className="inline-flex items-center gap-2 border border-ecom-text/25 px-7 py-3.5 text-[10px] uppercase tracking-[0.26em] text-ecom-text transition-colors hover:border-ecom-text">
@@ -263,7 +263,7 @@ function Stepper({ produto }: { produto: Produto }) {
     return (
       <button
         onClick={() => setQtdCarrinho(produto.id, 1)}
-        className="mt-3 w-full border border-ecom-text/25 py-2.5 text-[9px] uppercase tracking-[0.26em] text-ecom-text transition-colors hover:border-ecom-text hover:bg-ecom-strong hover:text-white"
+        className="mt-3 w-full border border-ecom-text/25 py-2.5 text-[9px] uppercase tracking-[0.26em] text-ecom-text transition-colors hover:border-ecom-text hover:bg-ecom-strong hover:text-ecom-strong-foreground"
       >
         Adicionar
       </button>
@@ -293,7 +293,7 @@ function ProdutoCard({ produto }: { produto: Produto }) {
           <span className="absolute inset-0 flex items-center justify-center text-[9px] uppercase tracking-[0.3em] text-ecom-muted">Sem foto</span>
         )}
         {pct > 0 && (
-          <span className="absolute left-3 top-3 bg-ecom-strong px-2 py-1 text-[8px] uppercase tracking-[0.24em] text-white">-{pct}%</span>
+          <span className="absolute left-3 top-3 bg-ecom-secondary px-2 py-1 text-[8px] uppercase tracking-[0.24em] text-ecom-secondary-foreground">-{pct}%</span>
         )}
         {produto.estoque <= 0 && (
           <span className="absolute inset-0 flex items-center justify-center bg-white/55 text-[9px] uppercase tracking-[0.34em] text-ecom-text">Esgotado</span>
@@ -357,7 +357,7 @@ function Promocoes() {
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-ecom-muted">
             Peças selecionadas com condições especiais enquanto durarem os estoques.
           </p>
-          <button onClick={buscarECatalogo} className="mt-7 inline-flex items-center gap-3 border border-ecom-text/30 px-6 py-3 text-[10px] uppercase tracking-[0.26em] transition-colors hover:border-ecom-text hover:bg-ecom-strong hover:text-white">
+          <button onClick={buscarECatalogo} className="mt-7 inline-flex items-center gap-3 border border-ecom-text/30 px-6 py-3 text-[10px] uppercase tracking-[0.26em] transition-colors hover:border-ecom-text hover:bg-ecom-strong hover:text-ecom-strong-foreground">
             Ver ofertas <ArrowRight size={13} />
           </button>
         </div>
@@ -407,7 +407,7 @@ function Catalogo() {
   const titulo = valor('product_grid', 'title', 'Catálogo');
 
   const chipBase = 'border px-3.5 py-1.5 text-[9px] uppercase tracking-[0.2em] transition-colors';
-  const chipAtivo = 'border-ecom-strong bg-ecom-strong text-white';
+  const chipAtivo = 'border-ecom-strong bg-ecom-strong text-ecom-strong-foreground';
   const chipInativo = 'border-ecom-border bg-transparent text-ecom-text hover:border-ecom-text';
 
   return (
@@ -517,7 +517,7 @@ function BarraCarrinho() {
   if (totalItensCarrinho === 0 || vista === 'carrinho') return null;
   return (
     <div className="fixed inset-x-0 bottom-0 z-30 px-3 pb-3">
-      <button onClick={abrirCarrinho} className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-4 bg-ecom-strong px-5 py-3.5 text-white shadow-[0_12px_40px_rgba(0,0,0,0.25)]">
+      <button onClick={abrirCarrinho} className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-4 bg-ecom-strong px-5 py-3.5 text-ecom-strong-foreground shadow-[0_12px_40px_rgba(0,0,0,0.25)]">
         <span className="text-[10px] uppercase tracking-[0.24em]">{totalItensCarrinho} {totalItensCarrinho === 1 ? 'item' : 'itens'}</span>
         <span className="flex items-center gap-3 text-[10px] uppercase tracking-[0.24em]">
           {moeda(valorTotalCarrinho)} · Ver sacola <ShoppingBag size={14} />

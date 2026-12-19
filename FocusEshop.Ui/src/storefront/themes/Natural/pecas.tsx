@@ -105,9 +105,9 @@ export function botaoNatural(
     if (estilo === 'soft') return `${BASE_BOTAO} bg-white/15 text-white hover:bg-white/25`;
     return `${BASE_BOTAO} bg-ecom-bg text-ecom-strong hover:bg-white`;
   }
-  if (estilo === 'outline') return `${BASE_BOTAO} border border-ecom-strong/35 text-ecom-strong hover:bg-ecom-strong hover:text-white`;
+  if (estilo === 'outline') return `${BASE_BOTAO} border border-ecom-strong/35 text-ecom-strong hover:bg-ecom-strong hover:text-ecom-strong-foreground`;
   if (estilo === 'soft') return `${BASE_BOTAO} bg-ecom-strong/10 text-ecom-strong hover:bg-ecom-strong/20`;
-  return `${BASE_BOTAO} bg-ecom-strong text-white hover:opacity-90`;
+  return `${BASE_BOTAO} bg-ecom-strong text-ecom-strong-foreground hover:opacity-90`;
 }
 
 /** Endereço utilizável: http(s) ou caminho interno. Qualquer outro esquema é descartado. */

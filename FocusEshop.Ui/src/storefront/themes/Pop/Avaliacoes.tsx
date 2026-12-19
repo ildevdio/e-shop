@@ -102,7 +102,7 @@ export function Avaliacoes({ produtoId }: { produtoId: number }) {
             {form.fotos.map((foto, i) => (
               <span key={i} className="relative h-12 w-12 overflow-hidden rounded-lg border-2 border-ecom-text">
                 <img src={imageUrl(foto)} alt="" className="h-full w-full object-cover" />
-                <button onClick={() => form.removerFoto(i)} className="absolute right-0 top-0 bg-ecom-text p-0.5 text-ecom-bg" aria-label="Remover foto"><X size={10} /></button>
+                <button onClick={() => form.removerFoto(i)} className="absolute right-0 top-0 bg-ecom-strong p-0.5 text-ecom-strong-foreground" aria-label="Remover foto"><X size={10} /></button>
               </span>
             ))}
             <button

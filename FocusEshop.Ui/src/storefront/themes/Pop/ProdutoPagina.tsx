@@ -136,7 +136,7 @@ export function ProdutoPagina() {
                   {ehAtacadoAgora ? `${qtdMinimaAtacado(produto)}+ un. no atacado` : 'por unidade'}
                 </p>
               </div>
-              <div className="rounded-full bg-ecom-text px-4 py-2 text-right text-ecom-bg">
+              <div className="rounded-full bg-ecom-strong px-4 py-2 text-right text-ecom-strong-foreground">
                 <span className="block text-[8px] font-black uppercase tracking-wider opacity-70">Total</span>
                 <span className="text-lg font-black leading-none">{moeda(precoUnitario * qtdDetalhe)}</span>
               </div>
@@ -145,7 +145,7 @@ export function ProdutoPagina() {
 
           <div className="mt-5 flex items-center gap-3">
             <div className="flex flex-1 items-center justify-between rounded-full border-2 border-ecom-text bg-ecom-bg px-2 py-1.5">
-              <button onClick={() => setQtdDetalhe(Math.max(1, qtdDetalhe - 1))} disabled={esgotado} className="flex h-8 w-8 items-center justify-center rounded-full bg-ecom-text text-ecom-bg disabled:opacity-30" aria-label="Diminuir"><Minus size={15} strokeWidth={3} /></button>
+              <button onClick={() => setQtdDetalhe(Math.max(1, qtdDetalhe - 1))} disabled={esgotado} className="flex h-8 w-8 items-center justify-center rounded-full bg-ecom-strong text-ecom-strong-foreground disabled:opacity-30" aria-label="Diminuir"><Minus size={15} strokeWidth={3} /></button>
               <span className="text-base font-black">{qtdDetalhe}</span>
               <button onClick={() => setQtdDetalhe(Math.min(Math.max(1, produto.estoque), qtdDetalhe + 1))} disabled={esgotado} className="flex h-8 w-8 items-center justify-center rounded-full bg-ecom-secondary text-ecom-secondary-foreground disabled:opacity-30" aria-label="Aumentar"><Plus size={15} strokeWidth={3} /></button>
             </div>
@@ -171,7 +171,7 @@ export function ProdutoPagina() {
                   placeholder="Seu CEP"
                   className="w-full rounded-full border-2 border-ecom-text bg-ecom-bg px-4 py-2 text-sm font-semibold outline-none placeholder:text-ecom-muted"
                 />
-                <button onClick={() => simularFrete(freteCep)} disabled={simulandoFrete} className="rounded-full border-2 border-ecom-text bg-ecom-text px-4 text-[10px] font-black uppercase text-ecom-bg disabled:opacity-40">
+                <button onClick={() => simularFrete(freteCep)} disabled={simulandoFrete} className="rounded-full border-2 border-ecom-text bg-ecom-strong px-4 text-[10px] font-black uppercase text-ecom-strong-foreground disabled:opacity-40">
                   {simulandoFrete ? <Loader2 size={14} className="animate-spin" /> : 'OK'}
                 </button>
               </div>
@@ -200,7 +200,7 @@ export function ProdutoPagina() {
               <div className="rounded-2xl border-2 border-ecom-text bg-ecom-card p-4">
                 <div className="flex flex-wrap gap-2">
                   {abas.map((a) => (
-                    <button key={a.id} onClick={() => setAbaDetalheProduto(a.id)} className={`rounded-full border-2 border-ecom-text px-3 py-1 text-[9px] font-black uppercase ${abaAtiva.id === a.id ? 'bg-ecom-text text-ecom-bg' : 'bg-ecom-bg text-ecom-text'}`}>
+                    <button key={a.id} onClick={() => setAbaDetalheProduto(a.id)} className={`rounded-full border-2 border-ecom-text px-3 py-1 text-[9px] font-black uppercase ${abaAtiva.id === a.id ? 'bg-ecom-strong text-ecom-strong-foreground' : 'bg-ecom-bg text-ecom-text'}`}>
                       {a.titulo}
                     </button>
                   ))}

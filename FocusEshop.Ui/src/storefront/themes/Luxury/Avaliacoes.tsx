@@ -124,7 +124,7 @@ export function Avaliacoes({ produtoId }: { produtoId: number }) {
             {form.fotos.map((foto, i) => (
               <span key={i} className="relative h-14 w-11 overflow-hidden bg-ecom-surface">
                 <img src={imageUrl(foto)} alt="" className="h-full w-full object-cover" />
-                <button onClick={() => form.removerFoto(i)} className="absolute right-0 top-0 bg-ecom-text p-0.5 text-ecom-bg" aria-label="Remover foto"><X size={9} /></button>
+                <button onClick={() => form.removerFoto(i)} className="absolute right-0 top-0 bg-ecom-strong p-0.5 text-ecom-strong-foreground" aria-label="Remover foto"><X size={9} /></button>
               </span>
             ))}
             <button
@@ -142,7 +142,7 @@ export function Avaliacoes({ produtoId }: { produtoId: number }) {
           <button
             onClick={form.enviar}
             disabled={form.enviando || form.enviandoFotos}
-            className="mt-5 w-full bg-ecom-text py-3.5 text-[8px] uppercase tracking-[0.34em] text-ecom-bg transition-opacity hover:opacity-85 disabled:opacity-50"
+            className="mt-5 w-full bg-ecom-strong py-3.5 text-[8px] uppercase tracking-[0.34em] text-ecom-strong-foreground transition-opacity hover:opacity-85 disabled:opacity-50"
           >
             {form.enviando ? 'Enviando' : 'Enviar avaliação'}
           </button>

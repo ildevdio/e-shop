@@ -70,7 +70,7 @@ export function ContaPainel({ aberto, onFechar }: PainelProps) {
                 <button
                   onClick={acessarConta}
                   disabled={buscandoAcesso}
-                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-full border-2 border-ecom-text bg-ecom-text py-3.5 text-[11px] font-black uppercase tracking-wider text-ecom-bg shadow-[3px_3px_0_0_var(--color-ecom-secondary)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-50"
+                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-full border-2 border-ecom-strong bg-ecom-strong py-3.5 text-[11px] font-black uppercase tracking-wider text-ecom-strong-foreground shadow-[3px_3px_0_0_var(--color-ecom-secondary)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-50"
                 >
                   {buscandoAcesso ? <><Loader2 size={14} className="animate-spin" /> Consultando</> : <><KeyRound size={14} /> Acessar</>}
                 </button>
@@ -190,7 +190,7 @@ export function CarrinhoDrawer() {
                     <p className="truncate text-xs font-black uppercase text-ecom-text">{produto.nome}</p>
                     <div className="mt-2 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 rounded-full border-2 border-ecom-text bg-ecom-bg px-1.5 py-0.5">
-                        <button onClick={() => setQtdCarrinho(produto.id, quantidade - 1)} aria-label="Diminuir" className="flex h-5 w-5 items-center justify-center rounded-full bg-ecom-text text-ecom-bg"><Minus size={10} strokeWidth={3} /></button>
+                        <button onClick={() => setQtdCarrinho(produto.id, quantidade - 1)} aria-label="Diminuir" className="flex h-5 w-5 items-center justify-center rounded-full bg-ecom-strong text-ecom-strong-foreground"><Minus size={10} strokeWidth={3} /></button>
                         <span className="text-[11px] font-black">{quantidade}</span>
                         <button onClick={() => setQtdCarrinho(produto.id, quantidade + 1)} aria-label="Aumentar" className="flex h-5 w-5 items-center justify-center rounded-full bg-ecom-secondary text-ecom-secondary-foreground"><Plus size={10} strokeWidth={3} /></button>
                       </div>
@@ -209,7 +209,7 @@ export function CarrinhoDrawer() {
               <span>Peso</span>
               <span>{pesoTotalCarrinho.toFixed(2)} kg</span>
             </div>
-            <div className="mt-2 flex items-center justify-between rounded-full bg-ecom-text px-4 py-2 text-ecom-bg">
+            <div className="mt-2 flex items-center justify-between rounded-full bg-ecom-strong px-4 py-2 text-ecom-strong-foreground">
               <span className="text-[9px] font-black uppercase">Total</span>
               <span className="text-lg font-black leading-none">{moeda(valorTotalCarrinho)}</span>
             </div>
@@ -248,7 +248,7 @@ export function FiltrosPainel({ aberto, onFechar }: PainelProps) {
               <button
                 key={d.id}
                 onClick={() => aplicarFiltroDepartamento(departamentoFiltrado === d.id ? null : d.id)}
-                className={`rounded-full border-2 border-ecom-text px-3.5 py-1.5 text-[10px] font-black uppercase shadow-[2px_2px_0_0_var(--color-ecom-text)] transition-transform active:translate-x-0.5 active:translate-y-0.5 active:shadow-none ${departamentoFiltrado === d.id ? 'bg-ecom-text text-ecom-bg' : i % 3 === 1 ? 'bg-ecom-secondary text-ecom-secondary-foreground' : 'bg-ecom-card text-ecom-text'}`}
+                className={`rounded-full border-2 border-ecom-text px-3.5 py-1.5 text-[10px] font-black uppercase shadow-[2px_2px_0_0_var(--color-ecom-text)] transition-transform active:translate-x-0.5 active:translate-y-0.5 active:shadow-none ${departamentoFiltrado === d.id ? 'bg-ecom-strong text-ecom-strong-foreground' : i % 3 === 1 ? 'bg-ecom-secondary text-ecom-secondary-foreground' : 'bg-ecom-card text-ecom-text'}`}
               >
                 {d.nome}
               </button>
@@ -263,7 +263,7 @@ export function FiltrosPainel({ aberto, onFechar }: PainelProps) {
                   <button
                     key={m.id}
                     onClick={() => aplicarFiltroMarca(marcaFiltradaId === m.id ? null : m.id)}
-                    className={`rounded-full border-2 border-ecom-text px-3.5 py-1.5 text-[10px] font-black uppercase transition-colors ${marcaFiltradaId === m.id ? 'bg-ecom-text text-ecom-bg' : 'bg-ecom-card text-ecom-text'}`}
+                    className={`rounded-full border-2 border-ecom-text px-3.5 py-1.5 text-[10px] font-black uppercase transition-colors ${marcaFiltradaId === m.id ? 'bg-ecom-strong text-ecom-strong-foreground' : 'bg-ecom-card text-ecom-text'}`}
                   >
                     {m.nome}
                   </button>

@@ -2,10 +2,27 @@ import type { CSSProperties } from 'react';
 import { resolveFont } from './themeRegistry';
 import type { StorefrontIdentity } from './types';
 
+/** Escurece uma cor hexadecimal para o estado de hover das superfícies de ação. */
+function escurecer(hex: string, fator = 0.82): string {
+  const m = hex.replace('#', '').trim();
+  if (m.length !== 3 && m.length !== 6) return hex;
+  const cheio = m.length === 3 ? m.split('').map((c) => c + c).join('') : m;
+  const n = parseInt(cheio, 16);
+  if (Number.isNaN(n)) return hex;
+  const canais = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) =>
+    Math.round(c * fator).toString(16).padStart(2, '0'),
+  );
+  return `#${canais.join('')}`;
+}
+
 /**
  * Variáveis CSS da identidade publicada da vitrine. Aplicadas no container da
  * loja (e na pré-visualização de Personalizar Loja), nunca no documento inteiro:
  * o painel interno usa a identidade da empresa, definida em Configurações.
+ *
+ * Todos os temas desenham com estas variáveis - o tema decide layout e
+ * tipografia, nunca uma paleta própria. `strong` é a cor de ação (a mesma dos
+ * botões configurados), com o texto de contraste configurado ao lado.
  */
 export function identityCss(identity: StorefrontIdentity): CSSProperties {
   const radiusMap: Record<string, string> = { none: '0px', sm: '4px', md: '10px', lg: '18px', full: '999px' };
@@ -26,9 +43,10 @@ export function identityCss(identity: StorefrontIdentity): CSSProperties {
     '--color-ecom-text': identity.textColor,
     '--color-ecom-muted': identity.mutedTextColor,
     '--color-ecom-border': identity.borderColor,
-    '--color-ecom-strong': identity.textColor,
-    '--color-ecom-strong-escura': identity.textColor,
-    '--color-ecom-deep': identity.textColor,
+    '--color-ecom-strong': identity.buttonColor,
+    '--color-ecom-strong-foreground': identity.buttonTextColor,
+    '--color-ecom-strong-escura': escurecer(identity.buttonColor),
+    '--color-ecom-deep': identity.primaryColor,
     '--color-ecom-tint': identity.accentColor,
     '--color-ecom-warn': identity.secondaryColor,
     '--color-ecom-warn-foreground': identity.buttonTextColor,

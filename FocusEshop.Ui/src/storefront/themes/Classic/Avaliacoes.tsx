@@ -139,7 +139,7 @@ export function Avaliacoes({ produtoId }: { produtoId: number }) {
           <button
             onClick={form.enviar}
             disabled={form.enviando || form.enviandoFotos}
-            className="mt-4 w-full bg-ecom-strong py-3 text-[9px] uppercase tracking-[0.28em] text-white transition-opacity hover:opacity-85 disabled:opacity-50"
+            className="mt-4 w-full bg-ecom-strong py-3 text-[9px] uppercase tracking-[0.28em] text-ecom-strong-foreground transition-opacity hover:opacity-85 disabled:opacity-50"
           >
             {form.enviando ? 'Enviando...' : 'Enviar avaliação'}
           </button>

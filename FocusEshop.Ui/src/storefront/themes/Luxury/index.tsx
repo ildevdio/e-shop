@@ -37,8 +37,8 @@ function Header() {
   return (
     <>
     <header className="sticky top-0 z-40 bg-ecom-bg/95 backdrop-blur">
-      <div className="flex h-8 items-center justify-center bg-ecom-text px-4">
-        <span className="truncate text-[8px] uppercase tracking-[0.34em] text-ecom-bg">
+      <div className="flex h-8 items-center justify-center bg-ecom-strong px-4">
+        <span className="truncate text-[8px] uppercase tracking-[0.34em] text-ecom-strong-foreground">
           {config.slogan || config.endereco || config.nomeEmpresa}
         </span>
       </div>
@@ -281,7 +281,7 @@ function ProdutoCard({ produto, indice }: { produto: Produto; indice?: number })
         ) : (
           <span className="absolute inset-0 flex items-center justify-center text-[8px] uppercase tracking-[0.3em] text-ecom-muted">Sem foto</span>
         )}
-        {pct > 0 && <span className="absolute left-3 top-3 bg-ecom-text px-2 py-1 text-[8px] uppercase tracking-[0.2em] text-ecom-bg">-{pct}%</span>}
+        {pct > 0 && <span className="absolute left-3 top-3 bg-ecom-secondary px-2 py-1 text-[8px] uppercase tracking-[0.2em] text-ecom-secondary-foreground">-{pct}%</span>}
         {produto.estoque <= 0 && <span className="absolute inset-0 flex items-center justify-center bg-white/50 text-[8px] uppercase tracking-[0.34em] text-ecom-text">Esgotado</span>}
       </button>
       <div className="flex flex-1 flex-col pt-4">
@@ -333,30 +333,30 @@ function Promocoes() {
   const titulo = valor('promo_banner', 'title', 'Seleção especial');
 
   return (
-    <section className="border-b border-ecom-text/15 bg-ecom-text text-ecom-bg">
+    <section className="border-b border-ecom-text/15 bg-ecom-strong text-ecom-strong-foreground">
       <div className="mx-auto grid max-w-[1500px] gap-10 px-6 py-14 md:grid-cols-[0.7fr_1.3fr] md:px-10 md:py-16">
         <div>
-          <span className="text-[8px] uppercase tracking-[0.4em] text-ecom-bg/50">Archive sale</span>
+          <span className="text-[8px] uppercase tracking-[0.4em] text-ecom-strong-foreground/50">Archive sale</span>
           <h2 className="mt-3 font-heading text-3xl font-normal md:text-4xl">{titulo}</h2>
-          <p className="mt-4 max-w-xs text-xs leading-relaxed text-ecom-bg/60">
+          <p className="mt-4 max-w-xs text-xs leading-relaxed text-ecom-strong-foreground/60">
             Peças selecionadas do acervo, com disponibilidade limitada.
           </p>
-          <button onClick={buscarECatalogo} className="mt-7 inline-flex items-center gap-3 border-b border-ecom-bg/40 pb-1 text-[8px] uppercase tracking-[0.32em] hover:border-ecom-bg">
+          <button onClick={buscarECatalogo} className="mt-7 inline-flex items-center gap-3 border-b border-ecom-strong-foreground/40 pb-1 text-[8px] uppercase tracking-[0.32em] hover:border-ecom-strong-foreground">
             Ver seleção <ArrowRight size={12} />
           </button>
         </div>
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
           {produtosPromo.slice(0, 3).map((p) => (
             <button key={p.id} onClick={() => abrirDetalhe(p)} className="group text-left">
-              <div className="aspect-[3/4] overflow-hidden bg-ecom-bg/10">
+              <div className="aspect-[3/4] overflow-hidden bg-ecom-strong-foreground/10">
                 {produtoImagemUrl(p) ? (
                   <img src={produtoImagemUrl(p)} alt={p.nome} loading="lazy" className="h-full w-full object-cover opacity-90 transition-opacity group-hover:opacity-100" />
                 ) : (
-                  <span className="flex h-full items-center justify-center text-[8px] uppercase tracking-[0.3em] text-ecom-bg/40">Sem foto</span>
+                  <span className="flex h-full items-center justify-center text-[8px] uppercase tracking-[0.3em] text-ecom-strong-foreground/40">Sem foto</span>
                 )}
               </div>
-              <p className="mt-2 truncate text-[9px] uppercase tracking-[0.18em] text-ecom-bg/80">{p.nome}</p>
-              <p className="text-[10px] text-ecom-bg/50">{moeda(p.precoVarejo)}</p>
+              <p className="mt-2 truncate text-[9px] uppercase tracking-[0.18em] text-ecom-strong-foreground/80">{p.nome}</p>
+              <p className="text-[10px] text-ecom-strong-foreground/50">{moeda(p.precoVarejo)}</p>
             </button>
           ))}
         </div>
@@ -495,7 +495,7 @@ function BarraCarrinho() {
   if (totalItensCarrinho === 0 || vista === 'carrinho') return null;
   return (
     <div className="fixed inset-x-0 bottom-0 z-30">
-      <button onClick={abrirCarrinho} className="flex w-full items-center justify-between bg-ecom-text px-6 py-4 text-ecom-bg">
+      <button onClick={abrirCarrinho} className="flex w-full items-center justify-between bg-ecom-strong px-6 py-4 text-ecom-strong-foreground">
         <span className="text-[9px] uppercase tracking-[0.3em]">{totalItensCarrinho} {totalItensCarrinho === 1 ? 'peça' : 'peças'}</span>
         <span className="flex items-center gap-3 text-[9px] uppercase tracking-[0.3em]">{moeda(valorTotalCarrinho)} <ShoppingBag size={14} /></span>
       </button>

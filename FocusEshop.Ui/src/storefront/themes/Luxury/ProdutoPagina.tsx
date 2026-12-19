@@ -142,7 +142,7 @@ export function ProdutoPagina() {
           <button
             onClick={adicionarDoDetalhe}
             disabled={esgotado}
-            className={`mt-6 w-full py-4 text-[9px] uppercase tracking-[0.34em] transition-opacity ${esgotado ? 'cursor-not-allowed bg-ecom-fill text-ecom-muted' : 'bg-ecom-text text-ecom-bg hover:opacity-85'}`}
+            className={`mt-6 w-full py-4 text-[9px] uppercase tracking-[0.34em] transition-opacity ${esgotado ? 'cursor-not-allowed bg-ecom-fill text-ecom-muted' : 'bg-ecom-strong text-ecom-strong-foreground hover:opacity-85'}`}
           >
             {esgotado ? 'Produto esgotado' : `Adicionar à sacola · ${qtdDetalhe}`}
           </button>

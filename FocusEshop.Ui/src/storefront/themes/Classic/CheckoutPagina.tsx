@@ -67,7 +67,7 @@ export function CheckoutPagina() {
         <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-ecom-muted">
           Recebemos seu pedido com sucesso. Em breve entraremos em contato para confirmar.
         </p>
-        <button onClick={checkout.concluirPedido} className="mt-8 inline-flex items-center gap-2 border border-ecom-text px-7 py-3.5 text-[10px] uppercase tracking-[0.26em] text-ecom-text transition-colors hover:bg-ecom-strong hover:text-white">
+        <button onClick={checkout.concluirPedido} className="mt-8 inline-flex items-center gap-2 border border-ecom-text px-7 py-3.5 text-[10px] uppercase tracking-[0.26em] text-ecom-text transition-colors hover:bg-ecom-strong hover:text-ecom-strong-foreground">
           Voltar ao catálogo <ArrowRight size={14} />
         </button>
       </div>
@@ -79,7 +79,7 @@ export function CheckoutPagina() {
       <div className="mx-auto w-full max-w-[1400px] px-6 py-24 text-center md:px-8">
         <h1 className="font-heading text-4xl text-ecom-text">Sua sacola está vazia</h1>
         <p className="mt-3 text-sm text-ecom-muted">Escolha produtos antes de fechar o pedido.</p>
-        <button onClick={() => loja.setVista('catalogo')} className="mt-8 border border-ecom-text px-7 py-3.5 text-[10px] uppercase tracking-[0.26em] hover:bg-ecom-strong hover:text-white">
+        <button onClick={() => loja.setVista('catalogo')} className="mt-8 border border-ecom-text px-7 py-3.5 text-[10px] uppercase tracking-[0.26em] hover:bg-ecom-strong hover:text-ecom-strong-foreground">
           Ver produtos
         </button>
       </div>
@@ -125,7 +125,7 @@ export function CheckoutPagina() {
                   onClick={() => checkout.setTipoEntrega(tipo)}
                   className={`flex-1 border py-3 text-[10px] uppercase tracking-[0.2em] transition-colors ${
                     checkout.tipoEntrega === tipo
-                      ? 'border-ecom-strong bg-ecom-strong text-white'
+                      ? 'border-ecom-strong bg-ecom-strong text-ecom-strong-foreground'
                       : 'border-ecom-border bg-ecom-card text-ecom-muted hover:border-ecom-text hover:text-ecom-text'
                   }`}
                 >
@@ -246,7 +246,7 @@ export function CheckoutPagina() {
                   <button
                     onClick={checkout.aplicarCupom}
                     disabled={!checkout.codigoCupom.trim() || checkout.aplicandoCupom}
-                    className="shrink-0 bg-ecom-strong px-4 py-2 text-[9px] uppercase tracking-[0.18em] text-white disabled:opacity-40"
+                    className="shrink-0 bg-ecom-strong px-4 py-2 text-[9px] uppercase tracking-[0.18em] text-ecom-strong-foreground disabled:opacity-40"
                   >
                     {checkout.aplicandoCupom ? '...' : 'Aplicar'}
                   </button>
@@ -276,7 +276,7 @@ export function CheckoutPagina() {
               onClick={checkout.finalizarPedido}
               disabled={!checkout.podeFinalizar}
               className={`mt-5 flex w-full items-center justify-center gap-2 py-4 text-[10px] uppercase tracking-[0.28em] transition-colors ${
-                checkout.podeFinalizar ? 'bg-ecom-strong text-white hover:opacity-85' : 'cursor-not-allowed bg-ecom-fill text-ecom-muted'
+                checkout.podeFinalizar ? 'bg-ecom-strong text-ecom-strong-foreground hover:opacity-85' : 'cursor-not-allowed bg-ecom-fill text-ecom-muted'
               }`}
             >
               {checkout.enviando

@@ -31,7 +31,7 @@ function Campo({ rotulo, className = '', ...props }: InputHTMLAttributes<HTMLInp
 function TituloBloco({ numero, titulo }: { numero: string; titulo: string }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ecom-strong font-heading text-xs text-white">{numero}</span>
+      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ecom-strong font-heading text-xs text-ecom-strong-foreground">{numero}</span>
       <h2 className="font-heading text-xl text-ecom-text sm:text-2xl">{titulo}</h2>
       <span className="h-px flex-1 bg-ecom-border" />
     </div>
@@ -89,7 +89,7 @@ export function CheckoutPagina() {
     return (
       <div className="natural-paper flex-1">
         <Container className="flex flex-col items-center py-24 text-center">
-          <span className="flex h-20 w-20 items-center justify-center rounded-full bg-ecom-strong text-white">
+          <span className="flex h-20 w-20 items-center justify-center rounded-full bg-ecom-strong text-ecom-strong-foreground">
             <Check size={34} />
           </span>
           <h1 className="mt-6 font-heading text-4xl text-ecom-text">Pedido enviado!</h1>
@@ -161,7 +161,7 @@ export function CheckoutPagina() {
                     onClick={() => checkout.setTipoEntrega(tipo)}
                     className={`flex-1 rounded-full border px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors ${
                       checkout.tipoEntrega === tipo
-                        ? 'border-ecom-strong bg-ecom-strong text-white'
+                        ? 'border-ecom-strong bg-ecom-strong text-ecom-strong-foreground'
                         : 'border-ecom-border bg-ecom-card text-ecom-text hover:border-ecom-strong'
                     }`}
                   >
@@ -302,7 +302,7 @@ export function CheckoutPagina() {
                     <button
                       onClick={checkout.aplicarCupom}
                       disabled={!checkout.codigoCupom.trim() || checkout.aplicandoCupom}
-                      className="shrink-0 rounded-full bg-ecom-strong px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-white disabled:cursor-not-allowed disabled:opacity-40"
+                      className="shrink-0 rounded-full bg-ecom-strong px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-ecom-strong-foreground disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       {checkout.aplicandoCupom ? '...' : 'Aplicar'}
                     </button>

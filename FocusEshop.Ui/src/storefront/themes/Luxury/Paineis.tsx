@@ -73,7 +73,7 @@ export function ContaPainel({ aberto, onFechar }: PainelProps) {
               <button
                 onClick={acessarConta}
                 disabled={buscandoAcesso}
-                className="mt-6 w-full border border-ecom-text bg-ecom-text py-3.5 text-[9px] uppercase tracking-[0.34em] text-ecom-bg transition-opacity hover:opacity-85 disabled:opacity-50"
+                className="mt-6 w-full border border-ecom-strong bg-ecom-strong py-3.5 text-[9px] uppercase tracking-[0.34em] text-ecom-strong-foreground transition-opacity hover:opacity-85 disabled:opacity-50"
               >
                 Acessar
               </button>
@@ -220,7 +220,7 @@ export function CarrinhoDrawer() {
               <span>Subtotal</span>
               <span className="text-[13px] tracking-[0.06em] text-ecom-text">{moeda(valorTotalCarrinho)}</span>
             </div>
-            <button onClick={finalizarCompra} className="mt-4 w-full bg-ecom-text py-4 text-[8px] uppercase tracking-[0.34em] text-ecom-bg hover:opacity-85">
+            <button onClick={finalizarCompra} className="mt-4 w-full bg-ecom-strong py-4 text-[8px] uppercase tracking-[0.34em] text-ecom-strong-foreground hover:opacity-85">
               Finalizar pedido
             </button>
           </footer>

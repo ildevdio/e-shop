@@ -45,6 +45,13 @@ const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:5050') + '/ap
 
 type DeviceMode = 'desktop' | 'mobile';
 
+/** Campo de cor da identidade: o que um tema jamais pode sobrescrever. */
+const CHAVES_COR_IDENTIDADE: Array<keyof StorefrontIdentity> = [
+  'primaryColor', 'secondaryColor', 'backgroundColor', 'surfaceColor',
+  'textColor', 'mutedTextColor', 'buttonColor', 'buttonTextColor',
+  'borderColor', 'accentColor',
+];
+
 function SectionPreview({ section, dados }: { section: StorefrontSectionInstance; dados: DadosVitrine }) {
   const s = section.settings as Record<string, any>;
   if (!section.enabled) return null;
@@ -352,19 +359,23 @@ export default function PersonalizarLoja() {
   };
 
   /**
-   * Troca o tema levando a identidade do tema novo quando o lojista ainda não
-   * mexeu nas cores. Uma loja com identidade própria mantém a dela - escolher
-   * um tema não pode apagar a marca do cliente.
+   * Troca o tema sem tocar nas cores configuradas.
+   *
+   * O tema muda o desenho (tipografia, cantos, sombras, seções), nunca a
+   * paleta: as cores da identidade atual acompanham a troca. Quem quiser a
+   * sugestão de cores do tema usa "Restaurar tema". Uma identidade já
+   * personalizada é mantida inteira, como antes.
    */
   const trocarTema = (themeId: StorefrontConfig['theme']) => {
     aplicar((prev) => {
       const identidadePadrao = buildDefaultIdentity(config, prev.theme);
       const personalizada = JSON.stringify(prev.identity) !== JSON.stringify(identidadePadrao);
-      return {
-        ...prev,
-        theme: themeId,
-        identity: personalizada ? prev.identity : buildDefaultIdentity(config, themeId),
-      };
+      if (personalizada) return { ...prev, theme: themeId };
+      const novaIdentidade = buildDefaultIdentity(config, themeId);
+      for (const chave of CHAVES_COR_IDENTIDADE) {
+        (novaIdentidade as unknown as Record<string, unknown>)[chave] = prev.identity[chave];
+      }
+      return { ...prev, theme: themeId, identity: novaIdentidade };
     });
   };
 

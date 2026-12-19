@@ -64,8 +64,8 @@ function CardWild({ produto, qtd, onQtd, onAbrir, showMarca, isAtacado, promo, s
         <div className="absolute top-2 left-2 flex flex-col gap-1.5 items-start">
           {showPromoBadge && pctPromo > 0 && <span className="bg-[#dc2626] text-white text-[10px] font-black px-2.5 py-1 rounded-full shadow-sm">-{pctPromo}%</span>}
           {showPromoBadge && !temPromo && pct > 0 && <span className="bg-ecom-warn text-ecom-warn-foreground text-[10px] font-black px-2.5 py-1 rounded-full shadow-sm">-{pct}%</span>}
-          {produto.vendidoAGranel && <span className="bg-ecom-strong text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full shadow-sm">A granel</span>}
-          {isAtacado && !temPromo && <span className="bg-ecom-text text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full shadow-sm">Atacado</span>}
+          {produto.vendidoAGranel && <span className="bg-ecom-strong text-ecom-strong-foreground text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full shadow-sm">A granel</span>}
+          {isAtacado && !temPromo && <span className="bg-ecom-strong text-ecom-strong-foreground text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full shadow-sm">Atacado</span>}
         </div>
         {produto.estoque <= 0 && <span className="absolute top-2 right-2 bg-red-500 text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-sm">Esgotado</span>}
       </button>
@@ -104,7 +104,7 @@ function CardWild({ produto, qtd, onQtd, onAbrir, showMarca, isAtacado, promo, s
             Esgotado
           </button>
         ) : (
-          <button onClick={onAbrir} className={`w-full py-3 bg-ecom-strong hover:bg-ecom-strong-escura text-white font-bold text-[13px] rounded-full uppercase tracking-wider transition-all shadow-sm shadow-ecom-strong/30 active:scale-95`}>
+          <button onClick={onAbrir} className={`w-full py-3 bg-ecom-strong hover:bg-ecom-strong-escura text-ecom-strong-foreground font-bold text-[13px] rounded-full uppercase tracking-wider transition-all shadow-sm shadow-ecom-strong/30 active:scale-95`}>
             Adicionar
           </button>
         )}
@@ -215,7 +215,7 @@ function CardPop({ produto, qtd, onQtd, onAbrir, showMarca, isAtacado, promo, sh
             <span className="rounded-full border border-ecom-text bg-ecom-card px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-ecom-text">A granel</span>
           )}
           {isAtacado && !temPromo && (
-            <span className="rounded-full bg-ecom-text px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-ecom-card">Atacado</span>
+            <span className="rounded-full bg-ecom-strong px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-ecom-strong-foreground">Atacado</span>
           )}
         </div>
         {produto.estoque <= 0 && (
@@ -256,7 +256,7 @@ function CardPop({ produto, qtd, onQtd, onAbrir, showMarca, isAtacado, promo, sh
         ) : produto.estoque <= 0 ? (
           <button disabled className="w-full cursor-not-allowed rounded-full bg-ecom-fill py-2.5 text-xs font-black uppercase tracking-wider text-ecom-muted">Esgotado</button>
         ) : (
-          <button onClick={onAbrir} className="w-full rounded-full bg-ecom-text py-2.5 text-xs font-black uppercase tracking-wider text-ecom-card transition-transform active:scale-95">Eu quero</button>
+          <button onClick={onAbrir} className="w-full rounded-full bg-ecom-strong py-2.5 text-xs font-black uppercase tracking-wider text-ecom-strong-foreground transition-transform active:scale-95">Eu quero</button>
         )}
       </div>
     </div>
@@ -307,7 +307,7 @@ function CardNatural({
 
         <div className="absolute left-2.5 top-2.5 flex flex-col items-start gap-1.5">
           {showPromoBadge && pctPromo > 0 && (
-            <span className="rounded-full bg-ecom-strong px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.1em] text-white">-{pctPromo}%</span>
+            <span className="rounded-full bg-ecom-strong px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.1em] text-ecom-strong-foreground">-{pctPromo}%</span>
           )}
           {!temPromo && produto.vendidoAGranel && (
             <span className="rounded-full border border-ecom-strong/25 bg-ecom-bg/90 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.1em] text-ecom-strong backdrop-blur-sm">A granel</span>
@@ -370,7 +370,7 @@ function CardNatural({
         ) : (
           <button
             onClick={() => onQtd(1)}
-            className="flex w-full items-center justify-center gap-1.5 rounded-full border border-ecom-strong/30 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-ecom-strong transition-colors hover:bg-ecom-strong hover:text-white"
+            className="flex w-full items-center justify-center gap-1.5 rounded-full border border-ecom-strong/30 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-ecom-strong transition-colors hover:bg-ecom-strong hover:text-ecom-strong-foreground"
           >
             <Plus size={12} /> Adicionar
           </button>
