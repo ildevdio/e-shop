@@ -52,17 +52,27 @@ namespace FocusEshop.Api.Controllers
             if (bloqueio != null) return bloqueio;
 
             var titulos = await _titulos.ListarAsync(query, ct);
-            var itens = titulos.Select(t => new TituloListItemDto
+            var itens = titulos.Select(t =>
             {
-                Id = t.Id,
-                Tipo = t.Tipo,
-                Descricao = t.Descricao,
-                NumeroDocumento = t.NumeroDocumento,
-                ClienteNome = t.Cliente?.RazaoSocialNome,
-                ValorTotal = t.ValorTotal,
-                SaldoDevedor = t.ValorTotal - t.ValorPago,
-                Status = t.Status,
-                DataVencimento = t.DataVencimento,
+                var abertas = t.Parcelas
+                    .Where(p => p.Status != "Pago" && p.Status != "Cancelado")
+                    .OrderBy(p => p.DataVencimento)
+                    .ToList();
+                return new TituloListItemDto
+                {
+                    Id = t.Id,
+                    Tipo = t.Tipo,
+                    Descricao = t.Descricao,
+                    NumeroDocumento = t.NumeroDocumento,
+                    ClienteNome = t.Cliente?.RazaoSocialNome,
+                    ValorTotal = t.ValorTotal,
+                    SaldoDevedor = t.ValorTotal - t.ValorPago,
+                    Status = t.Status,
+                    DataVencimento = t.DataVencimento,
+                    ParcelasTotal = t.Parcelas.Count(p => p.Status != "Cancelado"),
+                    ParcelasPagas = t.Parcelas.Count(p => p.Status == "Pago"),
+                    ProximoVencimento = abertas.Count > 0 ? abertas[0].DataVencimento : null,
+                };
             }).ToList();
 
             return Ok(itens);
@@ -83,14 +93,20 @@ namespace FocusEshop.Api.Controllers
         [HttpPost]
         public async Task<ActionResult<TituloResponseDto>> Criar(
             [FromBody] CriarTituloDto dto,
-            [FromQuery] int usuarioId,
             CancellationToken ct)
         {
             var bloqueio = await VerificarModuloAtivoAsync(ct);
             if (bloqueio != null) return bloqueio;
 
-            var titulo = await _titulos.CriarAsync(dto, usuarioId, ct);
-            return CreatedAtAction(nameof(Obter), new { id = titulo.Id }, Mapear(titulo));
+            try
+            {
+                var titulo = await _titulos.CriarAsync(dto, ct);
+                return CreatedAtAction(nameof(Obter), new { id = titulo.Id }, Mapear(titulo));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
         }
 
         [HttpPut("{id:int}")]
@@ -132,7 +148,6 @@ namespace FocusEshop.Api.Controllers
         [HttpPost("{id:int}/parcelas/{parcelaId:int}/baixar")]
         public async Task<ActionResult> BaixarParcela(int id, int parcelaId,
             [FromBody] BaixarParcelaDto dto,
-            [FromQuery] int usuarioId,
             CancellationToken ct)
         {
             var bloqueio = await VerificarModuloAtivoAsync(ct);
@@ -140,7 +155,7 @@ namespace FocusEshop.Api.Controllers
 
             try
             {
-                var ok = await _titulos.BaixarParcelaAsync(parcelaId, dto, usuarioId, ct);
+                var ok = await _titulos.BaixarParcelaAsync(parcelaId, dto, ct);
                 if (!ok) return NotFound();
                 return NoContent();
             }

@@ -174,7 +174,7 @@ export default function Topbar({ className }: TopbarProps) {
               <button
                 type="button"
                 onClick={e => { e.stopPropagation(); fecharAba(aba.path); }}
-                className={`ml-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] hover:bg-muted ${
+                className={`ml-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[3px] hover:bg-muted ${
                   ehAtiva ? 'opacity-70 hover:opacity-100' : 'opacity-0 group-hover:opacity-70 group-hover:hover:opacity-100'
                 }`}
                 title="Fechar aba"
@@ -269,7 +269,7 @@ export default function Topbar({ className }: TopbarProps) {
         )}
 
         <NotificationBell className={modalAberto ? 'text-white/70' : undefined} />
-        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground sm:h-8 sm:w-8">
           {initials}
         </div>
         <div className="hidden text-right md:block">
@@ -279,7 +279,7 @@ export default function Topbar({ className }: TopbarProps) {
         <button
           type="button"
           onClick={handleLogout}
-          className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors hover:bg-muted hover:text-foreground ${modalAberto ? 'text-white/70' : 'text-muted-foreground'}`}
+          className={`flex h-9 w-9 items-center justify-center rounded-md transition-colors hover:bg-muted hover:text-foreground sm:h-8 sm:w-8 ${modalAberto ? 'text-white/70' : 'text-muted-foreground'}`}
           title="Sair"
         >
           <LogOut className="h-4 w-4" />

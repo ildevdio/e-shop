@@ -10,7 +10,6 @@ export interface HeaderSettings {
   showSearch: boolean;
   showAccount: boolean;
   showCart: boolean;
-  sticky: boolean;
 }
 
 export interface HeroSettings {
@@ -82,17 +81,14 @@ export interface BrandsSettings {
   showNames: boolean;
 }
 
-export interface TestimonialsSettings {
-  title: string;
-  subtitle: string;
-}
-
 export interface FooterSettings {
   showAddress: boolean;
   showPhone: boolean;
   showSocial: boolean;
   showWhatsApp: boolean;
   customText: string;
+  /** Links institucionais: políticas, redes sociais, páginas da loja. */
+  links: Array<{ label: string; url: string }>;
 }
 
 export const SECTION_REGISTRY: Record<StorefrontSectionType, SectionDefinition<any>> = {
@@ -109,7 +105,6 @@ export const SECTION_REGISTRY: Record<StorefrontSectionType, SectionDefinition<a
       showSearch: true,
       showAccount: true,
       showCart: true,
-      sticky: true,
     } satisfies HeaderSettings,
     fields: [
       { key: 'showLogo', label: 'Mostrar logo', type: 'boolean' },
@@ -117,7 +112,6 @@ export const SECTION_REGISTRY: Record<StorefrontSectionType, SectionDefinition<a
       { key: 'showSearch', label: 'Mostrar busca', type: 'boolean' },
       { key: 'showAccount', label: 'Mostrar conta', type: 'boolean' },
       { key: 'showCart', label: 'Mostrar carrinho', type: 'boolean' },
-      { key: 'sticky', label: 'Fixar no topo ao rolar', type: 'boolean' },
     ],
   },
   hero: {
@@ -329,6 +323,31 @@ export const SECTION_REGISTRY: Record<StorefrontSectionType, SectionDefinition<a
     } satisfies BenefitsSettings,
     fields: [
       { key: 'title', label: 'Título', type: 'text' },
+      {
+        key: 'items',
+        label: 'Diferenciais',
+        type: 'list',
+        itemLabel: 'Diferencial',
+        addLabel: 'Adicionar diferencial',
+        maxItems: 6,
+        defaults: { icon: 'truck', title: '', text: '' },
+        fields: [
+          {
+            key: 'icon',
+            label: 'Ícone',
+            type: 'select',
+            options: [
+              { value: 'truck', label: 'Entrega' },
+              { value: 'leaf', label: 'Qualidade' },
+              { value: 'card', label: 'Pagamento' },
+              { value: 'clock', label: 'Horário' },
+              { value: 'shield', label: 'Segurança' },
+            ],
+          },
+          { key: 'title', label: 'Título', type: 'text', maxLength: 60 },
+          { key: 'text', label: 'Texto', type: 'textarea', maxLength: 160 },
+        ],
+      },
     ],
   },
   brands: {
@@ -347,22 +366,6 @@ export const SECTION_REGISTRY: Record<StorefrontSectionType, SectionDefinition<a
       { key: 'showNames', label: 'Mostrar nomes', type: 'boolean' },
     ],
   },
-  testimonials: {
-    type: 'testimonials',
-    label: 'Depoimentos',
-    description: 'Avaliações e comentários de clientes.',
-    multiple: false,
-    removable: true,
-    duplicable: false,
-    defaults: {
-      title: 'O que nossos clientes dizem',
-      subtitle: '',
-    } satisfies TestimonialsSettings,
-    fields: [
-      { key: 'title', label: 'Título', type: 'text' },
-      { key: 'subtitle', label: 'Subtítulo', type: 'text' },
-    ],
-  },
   footer: {
     type: 'footer',
     label: 'Rodapé',
@@ -376,6 +379,7 @@ export const SECTION_REGISTRY: Record<StorefrontSectionType, SectionDefinition<a
       showSocial: true,
       showWhatsApp: true,
       customText: '',
+      links: [],
     } satisfies FooterSettings,
     fields: [
       { key: 'showAddress', label: 'Mostrar endereço', type: 'boolean' },
@@ -383,6 +387,20 @@ export const SECTION_REGISTRY: Record<StorefrontSectionType, SectionDefinition<a
       { key: 'showSocial', label: 'Mostrar redes sociais', type: 'boolean' },
       { key: 'showWhatsApp', label: 'Mostrar WhatsApp', type: 'boolean' },
       { key: 'customText', label: 'Texto adicional', type: 'text' },
+      {
+        key: 'links',
+        label: 'Links do rodapé',
+        help: 'Políticas, redes sociais ou páginas da loja. Aceita https:// ou um caminho interno.',
+        type: 'list',
+        itemLabel: 'Link',
+        addLabel: 'Adicionar link',
+        maxItems: 8,
+        defaults: { label: '', url: '' },
+        fields: [
+          { key: 'label', label: 'Texto', type: 'text', maxLength: 60 },
+          { key: 'url', label: 'Endereço', type: 'text', maxLength: 300 },
+        ],
+      },
     ],
   },
 };

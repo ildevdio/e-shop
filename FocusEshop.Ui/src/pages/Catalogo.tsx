@@ -5,14 +5,15 @@ import SearchAutocomplete, { type Sugestao } from '../components/SearchAutocompl
 import ColorPicker from '../components/ColorPicker';
 import { useAuthStore } from '../store/authStore';
 import { useUiStore } from '../store/uiStore';
-import { produtoService, UNIDADES_MEDIDA, ehAtacado, precoPorQtd, type Produto, type Categoria, type Marca } from '../services/produtoService';
+import { produtoService, UNIDADES_MEDIDA, ehAtacado, precoPorQtd, type Produto, type Categoria, type Marca, type VariacaoProduto } from '../services/produtoService';
 import { categoriaService } from '../services/categoriaService';
 import { departamentoService, type Departamento } from '../services/departamentoService';
 import { subCategoriaService, type SubCategoria } from '../services/subCategoriaService';
 import { marcaService } from '../services/marcaService';
 import { pedidoService, type Cotacao } from '../services/pedidoService';
 import { registrarConsentimento, getPoliticaPrivacidade, type PoliticaPrivacidade } from '../services/privacidadeService';
-import { produtoImagemUrl, marcaImagemUrl, departamentoImagemUrl } from '../utils/imageUrl';
+import { produtoImagemUrl, marcaImagemUrl, departamentoImagemUrl, imageUrl } from '../utils/imageUrl';
+import { uploadService } from '../services/uploadService';
 import { resizeImage } from '../utils/resizeImage';
 import { formatEstoque } from '../utils/formatEstoque';
 import { getSlug } from '../services/tenantSetup';
@@ -799,6 +800,11 @@ function GerenciarCatalogo({
                   <div>
                     <span className={`font-medium ${p.ativo ? 'text-gray-900' : 'text-gray-400 line-through'}`}>{p.nome}</span>
                     <span className="text-xs text-gray-400 ml-2">{p.categoria?.nome} / {p.marca?.nome ?? 'Diversos'}</span>
+                    {p.variacoes && p.variacoes.length > 0 && (
+                      <span className="ml-2 inline-flex items-center text-[10px] font-semibold uppercase tracking-wider text-violet-700 bg-violet-50 border border-violet-200 px-1.5 py-0.5 rounded-full">
+                        {p.variacoes.length} {p.variacoes.length === 1 ? 'variação' : 'variações'}
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-center gap-3">
                     <span className={`inline-flex items-baseline gap-1 text-sm font-semibold ${p.estoque <= 0 ? 'text-red-600' : 'text-emerald-700'}`}>
@@ -825,6 +831,9 @@ function GerenciarCatalogo({
                           vendidoAGranel: p.vendidoAGranel,
                           embalagem: p.embalagem,
                           unidadeVenda: p.unidadeVenda,
+                          detalhesJson: p.detalhesJson ?? null,
+                          descricao: p.descricao ?? null,
+                          imagensJson: p.imagensJson ?? null,
                           imagemUrl: p.imagemUrl,
                           ativo: p.ativo,
                           destaque: !p.destaque,
@@ -902,6 +911,17 @@ function ProdutoForm({ produto, categorias, departamentos, marcas, onClose, onSa
 }) {
   const [form, setForm] = useState({ ...produto });
 
+  // Variações do produto (tamanho, cor, sabor, embalagem...). Ficam em estado
+  // próprio porque têm lista dinâmica: cada linha pode ter código, preço e
+  // estoque próprios, e preço vazio significa "herda o preço do produto".
+  const [variacoes, setVariacoes] = useState<VariacaoProduto[]>(
+    (produto.variacoes ?? []).map(v => ({ ...v }))
+  );
+  const setVariacao = (i: number, patch: Partial<VariacaoProduto>) =>
+    setVariacoes(lista => lista.map((v, j) => (j === i ? { ...v, ...patch } : v)));
+  const adicionarVariacao = () =>
+    setVariacoes(lista => [...lista, { nome: '', codigoERP: '', precoVarejo: null, precoAtacado: null, estoque: 0, ativo: true }]);
+
   // Detalhes configuráveis do produto, guardados como JSON no próprio form.
   type DetalheProdutoForm = { titulo: string; conteudo: string; exibicao: 'chip' | 'texto' | 'aba' };
   const detalhesForm: DetalheProdutoForm[] = (() => {
@@ -919,6 +939,33 @@ function ProdutoForm({ produto, categorias, departamentos, marcas, onClose, onSa
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [subCategorias, setSubCategorias] = useState<SubCategoria[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // Fotos adicionais do carrossel. São URLs já enviadas ao servidor: o produto
+  // pode nem existir ainda, então não dá para amarrá-las a um id de produto.
+  const [galeria, setGaleria] = useState<string[]>(() => {
+    try {
+      const lista = JSON.parse(produto.imagensJson ?? '[]');
+      return Array.isArray(lista) ? lista.filter((item): item is string => typeof item === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
+  const [enviandoGaleria, setEnviandoGaleria] = useState(false);
+  const galeriaRef = useRef<HTMLInputElement>(null);
+
+  const adicionarFotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const arquivos = Array.from(e.target.files ?? []);
+    if (arquivos.length === 0) return;
+    e.target.value = '';
+    setEnviandoGaleria(true);
+    const urls: string[] = [];
+    for (const foto of arquivos) {
+      const url = await uploadService.uploadImagem(foto);
+      if (url) urls.push(url);
+    }
+    setGaleria((atual) => [...atual, ...urls]);
+    setEnviandoGaleria(false);
+  };
 
   useEffect(() => {
     let cancelado = false;
@@ -970,9 +1017,24 @@ function ProdutoForm({ produto, categorias, departamentos, marcas, onClose, onSa
       vendidoAGranel: form.vendidoAGranel ?? false,
       embalagem: form.embalagem || null,
       unidadeVenda: form.unidadeVenda || null,
+      detalhesJson: form.detalhesJson ?? null,
+      descricao: form.descricao?.trim() || null,
+      imagensJson: galeria.length ? JSON.stringify(galeria) : null,
       imagemUrl: form.imagemUrl || null,
       ativo: form.ativo ?? true,
       destaque: form.destaque ?? false,
+      variacoes: variacoes
+        .filter(v => v.nome.trim())
+        .map((v, i) => ({
+          id: v.id ?? 0,
+          nome: v.nome.trim(),
+          codigoERP: v.codigoERP ?? '',
+          precoVarejo: v.precoVarejo ?? null,
+          precoAtacado: v.precoAtacado ?? null,
+          estoque: v.estoque ?? 0,
+          ordem: i,
+          ativo: v.ativo,
+        })),
     };
     let produtoId = form.id;
     if (produtoId) {
@@ -1002,6 +1064,16 @@ function ProdutoForm({ produto, categorias, departamentos, marcas, onClose, onSa
           <div>
             <label className="text-sm font-medium text-gray-700">Nome *</label>
             <input value={form.nome ?? ''} onChange={e => setForm({ ...form, nome: e.target.value })} className="w-full border border-gray-300 rounded-lg p-2.5 outline-none focus:border-primary text-sm mt-0.5" />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700">Descrição</label>
+            <textarea
+              value={form.descricao ?? ''}
+              onChange={e => setForm({ ...form, descricao: e.target.value })}
+              rows={3}
+              placeholder="Conte o que é o produto, materiais, diferenciais..."
+              className="w-full border border-gray-300 rounded-lg p-2.5 outline-none focus:border-primary text-sm mt-0.5 resize-y"
+            />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -1103,6 +1175,59 @@ function ProdutoForm({ produto, categorias, departamentos, marcas, onClose, onSa
               ))}
             </div>
           </div>
+          <div className="rounded-xl border border-gray-200 p-4">
+            <div className="flex items-start justify-between gap-3 mb-2">
+              <div>
+                <p className="text-sm font-medium text-gray-700">Variações</p>
+                <p className="text-xs text-gray-400">Tamanho, cor, sabor, embalagem... Cada variação pode ter código, preço e estoque próprios. Preço em branco usa o do produto.</p>
+              </div>
+              <button type="button" onClick={adicionarVariacao} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gray-100 text-xs font-semibold text-gray-700 hover:bg-gray-200 transition-colors shrink-0">
+                <Plus size={13} /> Adicionar
+              </button>
+            </div>
+            <div className="space-y-2">
+              {variacoes.length === 0 && <p className="text-xs text-gray-400 py-2">Nenhuma variação cadastrada. O produto é vendido como item único.</p>}
+              {variacoes.map((v, i) => (
+                <div key={v.id ?? `nova-${i}`} className="rounded-lg border border-gray-100 bg-gray-50 p-3 space-y-2">
+                  <div className="flex gap-2 items-center">
+                    <input
+                      value={v.nome}
+                      onChange={e => setVariacao(i, { nome: e.target.value })}
+                      placeholder="Variação (ex.: P, Azul, 500g)"
+                      className="flex-1 min-w-0 border border-gray-200 rounded-lg px-2.5 py-1.5 text-sm bg-white outline-none focus:border-primary"
+                    />
+                    <input
+                      value={v.codigoERP ?? ''}
+                      onChange={e => setVariacao(i, { codigoERP: e.target.value })}
+                      placeholder="Código / SKU"
+                      className="w-32 border border-gray-200 rounded-lg px-2.5 py-1.5 text-sm bg-white outline-none focus:border-primary"
+                    />
+                    <button type="button" onClick={() => setVariacoes(lista => lista.filter((_, j) => j !== i))} className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 transition-colors shrink-0" title="Remover variação">
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-medium uppercase tracking-wider text-gray-400">Preço varejo</label>
+                      <input type="number" step={0.01} min={0} value={v.precoVarejo ?? ''} onChange={e => setVariacao(i, { precoVarejo: e.target.value === '' ? null : parseFloat(e.target.value) })} placeholder="herda" className="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-sm bg-white outline-none focus:border-primary" />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-medium uppercase tracking-wider text-gray-400">Preço atacado</label>
+                      <input type="number" step={0.01} min={0} value={v.precoAtacado ?? ''} onChange={e => setVariacao(i, { precoAtacado: e.target.value === '' ? null : parseFloat(e.target.value) })} placeholder="herda" className="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-sm bg-white outline-none focus:border-primary" />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-medium uppercase tracking-wider text-gray-400">Estoque</label>
+                      <input type="number" step={0.01} min={0} value={v.estoque ?? 0} onChange={e => setVariacao(i, { estoque: parseFloat(e.target.value) || 0 })} className="w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-sm bg-white outline-none focus:border-primary" />
+                    </div>
+                    <label className="flex items-center gap-2 text-xs font-medium text-gray-600 sm:mt-5">
+                      <input type="checkbox" checked={v.ativo} onChange={e => setVariacao(i, { ativo: e.target.checked })} className="h-4 w-4 accent-primary" />
+                      Ativa
+                    </label>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="text-sm font-medium text-gray-700">Valor do Frete</label>
@@ -1151,6 +1276,30 @@ function ProdutoForm({ produto, categorias, departamentos, marcas, onClose, onSa
               {uploading ? 'Enviando...' : 'Clique para selecionar JPG ou PNG'}
             </div>
             {(arquivo ? URL.createObjectURL(arquivo) : produtoImagemUrl(form)) && <img src={arquivo ? URL.createObjectURL(arquivo) : produtoImagemUrl(form)} alt="Preview" className="h-16 mt-2 object-contain border rounded-lg" />}
+          </div>
+          <div>
+            <label className="text-sm font-medium text-gray-700">Galeria de fotos</label>
+            <input ref={galeriaRef} type="file" accept=".jpg,.jpeg,.png" multiple onChange={adicionarFotos} className="hidden" />
+            <div onClick={() => galeriaRef.current?.click()} className="w-full border-2 border-dashed border-gray-300 rounded-lg p-3 text-center cursor-pointer hover:border-primary transition-colors text-sm text-gray-500 mt-0.5">
+              {enviandoGaleria ? 'Enviando...' : 'Adicionar fotos ao carrossel (JPG ou PNG)'}
+            </div>
+            {galeria.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {galeria.map((url, i) => (
+                  <div key={`${url}-${i}`} className="relative h-16 w-16 overflow-hidden rounded-lg border border-gray-200">
+                    <img src={imageUrl(url)} alt={`Foto ${i + 1}`} className="h-full w-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setGaleria((atual) => atual.filter((_, j) => j !== i))}
+                      className="absolute right-0 top-0 bg-black/60 p-0.5 text-white"
+                      title="Remover foto"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={form.ativo ?? true} onChange={e => setForm({ ...form, ativo: e.target.checked })} className="rounded" />

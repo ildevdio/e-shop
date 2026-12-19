@@ -1,6 +1,6 @@
 import { alerta } from '../store/alertaStore';
-import { useState, useRef, useEffect } from 'react';
-import { Plus, X, Upload, FileCheck, Trash2, Search, Filter, Calendar, RotateCcw, Loader2, ShieldAlert, Package, Truck } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Plus, X, FileCheck, Search, Filter, Calendar, RotateCcw, Loader2, ShieldAlert, Package, Truck } from 'lucide-react';
 import { getSlug } from '../services/tenantSetup';
 import { ArrowLeft } from 'lucide-react';
 import { pedidoService, type Pedido, type TipoRota } from '../services/pedidoService';
@@ -23,6 +23,9 @@ const STATUS_GROUPS: Record<string, string[]> = {
 
 const PENDENTES_STATUSES = ['BloqueadoFinanceiro', 'AguardandoConfirmacao', 'Pendente', 'EmProducao', 'EmSeparacao', 'EmConferencia', 'ProntoEntrega', 'ProntoRetirada', 'EmEntrega'];
 
+/** Resultados por página na consulta de pedidos. */
+const TAMANHO_PAGINA_CONSULTA = 10;
+
 type StatusGroup = 'Todos' | 'Ativos' | 'Finalizados' | 'Cancelados';
 type AbaPedidos = 'pendentes' | 'consulta';
 
@@ -35,11 +38,21 @@ interface ItemForm {
 
 export default function ComercialPedidos() {
   const { setModalAberto } = useUiStore();
-  const { setores } = useAuthStore();
+  const { setores, role } = useAuthStore();
   const fluxoConfig = useSistemaStore(state => state.config);
-  const semFluxoOperacional = fluxoConfig.separacaoAtiva === false && fluxoConfig.conferenciaAtiva === false;
+  /**
+   * Pedido sem nenhuma etapa operacional: separação e conferência desligadas.
+   * A etiqueta do próprio pedido vence a configuração da empresa.
+   */
+  const semFluxoNoPedido = (p: Pedido) =>
+    (p.separacaoAtiva ?? fluxoConfig.separacaoAtiva) === false &&
+    (p.conferenciaAtiva ?? fluxoConfig.conferenciaAtiva) === false;
   const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const isVendedor = setores.some(s => normalize(s) === 'vendedor');
+  // O setor "Vendedor" trava a edição do pedido, mas o perfil manda mais que o
+  // setor: administradores costumam estar em todos os setores e, mesmo assim,
+  // precisam corrigir pagamento, tipo de entrega e endereço.
+  const isAdmin = role === 'AdminMaster' || role === 'SuperAdmin';
+  const isVendedor = !isAdmin && setores.some(s => normalize(s) === 'vendedor');
   const [abaAtiva, setAbaAtiva] = useState<AbaPedidos>('pendentes');
   const [cadastrando, setCadastrando] = useState(false);
   const [abaCadastro, setAbaCadastro] = useState<'produtos' | 'entrega'>('produtos');
@@ -68,8 +81,6 @@ export default function ComercialPedidos() {
   const [ancoraPedido, setAncoraPedido] = useState<number | null>(null);
   const [cargaQtd, setCargaQtd] = useState('');
   const [erroProduto, setErroProduto] = useState('');
-  const [davFile, setDavFile] = useState<File | null>(null);
-  const davInputRef = useRef<HTMLInputElement>(null);
   const [pedidoPendenteDialog, setPedidoPendenteDialog] = useState<Pedido[] | null>(null);
   const [detalhe, setDetalhe] = useState<Pedido | null>(null);
 
@@ -155,16 +166,6 @@ export default function ComercialPedidos() {
 
   useEffect(() => { carregar(); }, []);
 
-  const handleDavUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.type !== 'application/pdf') {
-      alerta('Somente arquivos PDF são aceitos para DAV.');
-      return;
-    }
-    setDavFile(file);
-  };
-
   const abrirDetalhe = (pedido: Pedido) => {
     setDetalhe(pedido);
     setEditDetalhe({
@@ -220,6 +221,29 @@ export default function ComercialPedidos() {
     setDetalhe(resultado.pedido);
     setValorRecebidoTexto('');
     setCorrigindoPagamento(false);
+    await carregar();
+  };
+
+  /**
+   * Alterna uma etiqueta do fluxo do pedido em três estados: herdado da
+   * empresa → ligado → desligado → herdado. Manda o conjunto completo porque
+   * o servidor grava exatamente o que vier: nulo limpa a sobreposição.
+   */
+  const alternarEtiquetaFluxo = async (campo: 'separacaoAtiva' | 'conferenciaAtiva' | 'emitirEtiquetas') => {
+    if (!detalhe) return;
+    const atual = detalhe[campo] ?? null;
+    const proximo = atual === null ? true : atual ? false : null;
+    const dto = {
+      separacaoAtiva: detalhe.separacaoAtiva ?? null,
+      conferenciaAtiva: detalhe.conferenciaAtiva ?? null,
+      emitirEtiquetas: detalhe.emitirEtiquetas ?? null,
+      [campo]: proximo,
+    };
+    if (!(await pedidoService.atualizarEtiquetasFluxo(detalhe.id, dto))) {
+      alerta('Erro ao atualizar etiqueta do fluxo.');
+      return;
+    }
+    setDetalhe({ ...detalhe, ...dto });
     await carregar();
   };
 
@@ -475,7 +499,6 @@ export default function ComercialPedidos() {
     setAncoraPedido(null);
     setCargaQtd('');
     setErroProduto('');
-    setDavFile(null);
     setCadastrando(false);
     setModalAberto(false);
     await carregar();
@@ -490,7 +513,6 @@ export default function ComercialPedidos() {
     setAncoraPedido(null);
     setCargaQtd('');
     setErroProduto('');
-    setDavFile(null);
     setCadastrando(false);
     setModalAberto(false);
   };
@@ -525,7 +547,7 @@ export default function ComercialPedidos() {
       dataInicio: filtroDataInicio || undefined,
       dataFim: filtroDataFim || undefined,
       pagina,
-      tamanhoPagina: 50,
+      tamanhoPagina: TAMANHO_PAGINA_CONSULTA,
     });
     setResultadosConsulta(resultado.dados);
     setTotalConsulta(resultado.total);
@@ -534,6 +556,7 @@ export default function ComercialPedidos() {
   };
 
   const temFiltroAtivoConsulta = buscaConsulta || filtroStatusConsulta !== 'Todos' || filtroTipoConsulta !== 'Todos' || filtroDataInicio || filtroDataFim;
+  const totalPaginasConsulta = Math.max(1, Math.ceil(totalConsulta / TAMANHO_PAGINA_CONSULTA));
 
   const limparFiltros = () => {
     setBuscaConsulta('');
@@ -543,6 +566,7 @@ export default function ComercialPedidos() {
     setFiltroDataFim('');
     setResultadosConsulta([]);
     setTotalConsulta(0);
+    setPaginaConsulta(1);
     setConsultaRealizada(false);
   };
 
@@ -789,7 +813,7 @@ export default function ComercialPedidos() {
                       <button
                         type="button"
                         onClick={() => setNovoPedido({ ...novoPedido, tipoEntrega: 'Entrega' })}
-                        className={`flex-1 py-2.5 rounded-lg text-sm font-medium border transition-colors ${novoPedido.tipoEntrega === 'Entrega' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-600 border-gray-300 hover:border-gray-400'}`}
+                        className={`flex-1 py-2.5 rounded-lg text-sm font-medium border transition-colors ${novoPedido.tipoEntrega === 'Entrega' ? 'bg-primary text-primary-foreground border-primary' : 'bg-white text-gray-600 border-gray-300 hover:border-gray-400'}`}
                       >
                         Entrega
                       </button>
@@ -809,7 +833,7 @@ export default function ComercialPedidos() {
                       <button
                         type="button"
                         onClick={() => setNovoPedido({ ...novoPedido, tipoRota: 'Ida' })}
-                        className={`flex-1 py-2.5 rounded-lg text-sm font-medium border transition-colors ${novoPedido.tipoRota === 'Ida' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-600 border-gray-300 hover:border-gray-400'}`}
+                        className={`flex-1 py-2.5 rounded-lg text-sm font-medium border transition-colors ${novoPedido.tipoRota === 'Ida' ? 'bg-primary text-primary-foreground border-primary' : 'bg-white text-gray-600 border-gray-300 hover:border-gray-400'}`}
                       >
                         Ida
                       </button>
@@ -898,31 +922,6 @@ export default function ComercialPedidos() {
                     </p>
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Arquivo DAV (PDF)</label>
-                    <input ref={davInputRef} type="file" accept=".pdf" className="hidden" onChange={handleDavUpload} />
-                    {davFile ? (
-                      <div className="flex items-center gap-3 bg-emerald-50 border border-emerald-200 rounded-lg px-4 py-3">
-                        <FileCheck size={20} className="text-emerald-600 shrink-0" />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-emerald-900 truncate">{davFile.name}</p>
-                          <p className="text-[11px] text-emerald-600">{(davFile.size / 1024).toFixed(1)} KB</p>
-                        </div>
-                        <button onClick={() => setDavFile(null)} className="p-1.5 hover:bg-emerald-100 rounded-lg transition-colors text-emerald-600">
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    ) : (
-                      <div
-                        onClick={() => davInputRef.current?.click()}
-                        className="border-2 border-dashed border-gray-300 rounded-lg p-6 flex flex-col items-center justify-center text-gray-500 hover:bg-gray-50 hover:border-gray-400 cursor-pointer transition-all"
-                      >
-                        <Upload size={24} className="mb-2 text-gray-400" />
-                        <p className="text-sm font-medium">Clique para enviar o PDF do DAV</p>
-                        <p className="text-[11px] text-gray-400 mt-1">Somente arquivos .pdf</p>
-                      </div>
-                    )}
-                  </div>
                 </div>
               )}
             </div>
@@ -1189,7 +1188,7 @@ export default function ComercialPedidos() {
             </>
           )}
 
-          {abaAtiva === 'consulta' && consultaRealizada && totalConsulta > 50 && (
+          {abaAtiva === 'consulta' && consultaRealizada && totalConsulta > TAMANHO_PAGINA_CONSULTA && (
               <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100">
                 <span className="text-sm text-gray-500">
                   {totalConsulta} resultado{totalConsulta !== 1 ? 's' : ''} encontrado{totalConsulta !== 1 ? 's' : ''}
@@ -1197,15 +1196,15 @@ export default function ComercialPedidos() {
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => buscarConsulta(paginaConsulta - 1)}
-                    disabled={paginaConsulta <= 1}
+                    disabled={paginaConsulta <= 1 || buscandoConsulta}
                     className="px-3 py-1.5 text-sm rounded-lg border border-gray-200 hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed"
                   >
                     Anterior
                   </button>
-                  <span className="text-sm text-gray-500">Página {paginaConsulta}</span>
+                  <span className="text-sm text-gray-500">Página {paginaConsulta} de {totalPaginasConsulta}</span>
                   <button
                     onClick={() => buscarConsulta(paginaConsulta + 1)}
-                    disabled={resultadosConsulta.length < 50}
+                    disabled={paginaConsulta >= totalPaginasConsulta || buscandoConsulta}
                     className="px-3 py-1.5 text-sm rounded-lg border border-gray-200 hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed"
                   >
                     Próxima
@@ -1296,6 +1295,47 @@ export default function ComercialPedidos() {
                     {STATUS_PEDIDO_LABEL[detalhe.status] ?? detalhe.status}
                   </span>
                 </p>
+              </div>
+              <div className="sm:col-span-2 bg-gray-50 rounded-xl p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-gray-400 text-xs uppercase tracking-wider">Etiquetas do fluxo</span>
+                  <span className="text-[10px] text-gray-400">clique: herdar → ativar → desativar</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {([
+                    { campo: 'separacaoAtiva', label: 'Separação' },
+                    { campo: 'conferenciaAtiva', label: 'Conferência' },
+                    { campo: 'emitirEtiquetas', label: 'Etiquetas' },
+                  ] as const).map(({ campo, label }) => {
+                    const valor = detalhe[campo] ?? null;
+                    const herdado = valor === null;
+                    // Valor efetivo quando a etiqueta herda: mostra o que a
+                    // empresa manda, sem esconder a origem.
+                    const efetivo = valor ?? (campo === 'emitirEtiquetas'
+                      ? true
+                      : campo === 'separacaoAtiva'
+                        ? fluxoConfig.separacaoAtiva !== false
+                        : fluxoConfig.conferenciaAtiva !== false);
+                    return (
+                      <button
+                        key={campo}
+                        onClick={() => alternarEtiquetaFluxo(campo)}
+                        title={herdado
+                          ? `Herdado da empresa (${efetivo ? 'ativo' : 'inativo'})`
+                          : efetivo ? 'Ativo só neste pedido' : 'Desativado só neste pedido'}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-medium ring-1 transition-colors ${
+                          herdado
+                            ? 'bg-white text-gray-500 ring-gray-200 hover:ring-gray-300'
+                            : efetivo
+                              ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
+                              : 'bg-red-50 text-red-600 ring-red-200 line-through'
+                        }`}
+                      >
+                        {label}{herdado ? ' (empresa)' : ''}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               <div className="sm:col-span-2 bg-gray-50 rounded-xl p-3">
                 <div className="flex items-center justify-between">
@@ -1394,11 +1434,11 @@ export default function ComercialPedidos() {
               </div>
               <div className="bg-gray-50 rounded-xl p-3">
                 <span className="text-gray-400 text-xs uppercase tracking-wider">Desconto</span>
-                <input type="text" value={editDetalhe!.desconto.toFixed(2)} onChange={e => { const v = parseFloat(e.target.value.replace(',', '.')) || 0; setEditDetalhe({ ...editDetalhe!, desconto: v }); }} className="w-full border border-gray-300 rounded-lg p-2 outline-none focus:border-primary text-sm mt-0.5" />
+                <input type="text" value={editDetalhe!.desconto ? editDetalhe!.desconto.toFixed(2) : ''} placeholder="0,00" onChange={e => { const v = parseFloat(e.target.value.replace(',', '.')) || 0; setEditDetalhe({ ...editDetalhe!, desconto: v }); }} className="w-full border border-gray-300 rounded-lg p-2 outline-none focus:border-primary text-sm mt-0.5" />
               </div>
               <div className="bg-gray-50 rounded-xl p-3">
                 <span className="text-gray-400 text-xs uppercase tracking-wider">Acréscimo</span>
-                <input type="text" value={editDetalhe!.acrescimo.toFixed(2)} onChange={e => { const v = parseFloat(e.target.value.replace(',', '.')) || 0; setEditDetalhe({ ...editDetalhe!, acrescimo: v }); }} className="w-full border border-gray-300 rounded-lg p-2 outline-none focus:border-primary text-sm mt-0.5" />
+                <input type="text" value={editDetalhe!.acrescimo ? editDetalhe!.acrescimo.toFixed(2) : ''} placeholder="0,00" onChange={e => { const v = parseFloat(e.target.value.replace(',', '.')) || 0; setEditDetalhe({ ...editDetalhe!, acrescimo: v }); }} className="w-full border border-gray-300 rounded-lg p-2 outline-none focus:border-primary text-sm mt-0.5" />
               </div>
               <div className="bg-gray-50 rounded-xl p-3">
                 <span className="text-gray-400 text-xs uppercase tracking-wider">Valor Final</span>
@@ -1623,7 +1663,7 @@ export default function ComercialPedidos() {
                 Confirmar Retirada
               </button>
             )}
-            {detalhe.status === 'Pendente' && semFluxoOperacional && (
+            {detalhe.status === 'Pendente' && semFluxoNoPedido(detalhe) && (
               <button
                 onClick={async () => {
                   const ok = await pedidoService.iniciarConferencia(detalhe.id);
@@ -1631,7 +1671,7 @@ export default function ComercialPedidos() {
                   fecharDetalhe();
                   await carregar();
                 }}
-                className="w-full mt-4 py-2.5 rounded-xl font-medium text-sm bg-blue-600 text-white hover:bg-blue-500 transition-colors"
+                className="w-full mt-4 py-2.5 rounded-xl font-medium text-sm bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
               >
                 {detalhe.tipoEntrega === 'Retirada' ? 'Liberar para Retirada' : 'Liberar para Entrega'}
               </button>

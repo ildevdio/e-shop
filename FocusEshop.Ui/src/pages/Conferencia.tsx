@@ -521,7 +521,9 @@ export default function Conferencia() {
           </div>
         )}
 
-        {/* PASSO 6 — ETIQUETAS */}
+        {/* PASSO 6 — ETIQUETAS. Some quando a etiqueta "Etiquetas" do pedido está
+            desligada - o servidor também recusa a emissão nesse caso. */}
+        {pedidoSelecionado?.emitirEtiquetas !== false && (
         <div className="bg-white rounded-2xl p-5 shadow-sm ring-1 ring-gray-100/50 space-y-3">
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 bg-gray-100 px-2.5 py-1 rounded-full">Passo 6 de 6</span>
@@ -600,6 +602,7 @@ export default function Conferencia() {
             </div>
           )}
         </div>
+        )}
 
         <button
           onClick={finalizarConferencia}

@@ -23,6 +23,8 @@ namespace FocusEshop.Api.Data
         public DbSet<Contato> Contatos { get; set; }
         
         public DbSet<Produto> Produtos { get; set; }
+    public DbSet<AvaliacaoProduto> AvaliacoesProduto { get; set; }
+        public DbSet<ProdutoVariacao> ProdutoVariacoes { get; set; }
         public DbSet<Departamento> Departamentos { get; set; }
         public DbSet<Categoria> Categorias { get; set; }
         public DbSet<SubCategoria> SubCategorias { get; set; }
@@ -142,6 +144,8 @@ namespace FocusEshop.Api.Data
             modelBuilder.Entity<Cliente>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<Contato>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<Produto>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
+            modelBuilder.Entity<AvaliacaoProduto>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
+            modelBuilder.Entity<ProdutoVariacao>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<Departamento>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<Categoria>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
             modelBuilder.Entity<SubCategoria>().HasQueryFilter(e => e.EmpresaId == _tenant.EmpresaId);
@@ -264,6 +268,13 @@ namespace FocusEshop.Api.Data
                 .WithMany()
                 .HasForeignKey(ip => ip.ConferidoPorUsuarioId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // Apagar o produto leva junto as variações: elas não existem sem ele.
+            modelBuilder.Entity<ProdutoVariacao>()
+                .HasOne(v => v.Produto)
+                .WithMany(p => p.Variacoes)
+                .HasForeignKey(v => v.ProdutoId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             modelBuilder.Entity<MeioPagamento>()
                 .HasOne(mp => mp.Empresa)

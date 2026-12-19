@@ -9,7 +9,7 @@ import type {
 } from './types';
 
 function normalizeThemeId(value: string | undefined | null): StorefrontThemeId {
-  if (value === 'wild' || value === 'pop' || value === 'claro') return value;
+  if (value === 'wild' || value === 'pop' || value === 'luxury' || value === 'claro' || value === 'natural') return value;
   return 'claro';
 }
 
@@ -37,17 +37,24 @@ export function buildDefaultIdentity(config: Partial<ConfiguracaoSistema> | unde
   const primary = clampColor(config?.corPrincipal, CONFIG_PADRAO.corPrincipal);
   const secondary = clampColor(config?.corSecundaria, CONFIG_PADRAO.corSecundaria);
   const base = theme.tokens;
+  // Tema com paleta própria declara as cores em defaultIdentity; sem isso a
+  // loja mantém a identidade que já tinha (comportamento dos temas antigos).
+  const corDoTema = (chave: keyof StorefrontIdentity): string | undefined => {
+    const valor = theme.defaultIdentity[chave];
+    return typeof valor === 'string' ? valor : undefined;
+  };
+  const botao = corDoTema('buttonColor') ?? primary;
   return {
-    primaryColor: primary,
-    secondaryColor: secondary,
-    backgroundColor: base.bg,
-    surfaceColor: base.surface,
-    textColor: config?.corFonte?.trim() || base.text,
-    mutedTextColor: base.muted,
-    buttonColor: primary,
-    buttonTextColor: contrastOn(primary),
-    borderColor: base.border,
-    accentColor: secondary,
+    primaryColor: corDoTema('primaryColor') ?? primary,
+    secondaryColor: corDoTema('secondaryColor') ?? secondary,
+    backgroundColor: corDoTema('backgroundColor') ?? base.bg,
+    surfaceColor: corDoTema('surfaceColor') ?? base.surface,
+    textColor: corDoTema('textColor') ?? (config?.corFonte?.trim() || base.text),
+    mutedTextColor: corDoTema('mutedTextColor') ?? base.muted,
+    buttonColor: botao,
+    buttonTextColor: corDoTema('buttonTextColor') ?? contrastOn(botao),
+    borderColor: corDoTema('borderColor') ?? base.border,
+    accentColor: corDoTema('accentColor') ?? secondary,
     headingFont: config?.fonte || 'classica',
     bodyFont: config?.fonte || 'classica',
     titleWeight: theme.defaultIdentity.titleWeight ?? 700,

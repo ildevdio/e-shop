@@ -40,6 +40,9 @@ export interface TituloListItem {
   saldoDevedor: number;
   status: string;
   dataVencimento: string | null;
+  parcelasPagas: number;
+  parcelasTotal: number;
+  proximoVencimento: string | null;
   vencido: boolean;
 }
 
@@ -138,8 +141,8 @@ export const titulosService = {
     return data;
   },
 
-  async criar(dto: CriarTituloDto, usuarioId: number) {
-    const { data } = await axios.post<Titulo>(`${T}`, dto, { params: { usuarioId } });
+  async criar(dto: CriarTituloDto) {
+    const { data } = await axios.post<Titulo>(`${T}`, dto);
     return data;
   },
 
@@ -151,12 +154,12 @@ export const titulosService = {
     await axios.delete(`${T}/${id}`);
   },
 
-  async baixarParcela(parcelaId: number, dto: BaixarParcelaDto, usuarioId: number) {
-    await axios.post(`${T}/parcelas/${parcelaId}/baixar`, dto, { params: { usuarioId } });
+  async baixarParcela(tituloId: number, parcelaId: number, dto: BaixarParcelaDto) {
+    await axios.post(`${T}/${tituloId}/parcelas/${parcelaId}/baixar`, dto);
   },
 
-  async estornarParcela(parcelaId: number) {
-    await axios.post(`${T}/parcelas/${parcelaId}/estornar`);
+  async estornarParcela(tituloId: number, parcelaId: number) {
+    await axios.post(`${T}/${tituloId}/parcelas/${parcelaId}/estornar`);
   },
 
   async atualizarVencidos() {
@@ -170,20 +173,19 @@ export const titulosService = {
     return data;
   },
 
-  async criarSugestao(dto: CriarSugestaoBloqueioDto, usuarioId: number) {
-    const { data } = await axios.post<SugestaoBloqueio>(`${S}`, dto, { params: { usuarioId } });
+  async criarSugestao(dto: CriarSugestaoBloqueioDto) {
+    const { data } = await axios.post<SugestaoBloqueio>(`${S}`, dto);
     return data;
   },
 
-  async avaliarSugestao(id: number, dto: AvaliarSugestaoBloqueioDto, usuarioId: number) {
-    await axios.post(`${S}/${id}/avaliar`, dto, { params: { usuarioId } });
+  async avaliarSugestao(id: number, dto: AvaliarSugestaoBloqueioDto) {
+    await axios.post(`${S}/${id}/avaliar`, dto);
   },
 
-  async gerarAutomaticas(diasVencimento: number, usuarioId: number) {
-    const params = new URLSearchParams();
-    params.set('diasVencimento', String(diasVencimento));
-    params.set('usuarioId', String(usuarioId));
-    const { data } = await axios.post<SugestaoBloqueio[]>(`${S}/gerar-automaticas`, null, { params });
+  async gerarAutomaticas(diasVencimento: number) {
+    const { data } = await axios.post<SugestaoBloqueio[]>(`${S}/gerar-automaticas`, null, {
+      params: { diasVencimento },
+    });
     return data;
   },
 };

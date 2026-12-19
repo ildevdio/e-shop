@@ -29,6 +29,17 @@ namespace FocusEshop.Api.Controllers
             _tenant = tenant;
         }
 
+        /// <summary>
+        /// Usuário da sessão, lido do token. O cliente não escolhe quem é:
+        /// antes esse id vinha da query string e podia ser qualquer um.
+        /// </summary>
+        private int UsuarioAutenticadoId()
+        {
+            var raw = User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                ?? User?.FindFirst("sub")?.Value;
+            return int.TryParse(raw, out var id) ? id : 0;
+        }
+
         private async Task<ActionResult?> VerificarModuloAtivoAsync(CancellationToken ct)
         {
             var config = await _db.ConfiguracoesSistema
@@ -98,7 +109,6 @@ namespace FocusEshop.Api.Controllers
         [HttpPost]
         public async Task<ActionResult<SugestaoBloqueioClienteResponseDto>> Criar(
             [FromBody] CriarSugestaoBloqueioClienteDto dto,
-            [FromQuery] int usuarioId,
             CancellationToken ct)
         {
             var bloqueio = await VerificarModuloAtivoAsync(ct);
@@ -106,7 +116,7 @@ namespace FocusEshop.Api.Controllers
 
             try
             {
-                var s = await _sugestoes.CriarAsync(dto.ClienteId, dto.Motivo, usuarioId, ct);
+                var s = await _sugestoes.CriarAsync(dto.ClienteId, dto.Motivo, UsuarioAutenticadoId(), ct);
                 return CreatedAtAction(nameof(Obter), new { id = s.Id }, new SugestaoBloqueioClienteResponseDto
                 {
                     Id = s.Id,
@@ -131,7 +141,6 @@ namespace FocusEshop.Api.Controllers
         public async Task<ActionResult> Avaliar(
             int id,
             [FromBody] AvaliarSugestaoBloqueioClienteDto dto,
-            [FromQuery] int usuarioId,
             CancellationToken ct)
         {
             var bloqueio = await VerificarModuloAtivoAsync(ct);
@@ -139,7 +148,7 @@ namespace FocusEshop.Api.Controllers
 
             try
             {
-                var ok = await _sugestoes.AvaliarAsync(id, dto.Status, usuarioId, dto.ObservacaoAnalise, ct);
+                var ok = await _sugestoes.AvaliarAsync(id, dto.Status, UsuarioAutenticadoId(), dto.ObservacaoAnalise, ct);
                 if (!ok) return NotFound();
                 return NoContent();
             }
@@ -160,13 +169,12 @@ namespace FocusEshop.Api.Controllers
         [HttpPost("gerar-automaticas")]
         public async Task<ActionResult<List<SugestaoBloqueioClienteResponseDto>>> GerarAutomaticas(
             [FromQuery] int diasVencimento = 60,
-            [FromQuery] int usuarioId = 0,
             CancellationToken ct = default)
         {
             var bloqueio = await VerificarModuloAtivoAsync(ct);
             if (bloqueio != null) return bloqueio;
 
-            var criadas = await _sugestoes.GerarSugestoesVencidasAsync(diasVencimento, usuarioId, ct);
+            var criadas = await _sugestoes.GerarSugestoesVencidasAsync(diasVencimento, UsuarioAutenticadoId(), ct);
 
             return Ok(criadas.Select(s => new SugestaoBloqueioClienteResponseDto
             {

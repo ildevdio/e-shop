@@ -317,11 +317,15 @@ catch (Exception ex)
         "e se o PostgreSQL está acessível.", ex);
 }
 
-// Configuração demonstrativa 'Mundo Verde Boa Viagem' (dados 100% fictícios,
-// opt-in via env DEMO_MUNDO_VERDE — padrão: habilitado).
-var seedDemo = Environment.GetEnvironmentVariable("DEMO_MUNDO_VERDE");
-if (string.IsNullOrEmpty(seedDemo) || seedDemo.Equals("true", StringComparison.OrdinalIgnoreCase))
-    await DemoSeedMundoVerde.SeedAsync(db);
+// Configurações demonstrativas (dados 100% fictícios, opt-out via env
+// DEMO_NATURALSTORE / DEMO_ENCANTO — padrão: habilitado).
+var seedNatural = Environment.GetEnvironmentVariable("DEMO_NATURALSTORE");
+if (string.IsNullOrEmpty(seedNatural) || seedNatural.Equals("true", StringComparison.OrdinalIgnoreCase))
+    await DemoSeedNaturalStore.SeedAsync(db);
+
+var seedEncanto = Environment.GetEnvironmentVariable("DEMO_ENCANTO");
+if (string.IsNullOrEmpty(seedEncanto) || seedEncanto.Equals("true", StringComparison.OrdinalIgnoreCase))
+    await DemoSeedEncantoFeminino.SeedAsync(db);
 
 app.UseStaticFiles();
 

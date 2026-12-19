@@ -30,6 +30,8 @@ describe('legacyConfigToStorefrontConfig', () => {
     expect(legacyConfigToStorefrontConfig({ ...base, designEcommerce: 'claro' }).theme).toBe('claro');
     expect(legacyConfigToStorefrontConfig({ ...base, designEcommerce: 'wild' }).theme).toBe('wild');
     expect(legacyConfigToStorefrontConfig({ ...base, designEcommerce: 'pop' }).theme).toBe('pop');
+    expect(legacyConfigToStorefrontConfig({ ...base, designEcommerce: 'luxury' }).theme).toBe('luxury');
+    expect(legacyConfigToStorefrontConfig({ ...base, designEcommerce: 'natural' }).theme).toBe('natural');
   });
 
   it('cai no tema clássico quando o tema é desconhecido ou ausente', () => {
@@ -75,16 +77,16 @@ describe('ensureStorefrontConfig', () => {
 
   it('preserva o que foi salvo e completa o que falta', () => {
     const parcial = {
-      theme: 'pop',
+      theme: 'luxury',
       identity: { primaryColor: '#ff0000' },
     } as unknown as StorefrontConfig;
 
     const cfg = ensureStorefrontConfig(parcial, base);
-    expect(cfg.theme).toBe('pop');
+    expect(cfg.theme).toBe('luxury');
     expect(cfg.identity.primaryColor).toBe('#ff0000');
     // Campos ausentes vêm do padrão do tema, não ficam undefined.
-    expect(cfg.identity.backgroundColor).toBe(resolveTheme('pop').tokens.bg);
-    expect(cfg.identity.radius).toBe(resolveTheme('pop').defaultIdentity.radius);
+    expect(cfg.identity.backgroundColor).toBe(resolveTheme('luxury').tokens.bg);
+    expect(cfg.identity.radius).toBe(resolveTheme('luxury').defaultIdentity.radius);
   });
 
   it('descarta seções de tipo desconhecido em vez de quebrar a vitrine', () => {

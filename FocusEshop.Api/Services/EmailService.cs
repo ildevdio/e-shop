@@ -43,7 +43,7 @@ namespace FocusEshop.Api.Services
                 await smtp.ConnectAsync(
                     config.SmtpHost,
                     config.SmtpPort ?? 587,
-                    config.SmtpUsarSsl ? SecureSocketOptions.StartTls : SecureSocketOptions.None);
+                    OpcoesSeguranca(config.SmtpPort ?? 587, config.SmtpUsarSsl));
                 await smtp.AuthenticateAsync(config.SmtpUsuario, config.SmtpSenha);
                 await smtp.SendAsync(email);
                 await smtp.DisconnectAsync(true);
@@ -55,6 +55,65 @@ namespace FocusEshop.Api.Services
             {
                 _logger.LogError(ex, "Erro ao enviar e-mail para {Destinatario}", destinatario);
                 return false;
+            }
+        }
+
+        /// <summary>
+        /// Porta 465 é TLS direto; nas demais o STARTTLS é negociado quando a
+        /// loja marcou SSL. Tratar 465 como STARTTLS simplesmente não conecta.
+        /// </summary>
+        private static SecureSocketOptions OpcoesSeguranca(int porta, bool usarSsl) =>
+            porta == 465
+                ? SecureSocketOptions.SslOnConnect
+                : usarSsl ? SecureSocketOptions.StartTls : SecureSocketOptions.None;
+
+        /// <summary>
+        /// Envia um e-mail de teste com as credenciais do formulário, antes de
+        /// salvar. Não exige que as notificações estejam ativas: o objetivo é
+        /// justamente validar a configuração. Devolve o motivo da falha para a
+        /// tela mostrar o que corrigir (senha, porta, SSL...).
+        /// </summary>
+        public async Task<(bool Ok, string? Mensagem)> TestarSmtpAsync(
+            string host,
+            int porta,
+            string usuario,
+            string senha,
+            bool usarSsl,
+            string remetenteNome,
+            string remetenteEmail,
+            string destinatario)
+        {
+            try
+            {
+                var email = new MimeMessage();
+                email.From.Add(new MailboxAddress(remetenteNome, remetenteEmail));
+                email.To.Add(MailboxAddress.Parse(destinatario));
+                email.Subject = "Teste de envio — Focus E-shop";
+                email.Body = new BodyBuilder
+                {
+                    HtmlBody = "<p>Este é um e-mail de teste.</p><p>Se você recebeu esta mensagem, a configuração de SMTP da sua loja está funcionando.</p>",
+                }.ToMessageBody();
+
+                using var smtp = new SmtpClient { Timeout = 20_000 };
+                await smtp.ConnectAsync(host, porta, OpcoesSeguranca(porta, usarSsl));
+                await smtp.AuthenticateAsync(usuario, senha);
+                await smtp.SendAsync(email);
+                await smtp.DisconnectAsync(true);
+
+                return (true, null);
+            }
+            catch (AuthenticationException)
+            {
+                return (false, "O servidor recusou o usuário ou a senha. No Gmail, a senha normal não funciona: use uma senha de app.");
+            }
+            catch (SslHandshakeException)
+            {
+                return (false, "O servidor não aceitou a conexão segura. Confira a porta (587 com STARTTLS, 465 com SSL direto) e a opção SSL.");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Falha ao testar SMTP em {Host}:{Porta}", host, porta);
+                return (false, $"Não foi possível enviar: {ex.Message}");
             }
         }
 

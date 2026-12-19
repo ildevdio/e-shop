@@ -120,6 +120,25 @@ namespace FocusEshop.Api.Models
         public bool LiberadoFinanceiro { get; set; }
 
         /// <summary>
+        /// Etiqueta do fluxo deste pedido, sobrepondo a configuração da empresa:
+        /// liga ou desliga a etapa de separação só para ele. Nulo = segue a
+        /// configuração da empresa (<see cref="ConfiguracaoSistema.SeparacaoAtiva"/>).
+        /// </summary>
+        public bool? SeparacaoAtiva { get; set; }
+
+        /// <summary>
+        /// Liga ou desliga a etapa de conferência só para este pedido. Nulo =
+        /// segue a configuração da empresa (<see cref="ConfiguracaoSistema.ConferenciaAtiva"/>).
+        /// </summary>
+        public bool? ConferenciaAtiva { get; set; }
+
+        /// <summary>
+        /// Permite bloquear a emissão de etiquetas (caixa, itens, postal) para
+        /// este pedido. Nulo = permitido, que é o comportamento padrão.
+        /// </summary>
+        public bool? EmitirEtiquetas { get; set; }
+
+        /// <summary>
         /// Quando a conferência terminou e quem terminou. Um pedido só chega a
         /// ProntoEntrega por aqui, então é a única prova de que alguém olhou os
         /// itens de verdade.

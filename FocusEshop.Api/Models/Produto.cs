@@ -63,6 +63,21 @@ namespace FocusEshop.Api.Models
         /// </summary>
         public string? DetalhesJson { get; set; }
 
+        /// <summary>
+        /// Descrição comercial do produto, exibida na página de detalhes da
+        /// vitrine. Separada de <see cref="DetalhesJson"/>: aqui é o texto
+        /// corrido do produto; lá são fichas estruturadas.
+        /// </summary>
+        [StringLength(4000)]
+        public string? Descricao { get; set; }
+
+        /// <summary>
+        /// Fotos adicionais em JSON (array de URLs). A imagem principal
+        /// continua em <see cref="ImagemUrl"/>; estas compõem o carrossel da
+        /// página do produto.
+        /// </summary>
+        public string? ImagensJson { get; set; }
+
         [StringLength(200)]
         public string? ImagemUrl { get; set; }
 
@@ -79,5 +94,11 @@ namespace FocusEshop.Api.Models
         public decimal Estoque { get; set; }
 
         public decimal ValorFrete { get; set; }
+
+        /// <summary>
+        /// Variações vendáveis (tamanho, cor, embalagem...). Cadastradas junto
+        /// do produto; cada uma pode ter preço, código e estoque próprios.
+        /// </summary>
+        public ICollection<ProdutoVariacao> Variacoes { get; set; } = new List<ProdutoVariacao>();
     }
 }

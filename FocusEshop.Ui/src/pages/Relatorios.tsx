@@ -7,7 +7,9 @@ import { Link } from 'react-router-dom';
 import { getSlug } from '../services/tenantSetup';
 import {
   relatorioService, type VendasPeriodo, type TopProduto, type ClienteTop, type DesempenhoVendedor,
-  type EstoqueMargem, type VendasPorPagamento, type Dre,
+  type EstoqueMargem, type VendasPorPagamento, type Dre, type ResultadoLiquido,
+  type AgingRecebiveis, type RetencaoClientes, type DespesaTitulo, type ClienteAging,
+  type TituloAging, type ClienteRetencao,
 } from '../services/relatorioService';
 import { exportPdf, exportXlsx, type ExportSection, type ExportSheet } from '../utils/exportRelatorio';
 import TabelaRelatorio, { type ColunaRelatorio } from '../components/TabelaRelatorio';
@@ -15,11 +17,12 @@ import { GraficoLinha, GraficoRosca } from '../components/GraficosRelatorio';
 import { alerta } from '../store/alertaStore';
 
 /** Tipos de dado que as telas consomem (uma consulta por fonte, com cache). */
-type Fonte = 'vendas' | 'produtos' | 'clientes' | 'vendedores' | 'estoque' | 'pagamentos' | 'dre';
+type Fonte = 'vendas' | 'produtos' | 'clientes' | 'vendedores' | 'estoque' | 'pagamentos' | 'dre'
+  | 'resultado' | 'aging' | 'retencao';
 type RelatorioId =
-  | 'vendas-periodo' | 'meios-pagamento' | 'vendedores' | 'clientes'
+  | 'vendas-periodo' | 'meios-pagamento' | 'vendedores' | 'clientes' | 'retencao-clientes'
   | 'produtos-top' | 'abc' | 'estoque-data'
-  | 'dre' | 'apuracao';
+  | 'dre' | 'apuracao' | 'resultado-liquido' | 'aging-recebiveis';
 type Agrupamento = 'diario' | 'semanal' | 'mensal';
 
 interface CategoriaRelatorios {
@@ -37,6 +40,7 @@ const CATEGORIAS: CategoriaRelatorios[] = [
       { id: 'meios-pagamento', label: 'Meios de pagamento', descricao: 'Participação de cada forma de pagamento.' },
       { id: 'vendedores', label: 'Desempenho por vendedor', descricao: 'Pedidos, clientes e ticket por vendedor.' },
       { id: 'clientes', label: 'Clientes que mais compram', descricao: 'Ranking por faturamento e ticket médio.' },
+      { id: 'retencao-clientes', label: 'Retenção de clientes', descricao: 'Novos, recorrentes, reativados, inativos e LTV.' },
     ],
   },
   {
@@ -52,6 +56,8 @@ const CATEGORIAS: CategoriaRelatorios[] = [
     relatorios: [
       { id: 'dre', label: 'DRE', descricao: 'Receita, descontos, frete, CMV e lucro bruto.' },
       { id: 'apuracao', label: 'Apuração geral', descricao: 'Resumo consolidado do período com DRE e pagamentos.' },
+      { id: 'resultado-liquido', label: 'Resultado líquido', descricao: 'Lucro bruto menos as despesas pagas no período.' },
+      { id: 'aging-recebiveis', label: 'Aging de recebíveis', descricao: 'Valores a receber por faixa de atraso e por cliente.' },
     ],
   },
 ];
@@ -61,11 +67,14 @@ const FONTES_DO_RELATORIO: Record<RelatorioId, Fonte[]> = {
   'meios-pagamento': ['pagamentos'],
   'vendedores': ['vendedores'],
   'clientes': ['clientes'],
+  'retencao-clientes': ['retencao'],
   'produtos-top': ['produtos'],
   'abc': ['estoque'],
   'estoque-data': ['estoque'],
   'dre': ['dre'],
   'apuracao': ['vendas', 'pagamentos', 'dre'],
+  'resultado-liquido': ['resultado'],
+  'aging-recebiveis': ['aging'],
 };
 
 const CHAVE_FILTROS = 'relatorios_filtros_' + (getSlug() || 'default');
@@ -158,6 +167,9 @@ export default function Relatorios() {
   const [estoque, setEstoque] = useState<EstoqueMargem[]>([]);
   const [vendasPorPagamento, setVendasPorPagamento] = useState<VendasPorPagamento[]>([]);
   const [dre, setDre] = useState<Dre | null>(null);
+  const [resultado, setResultado] = useState<ResultadoLiquido | null>(null);
+  const [aging, setAging] = useState<AgingRecebiveis | null>(null);
+  const [retencao, setRetencao] = useState<RetencaoClientes | null>(null);
 
   const cache = useRef(new Map<string, unknown>());
   const montado = useRef(false);
@@ -180,6 +192,9 @@ export default function Relatorios() {
       case 'estoque': return relatorioService.getEstoqueMargem({ ...params, limite: 500 });
       case 'pagamentos': return relatorioService.getVendasPorPagamento(params);
       case 'dre': return relatorioService.getDre(params);
+      case 'resultado': return relatorioService.getResultadoLiquido(params);
+      case 'aging': return relatorioService.getAgingRecebiveis({ dataReferencia: dataFim });
+      case 'retencao': return relatorioService.getRetencaoClientes(params);
     }
   };
 
@@ -191,6 +206,9 @@ export default function Relatorios() {
     else if (f === 'estoque') setEstoque(dados as EstoqueMargem[]);
     else if (f === 'pagamentos') setVendasPorPagamento(dados as VendasPorPagamento[]);
     else if (f === 'dre') setDre(dados as Dre);
+    else if (f === 'resultado') setResultado(dados as ResultadoLiquido);
+    else if (f === 'aging') setAging(dados as AgingRecebiveis);
+    else if (f === 'retencao') setRetencao(dados as RetencaoClientes);
   };
 
   const carregarFonte = async (f: Fonte) => {
@@ -337,17 +355,65 @@ export default function Relatorios() {
     ] : [],
   });
 
+  const secaoResultado = (r: ResultadoLiquido | null): ExportSection => ({
+    title: `Resultado Líquido (${dataInicio} a ${dataFim})`,
+    headers: ['Linha', 'Valor'],
+    rows: r ? [
+      ['Receita líquida', formatPreco(r.receitaLiquida)],
+      ['(-) CMV', formatPreco(r.cmv)],
+      ['= Lucro bruto', formatPreco(r.lucroBruto)],
+      ['(-) Despesas pagas', formatPreco(r.despesasPagas)],
+      ['= Resultado líquido', formatPreco(r.resultadoLiquido)],
+      ['Margem líquida', `${r.margemLiquida}%`],
+      ['Recebimentos de títulos (informativo)', formatPreco(r.recebimentosTitulos)],
+    ] : [],
+    summary: [
+      { label: 'Resultado líquido', value: formatPreco(r?.resultadoLiquido ?? 0) },
+      { label: 'Despesas pagas', value: formatPreco(r?.despesasPagas ?? 0) },
+    ],
+  });
+
+  const secaoAging = (a: AgingRecebiveis | null): ExportSection => ({
+    title: `Aging de Recebíveis (${dataFim})`,
+    headers: ['Cliente', 'CPF/CNPJ', 'Telefone', 'Em aberto', 'Vencido', 'Títulos', 'Maior atraso (dias)', 'Bloqueado'],
+    rows: (a?.clientes ?? []).map(c => [
+      c.clienteNome, c.cpfCnpj ?? '', c.telefone ?? '', formatPreco(c.valorAberto),
+      formatPreco(c.valorVencido), c.titulos, c.maiorAtraso, c.bloqueadoFinanceiro ? 'Sim' : 'Não',
+    ]),
+    summary: [
+      { label: 'Total em aberto', value: formatPreco(a?.totalAberto ?? 0) },
+      { label: 'Total vencido', value: formatPreco(a?.totalVencido ?? 0) },
+      { label: 'Clientes', value: String(a?.clientesEmAberto ?? 0) },
+    ],
+  });
+
+  const secaoRetencao = (r: RetencaoClientes | null): ExportSection => ({
+    title: `Retenção de Clientes (${dataInicio} a ${dataFim})`,
+    headers: ['Cliente', 'CPF/CNPJ', 'Situação', 'Pedidos', 'Valor total', 'Ticket médio', 'Última compra', 'Dias sem comprar'],
+    rows: (r?.dados ?? []).map(c => [
+      c.clienteNome, c.cpfCnpj, c.situacao, c.totalPedidos, formatPreco(c.valorTotal),
+      formatPreco(c.ticketMedio), new Date(c.ultimaCompra).toLocaleDateString('pt-BR'), c.diasSemComprar,
+    ]),
+    summary: [
+      { label: 'Taxa de retenção', value: `${r?.taxaRetencao ?? 0}%` },
+      { label: 'LTV médio', value: formatPreco(r?.ltvMedio ?? 0) },
+    ],
+  });
+
   const secaoDaAba = (): ExportSection => {
     switch (relatorio) {
       case 'vendas-periodo': return secaoVendas(vendas);
       case 'meios-pagamento': return secaoPagamentos(vendasPorPagamento);
       case 'vendedores': return secaoVendedores(vendedores);
       case 'clientes': return secaoClientes(clientesTop);
+      case 'retencao-clientes': return secaoRetencao(retencao);
       case 'produtos-top': return secaoProdutos(topProdutos);
       case 'abc': return secaoAbc();
       case 'estoque-data': return secaoEstoqueData();
       case 'dre': return secaoDre(dre);
       case 'apuracao': return secaoDre(dre);
+      case 'resultado-liquido': return secaoResultado(resultado);
+      case 'aging-recebiveis': return secaoAging(aging);
     }
   };
 
@@ -485,6 +551,64 @@ export default function Relatorios() {
     },
   ];
 
+  const colunasDespesas: ColunaRelatorio<DespesaTitulo>[] = [
+    {
+      chave: 'data', rotulo: 'Pagamento', valor: d => d.dataPagamento ?? '',
+      render: d => <span className="text-gray-500">{d.dataPagamento ? new Date(d.dataPagamento).toLocaleDateString('pt-BR') : '—'}</span>,
+    },
+    { chave: 'descricao', rotulo: 'Descrição', valor: d => d.descricao },
+    { chave: 'cliente', rotulo: 'Fornecedor/Cliente', valor: d => d.cliente ?? '', render: d => <span className="text-gray-500">{d.cliente ?? '—'}</span> },
+    { chave: 'valor', rotulo: 'Valor', alinhamento: 'right', valor: d => d.valor, render: d => <span className="font-semibold">{formatPreco(d.valor)}</span> },
+  ];
+
+  const colunasAgingClientes: ColunaRelatorio<ClienteAging>[] = [
+    { chave: 'cliente', rotulo: 'Cliente', valor: c => c.clienteNome },
+    { chave: 'aberto', rotulo: 'Em aberto', alinhamento: 'right', valor: c => c.valorAberto, render: c => <span className="font-semibold">{formatPreco(c.valorAberto)}</span> },
+    {
+      chave: 'vencido', rotulo: 'Vencido', alinhamento: 'right', valor: c => c.valorVencido,
+      render: c => <span className={c.valorVencido > 0 ? 'font-semibold text-red-600' : 'text-gray-500'}>{formatPreco(c.valorVencido)}</span>,
+    },
+    { chave: 'titulos', rotulo: 'Títulos', alinhamento: 'right', valor: c => c.titulos },
+    { chave: 'atraso', rotulo: 'Maior atraso', alinhamento: 'right', valor: c => c.maiorAtraso, render: c => c.maiorAtraso > 0 ? `${c.maiorAtraso} dias` : '—' },
+    {
+      chave: 'bloqueio', rotulo: 'Bloqueado', valor: c => c.bloqueadoFinanceiro ? 'Sim' : 'Não',
+      render: c => c.bloqueadoFinanceiro
+        ? <span className="rounded bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700">Sim</span>
+        : <span className="text-gray-400">Não</span>,
+    },
+  ];
+
+  const colunasAgingTitulos: ColunaRelatorio<TituloAging>[] = [
+    { chave: 'titulo', rotulo: 'Título', valor: t => t.tituloId, render: t => <span className="text-gray-500">#{t.tituloId}</span> },
+    { chave: 'cliente', rotulo: 'Cliente', valor: t => t.clienteNome },
+    { chave: 'descricao', rotulo: 'Descrição', valor: t => t.descricao },
+    { chave: 'venc', rotulo: 'Vencimento', valor: t => t.dataVencimento, render: t => new Date(t.dataVencimento).toLocaleDateString('pt-BR') },
+    { chave: 'atraso', rotulo: 'Atraso', alinhamento: 'right', valor: t => t.diasAtraso, render: t => t.diasAtraso > 0 ? `${t.diasAtraso} dias` : '—' },
+    { chave: 'faixa', rotulo: 'Faixa', valor: t => t.faixa },
+    { chave: 'valor', rotulo: 'Em aberto', alinhamento: 'right', valor: t => t.valorAberto, render: t => <span className="font-semibold">{formatPreco(t.valorAberto)}</span> },
+  ];
+
+  const colunasRetencao: ColunaRelatorio<ClienteRetencao>[] = [
+    { chave: 'cliente', rotulo: 'Cliente', valor: c => c.clienteNome },
+    {
+      chave: 'situacao', rotulo: 'Situação', valor: c => c.situacao,
+      render: c => <span className={`rounded px-2 py-0.5 text-xs font-bold ${
+        c.situacao === 'Novo' ? 'bg-blue-100 text-blue-700'
+          : c.situacao === 'Recorrente' ? 'bg-emerald-100 text-emerald-700'
+          : c.situacao === 'Reativado' ? 'bg-amber-100 text-amber-700'
+          : 'bg-gray-100 text-gray-600'
+      }`}>{c.situacao}</span>,
+    },
+    { chave: 'pedidos', rotulo: 'Pedidos', alinhamento: 'right', valor: c => c.totalPedidos },
+    { chave: 'valor', rotulo: 'Valor total', alinhamento: 'right', valor: c => c.valorTotal, render: c => <span className="font-semibold">{formatPreco(c.valorTotal)}</span> },
+    { chave: 'ticket', rotulo: 'Ticket médio', alinhamento: 'right', valor: c => c.ticketMedio, render: c => formatPreco(c.ticketMedio) },
+    { chave: 'ultima', rotulo: 'Última compra', valor: c => c.ultimaCompra, render: c => new Date(c.ultimaCompra).toLocaleDateString('pt-BR') },
+    {
+      chave: 'dias', rotulo: 'Dias sem comprar', alinhamento: 'right', valor: c => c.diasSemComprar,
+      render: c => <span className={c.diasSemComprar > 90 ? 'font-semibold text-red-600' : 'text-gray-500'}>{c.diasSemComprar}</span>,
+    },
+  ];
+
   // ---------- KPIs contextuais ----------
 
   const kpis: KpiAba[] = (() => {
@@ -540,6 +664,27 @@ export default function Relatorios() {
           { label: 'CMV', valor: formatPreco(dre?.cmv ?? 0), cor: 'bg-amber-50 text-amber-600' },
           { label: 'Lucro Bruto', valor: formatPreco(dre?.lucroBruto ?? 0), cor: (dre?.lucroBruto ?? 0) >= 0 ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-600' },
           { label: 'Margem Bruta', valor: `${dre?.margemPercentual ?? 0}%`, cor: 'bg-purple-50 text-purple-600' },
+        ];
+      case 'resultado-liquido':
+        return [
+          { label: 'Lucro Bruto', valor: formatPreco(resultado?.lucroBruto ?? 0), cor: 'bg-blue-50 text-blue-600' },
+          { label: 'Despesas Pagas', valor: formatPreco(resultado?.despesasPagas ?? 0), cor: 'bg-amber-50 text-amber-600' },
+          { label: 'Resultado Líquido', valor: formatPreco(resultado?.resultadoLiquido ?? 0), cor: (resultado?.resultadoLiquido ?? 0) >= 0 ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-600' },
+          { label: 'Margem Líquida', valor: `${resultado?.margemLiquida ?? 0}%`, cor: 'bg-purple-50 text-purple-600' },
+        ];
+      case 'aging-recebiveis':
+        return [
+          { label: 'Total em Aberto', valor: formatPreco(aging?.totalAberto ?? 0), cor: 'bg-blue-50 text-blue-600' },
+          { label: 'Vencido', valor: formatPreco(aging?.totalVencido ?? 0), cor: 'bg-red-50 text-red-600' },
+          { label: 'Clientes', valor: String(aging?.clientesEmAberto ?? 0), cor: 'bg-purple-50 text-purple-600' },
+          { label: 'Títulos', valor: String(aging?.titulosEmAberto ?? 0), cor: 'bg-gray-100 text-gray-500' },
+        ];
+      case 'retencao-clientes':
+        return [
+          { label: 'Taxa de Retenção', valor: `${retencao?.taxaRetencao ?? 0}%`, cor: 'bg-emerald-50 text-emerald-600' },
+          { label: 'LTV Médio', valor: formatPreco(retencao?.ltvMedio ?? 0), cor: 'bg-purple-50 text-purple-600' },
+          { label: 'Novos', valor: String(retencao?.novos ?? 0), cor: 'bg-blue-50 text-blue-600' },
+          { label: 'Inativos', valor: String(retencao?.inativos ?? 0), cor: 'bg-red-50 text-red-600' },
         ];
     }
   })();
@@ -762,6 +907,80 @@ export default function Relatorios() {
                     <GraficoRosca dados={vendasPorPagamento.map(p => ({ rotulo: p.meioPagamento, valor: p.valorTotal }))} />
                   </div>
                 )}
+              </div>
+            )}
+
+            {relatorio === 'resultado-liquido' && resultado && (
+              <div className="space-y-6">
+                <div className="overflow-x-auto">
+                  <h3 className="text-sm font-semibold text-gray-700 mb-3">Resultado do período</h3>
+                  <table className="w-full text-left text-sm">
+                    <tbody>
+                      {([
+                        ['Receita líquida', resultado.receitaLiquida, 'text-gray-900 font-semibold'],
+                        ['(-) CMV (custo dos produtos vendidos)', -resultado.cmv, 'text-red-600'],
+                        ['= Lucro bruto', resultado.lucroBruto, 'text-gray-900 font-bold border-t'],
+                        ['(-) Despesas pagas no período', -resultado.despesasPagas, 'text-red-600'],
+                        ['= Resultado líquido', resultado.resultadoLiquido, resultado.resultadoLiquido >= 0 ? 'text-emerald-700 font-bold border-t' : 'text-red-700 font-bold border-t'],
+                      ] as const).map(([rotulo, valor, classe]) => (
+                        <tr key={rotulo} className="border-b border-gray-100">
+                          <td className={`py-2.5 ${classe}`}>{rotulo}</td>
+                          <td className={`py-2.5 text-right ${classe}`}>{formatPreco(valor)}</td>
+                        </tr>
+                      ))}
+                      <tr>
+                        <td className="py-2.5 font-semibold text-gray-700">Margem líquida</td>
+                        <td className="py-2.5 text-right font-bold text-purple-700">{resultado.margemLiquida}%</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2.5 text-gray-500">Recebimentos de títulos no período (informativo)</td>
+                        <td className="py-2.5 text-right text-gray-500">{formatPreco(resultado.recebimentosTitulos)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <p className="mt-3 text-[11px] text-gray-400">
+                    Despesas = parcelas pagas de títulos do tipo “Pagar”. Recebimentos de títulos aparecem só como informação:
+                    a receita das vendas já está no lucro bruto e somá-la contaria a mesma venda duas vezes.
+                  </p>
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-gray-700 mb-3">Despesas pagas</h3>
+                  <TabelaRelatorio colunas={colunasDespesas} dados={resultado.despesas} chave={(d, i) => `${d.tituloId}-${i}`} placeholderBusca="Buscar despesa..." porPagina={10} />
+                </div>
+              </div>
+            )}
+
+            {relatorio === 'aging-recebiveis' && aging && (
+              <div className="space-y-6">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                  {aging.faixas.map(f => (
+                    <div key={f.faixa} className={`rounded-xl border p-4 ${f.faixa === 'A vencer' ? 'border-blue-100 bg-blue-50' : f.faixa === '90+' ? 'border-red-200 bg-red-50' : 'border-amber-100 bg-amber-50'}`}>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">{f.faixa}</p>
+                      <p className="mt-1 text-lg font-bold text-gray-900">{formatPreco(f.valor)}</p>
+                      <p className="text-[11px] text-gray-400">{f.quantidade} parcela{f.quantidade !== 1 ? 's' : ''}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-semibold text-gray-700 mb-3">Clientes com valores em aberto</h3>
+                  <TabelaRelatorio colunas={colunasAgingClientes} dados={aging.clientes} chave={c => c.clienteId ?? c.clienteNome} placeholderBusca="Buscar cliente..." porPagina={10} />
+                </div>
+
+                <div>
+                  <h3 className="text-sm font-semibold text-gray-700 mb-3">Parcelas em aberto</h3>
+                  <TabelaRelatorio colunas={colunasAgingTitulos} dados={aging.dados} chave={t => t.parcelaId} placeholderBusca="Buscar título..." porPagina={10} />
+                </div>
+              </div>
+            )}
+
+            {relatorio === 'retencao-clientes' && retencao && (
+              <div className="space-y-4">
+                <div className="rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 text-xs text-gray-500">
+                  <strong className="text-gray-700">{retencao.clientesAtivos}</strong> clientes ativos no período · {retencao.novos} novos · {retencao.recorrentes} recorrentes · {retencao.reativados} reativados · {retencao.inativos} inativos há mais de {retencao.diasInatividade} dias.
+                  A taxa de retenção compara quem comprou no período anterior e voltou a comprar neste.
+                </div>
+                <TabelaRelatorio colunas={colunasRetencao} dados={retencao.dados} chave={c => c.clienteId} placeholderBusca="Buscar cliente..." porPagina={20} />
               </div>
             )}
           </>

@@ -1,9 +1,9 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { Plus, Minus, ShoppingCart, ShoppingBag, MapPin, Phone, Loader2, ChevronLeft, ChevronRight, ArrowLeft, ArrowRight, CheckCircle2, X, User, LayoutGrid, Menu, IdCard, LogOut, Package, CalendarDays, KeyRound, AlertTriangle, Check, Trash2, SlidersHorizontal, Search, Leaf, Truck, MessageCircle, BadgePercent, Home, Zap, CreditCard } from 'lucide-react';
+import { useState, useEffect, useRef, useMemo, useCallback, type CSSProperties } from 'react';
+import { Plus, Minus, ShoppingCart, ShoppingBag, MapPin, Phone, Loader2, ChevronLeft, ChevronRight, ArrowLeft, CheckCircle2, X, User, LayoutGrid, Menu, IdCard, LogOut, Package, CalendarDays, KeyRound, AlertTriangle, Check, Trash2, SlidersHorizontal, Search, Leaf, Truck, MessageCircle, BadgePercent, Home, Zap, CreditCard, Clock, Shield } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import SearchAutocomplete, { type Sugestao } from '../components/SearchAutocomplete';
 import { produtoService, qtdMinimaAtacado, ehAtacado, precoPorQtd, type Produto, type Categoria, type SubCategoria, type Marca } from '../services/produtoService';
-import { promocaoService, precoPromocional, pctDesconto, type PromocaoAtiva } from '../services/promocaoService';
+import { promocaoService, type PromocaoAtiva } from '../services/promocaoService';
 import { bannerService, type Banner } from '../services/bannerService';
 import { categoriaService } from '../services/categoriaService';
 import { departamentoService, type Departamento } from '../services/departamentoService';
@@ -15,49 +15,19 @@ import { imageUrl, produtoImagemUrl, midiaUrl, marcaImagemUrl } from '../utils/i
 import { buscarCEP } from '../utils/buscarCEP';
 import { formatEstoque } from '../utils/formatEstoque';
 import { calcularTotais } from '../utils/totaisCarrinho';
-import { useSistemaStore, DESIGNS_ECOMMERCE, CONFIG_PADRAO } from '../store/sistemaStore';
+import { useSistemaStore, CONFIG_PADRAO } from '../store/sistemaStore';
+import { useStorefrontConfig, useTemaEcommerce } from '../storefront/useStorefront';
+import { HomeDoTema, LojaProvider, MolduraTema, type LojaApi } from '../storefront/themes/comum';
+import { temaPorId } from '../storefront/themes/registro';
+import { ordemDaSecao, secoesHomeAtivas, valorDaSecao } from '../storefront/home';
+import type { StorefrontSectionType } from '../storefront/types';
 import { tenantHeaders } from '../services/tenantSetup';
 import { STATUS_PEDIDO_LABEL, STATUS_PEDIDO_CORES } from '../constants/statusPedido';
 import { urlSegura } from '../utils/urlSegura';
 
+import { BannerCarrossel, CampoQuantidade, CardCarrossel, CardEcommerce, PrecoUnidade, formatPreco, precoComPromo } from '../storefront/components/Vitrine';
 const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:5050') + '/api';
 
-function useDesign() {
-  const design = useSistemaStore((s) => s.config.designEcommerce);
-  return (DESIGNS_ECOMMERCE[design] ?? DESIGNS_ECOMMERCE.claro).estilos;
-}
-
-function formatPreco(v: number) {
-  return `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
-}
-
-// Fator para converter o preço unitário em "por 100g".
-// kg (ou a granel) → preço/kg ÷ 10 ; g → preço/g × 100. Retorna null se não aplicável.
-function fatorPor100g(p: { vendidoAGranel?: boolean; unidadeVenda?: string | null } | null | undefined): number | null {
-  const u = p?.unidadeVenda?.toLowerCase();
-  if (u === 'g') return 100;
-  if (u === 'kg' || p?.vendidoAGranel) return 0.1;
-  return null;
-}
-
-// Exibe o preço unitário com referência "/100g" quando a loja é de produtos naturais
-// e o produto é vendido por peso (kg ou g). Só muda a exibição; o carrinho continua por unidade.
-function PrecoUnidade({ preco, produto, sufixo }: { preco: number; produto: { vendidoAGranel?: boolean; unidadeVenda?: string | null } | null | undefined; sufixo?: string }) {
-  const ehNatural = useSistemaStore((s) => s.config.tipoEmpresa) === 'naturais';
-  const fator = fatorPor100g(produto);
-  const por100g = ehNatural && preco > 0 && fator != null;
-  return (
-    <>
-      {formatPreco(por100g ? preco * fator! : preco)}
-      {por100g ? ' / 100g' : sufixo ? ` ${sufixo}` : ''}
-    </>
-  );
-}
-
-function precoComPromo(preco: number, promo: PromocaoAtiva | undefined, produtoId: number): number {
-  const precoPorProduto = promo?.produtos?.find(x => x.produtoId === produtoId)?.precoPromocional;
-  return precoPromocional(preco, promo, precoPorProduto) ?? preco;
-}
 
 function mascaraCpfCnpj(v: string) {
   const d = v.replace(/\D/g, '').slice(0, 14);
@@ -123,497 +93,6 @@ function detalhesDoProduto(p: Produto): DetalheProduto[] {
   }
 }
 
-function CardWild({ produto, qtd, onQtd, onAbrir, showMarca, isAtacado, promo }: any) {
-  const pct = isAtacado && (produto.precoAtacado ?? 0) > 0 && produto.precoAtacado < (produto.precoVarejo ?? 0)
-    ? Math.round((1 - produto.precoAtacado / produto.precoVarejo) * 100)
-    : 0;
-  const precoBase = isAtacado ? (produto.precoAtacado ?? 0) : (produto.precoVarejo ?? 0);
-  const precoPromo = precoComPromo(precoBase, promo, produto.id);
-  const temPromo = precoPromo < precoBase;
-  const pctPromo = temPromo ? pctDesconto(precoBase, precoPromo) : 0;
-  return (
-    <div className={`group bg-white transition-all flex flex-col h-full overflow-hidden border border-ecom-border rounded-2xl shadow-[0_2px_14px] shadow-ecom-text/5 hover:shadow-[0_16px_32px] hover:shadow-ecom-strong/20 hover:-translate-y-1`}>
-      <button onClick={onAbrir} className="relative aspect-square overflow-hidden bg-ecom-surface rounded-t-2xl text-left">
-        {produtoImagemUrl(produto) ? (
-          <img src={produtoImagemUrl(produto)} alt={produto.nome} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
-        ) : (
-          <span className="absolute inset-0 flex items-center justify-center text-ecom-muted text-[10px] font-bold uppercase tracking-widest">Sem foto</span>
-        )}
-        <div className="absolute top-2 left-2 flex flex-col gap-1.5 items-start">
-          {pctPromo > 0 && <span className="bg-[#dc2626] text-white text-[10px] font-black px-2.5 py-1 rounded-full shadow-sm">-{pctPromo}%</span>}
-          {!temPromo && pct > 0 && <span className="bg-ecom-warn text-ecom-warn-foreground text-[10px] font-black px-2.5 py-1 rounded-full shadow-sm">-{pct}%</span>}
-          {produto.vendidoAGranel && <span className="bg-ecom-strong text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full shadow-sm">A granel</span>}
-          {isAtacado && !temPromo && <span className="bg-ecom-text text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full shadow-sm">Atacado</span>}
-        </div>
-        {produto.estoque <= 0 && <span className="absolute top-2 right-2 bg-red-500 text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-sm">Esgotado</span>}
-      </button>
-      <div className="p-3.5 sm:p-4 flex-1 flex flex-col">
-        {showMarca && produto.marca?.nome && <p className="text-[11px] font-bold text-ecom-strong mb-1.5 truncate uppercase tracking-wide">{produto.marca.nome}</p>}
-        <button onClick={onAbrir} className="text-left mb-1">
-          <h3 className={`font-sans font-bold text-ecom-text text-sm sm:text-base leading-snug line-clamp-2 hover:text-ecom-strong transition-colors`}>{produto.nome}</h3>
-        </button>
-        <p className="text-[11px] text-ecom-muted mb-3 truncate">
-          {produto.embalagem && `${produto.embalagem} `}
-          {produto.unidadeVenda && `· ${produto.unidadeVenda}`}
-        </p>
-
-        <div className="mt-auto pt-2 pb-4">
-          <div className="flex flex-col gap-0.5">
-            {temPromo && <p className="text-[11px] font-medium text-ecom-muted line-through"><PrecoUnidade preco={precoBase} produto={produto} /></p>}
-            {!temPromo && isAtacado && (produto.precoAtacado ?? 0) < (produto.precoVarejo ?? 0) && (
-              <p className="text-[11px] font-medium text-ecom-muted line-through"><PrecoUnidade preco={produto.precoVarejo} produto={produto} /></p>
-            )}
-            <div className="flex items-baseline gap-1.5">
-              <p className={`text-xl font-black leading-none ${temPromo ? 'text-[#dc2626]' : 'text-ecom-text'}`}><PrecoUnidade preco={precoPromo} produto={produto} /></p>
-              {temPromo && <span className="text-[10px] font-bold text-[#dc2626] uppercase tracking-wider">Promo</span>}
-              {isAtacado && !temPromo && <span className="text-[10px] font-bold text-ecom-strong">no atacado</span>}
-            </div>
-            {isAtacado && <p className="text-[10px] font-medium text-ecom-muted mt-1">A partir de {qtdMinimaAtacado(produto)} un.</p>}
-            <p className="text-[10px] text-ecom-muted mt-1">Pix, dinheiro ou boleto</p>
-          </div>
-        </div>
-
-        {qtd > 0 ? (
-          <CampoQuantidade valor={qtd} max={produto.estoque} onChange={onQtd} aoRemover={() => onQtd(0)} className="w-full justify-between bg-ecom-surface border-ecom-fill" grande={true} />
-        ) : produto.estoque <= 0 ? (
-          <button disabled className={`w-full py-3 bg-ecom-fill text-ecom-muted font-bold text-[13px] rounded-full cursor-not-allowed`}>
-            Esgotado
-          </button>
-        ) : (
-          <button onClick={onAbrir} className={`w-full py-3 bg-ecom-strong hover:bg-ecom-strong-escura text-white font-bold text-[13px] rounded-full uppercase tracking-wider transition-all shadow-sm shadow-ecom-strong/30 active:scale-95`}>
-            Adicionar
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function CardPop({ produto, qtd, onQtd, onAbrir, showMarca, isAtacado, promo }: any) {
-  const precoBase = isAtacado ? (produto.precoAtacado ?? 0) : (produto.precoVarejo ?? 0);
-  const precoPromo = precoComPromo(precoBase, promo, produto.id);
-  const temPromo = precoPromo < precoBase;
-  const pctPromo = temPromo ? pctDesconto(precoBase, precoPromo) : 0;
-  return (
-    <div className={`group bg-ecom-card transition-all flex flex-col h-full overflow-hidden border-2 border-ecom-border rounded-[2rem] p-1.5 shadow-[0_4px_14px_rgba(194,120,60,0.15)] hover:shadow-[0_14px_30px_rgba(194,120,60,0.25)] hover:-translate-y-1`}>
-      <button onClick={onAbrir} className="relative aspect-square overflow-hidden bg-ecom-surface rounded-[1.5rem] text-left">
-        {produtoImagemUrl(produto) ? (
-          <img src={produtoImagemUrl(produto)} alt={produto.nome} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-        ) : (
-          <span className="absolute inset-0 flex items-center justify-center text-ecom-muted text-[10px] font-bold uppercase tracking-widest">Sem foto</span>
-        )}
-        {pctPromo > 0 && <span className="absolute top-2 left-2 bg-red-500 text-white text-[10px] font-black px-3 py-1 rounded-full shadow-sm">-{pctPromo}%</span>}
-        {produto.vendidoAGranel && <span className={`absolute bg-emerald-500 text-white text-[10px] font-bold px-3 py-1 rounded-full shadow-sm ${pctPromo > 0 ? 'top-9 left-2' : 'top-2 left-2'}`}>A granel</span>}
-        {isAtacado && <span className={`absolute bg-primary text-primary-foreground text-[10px] font-bold px-3 py-1 rounded-full shadow-sm ${pctPromo > 0 ? 'top-16 left-2' : produto.vendidoAGranel ? 'top-9 left-2' : 'top-2 left-2'}`}>Atacado</span>}
-        {produto.estoque <= 0 && <span className="absolute top-2 right-2 bg-red-500 text-white text-[10px] font-bold px-3 py-1 rounded-full shadow-sm">Esgotado</span>}
-      </button>
-      <div className="px-3 pt-3 pb-2 flex-1 flex flex-col items-center text-center">
-        {showMarca && produto.marca?.nome && <p className="text-[10px] uppercase tracking-widest font-bold text-ecom-muted mb-1 truncate">{produto.marca.nome}</p>}
-        <button onClick={onAbrir}>
-          <h3 className={`font-heading font-bold text-ecom-text text-base leading-snug line-clamp-2`}>{produto.nome}</h3>
-        </button>
-        <p className="text-[11px] font-medium text-ecom-muted mt-1 mb-2 truncate">
-          {produto.embalagem && `${produto.embalagem} `}
-          {produto.unidadeVenda && `· ${produto.unidadeVenda}`}
-        </p>
-
-        <div className="mt-auto pt-2 pb-3 w-full">
-          {isAtacado ? (
-            <>
-              {temPromo ? (
-                <>
-                  <p className="text-[11px] font-medium text-ecom-muted line-through"><PrecoUnidade preco={precoBase} produto={produto} /></p>
-                  <p className="text-xl font-black text-red-500 leading-none"><PrecoUnidade preco={precoPromo} produto={produto} /></p>
-                  <p className="text-[10px] font-bold text-red-500 mt-1 uppercase tracking-wider">Promo</p>
-                </>
-              ) : (
-                <>
-                  <p className="text-[11px] font-medium text-ecom-muted line-through"><PrecoUnidade preco={produto.precoVarejo} produto={produto} /></p>
-                  <p className="text-xl font-black text-ecom-text leading-none"><PrecoUnidade preco={produto.precoAtacado} produto={produto} /></p>
-                  <p className="text-[10px] font-bold text-ecom-muted mt-1 bg-ecom-fill py-0.5 px-2 rounded-full inline-block">Atacado a partir de {qtdMinimaAtacado(produto)}</p>
-                </>
-              )}
-            </>
-          ) : temPromo ? (
-            <>
-              <p className="text-[11px] font-medium text-ecom-muted line-through"><PrecoUnidade preco={precoBase} produto={produto} /></p>
-              <p className="text-xl font-black text-red-500 leading-none"><PrecoUnidade preco={precoPromo} produto={produto} /></p>
-              <p className="text-[10px] font-bold text-red-500 mt-1 uppercase tracking-wider">Promo</p>
-            </>
-          ) : (
-            <p className="text-xl font-black text-ecom-text leading-none"><PrecoUnidade preco={produto.precoVarejo} produto={produto} /></p>
-          )}
-        </div>
-
-        {qtd > 0 ? (
-          <CampoQuantidade valor={qtd} max={produto.estoque} onChange={onQtd} aoRemover={() => onQtd(0)} className="w-full justify-between !rounded-full" />
-        ) : produto.estoque <= 0 ? (
-          <button disabled className={`w-full py-2.5 bg-ecom-fill text-ecom-muted font-bold text-xs rounded-full cursor-not-allowed`}>
-            Esgotado
-          </button>
-        ) : (
-          <button onClick={onAbrir} className={`w-full py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs rounded-full transition-transform active:scale-95 shadow-md`}>
-            Adicionar
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function CardEcommerce({
-  produto,
-  qtd,
-  onQtd,
-  onAbrir,
-  showMarca,
-  promo,
-}: {
-  produto: Produto;
-  qtd: number;
-  onQtd: (q: number) => void;
-  onAbrir: () => void;
-  showMarca?: boolean;
-  promo?: PromocaoAtiva;
-}) {
-  const isAtacado = ehAtacado(produto, qtd);
-  const ds = useDesign();
-  const designStr = useSistemaStore(s => s.config.designEcommerce);
-  const precoBase = isAtacado ? (produto.precoAtacado ?? 0) : (produto.precoVarejo ?? 0);
-  const precoPromo = precoComPromo(precoBase, promo, produto.id);
-  const temPromo = precoPromo < precoBase;
-  const pctPromo = temPromo ? pctDesconto(precoBase, precoPromo) : 0;
-
-  if (designStr === 'wild') {
-    return <CardWild produto={produto} qtd={qtd} onQtd={onQtd} onAbrir={onAbrir} showMarca={showMarca} isAtacado={isAtacado} promo={promo} ds={ds} />;
-  }
-  if (designStr === 'pop') {
-    return <CardPop produto={produto} qtd={qtd} onQtd={onQtd} onAbrir={onAbrir} showMarca={showMarca} isAtacado={isAtacado} promo={promo} />;
-  }
-
-  return (
-    <div className={`group bg-ecom-card ${ds.cardClasse} ${ds.cardSombra} transition-all flex flex-col h-full overflow-hidden`}>
-      <button onClick={onAbrir} className="relative aspect-square overflow-hidden bg-ecom-surface border-b border-ecom-border text-left">
-        {produtoImagemUrl(produto) ? (
-          <img src={produtoImagemUrl(produto)} alt={produto.nome} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-        ) : (
-          <span className="absolute inset-0 flex items-center justify-center text-ecom-muted text-[10px] font-bold uppercase tracking-widest">Sem foto</span>
-        )}
-        {pctPromo > 0 && (
-          <span className="absolute top-2 left-2 bg-red-600 text-white text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full">-{pctPromo}%</span>
-        )}
-        {!temPromo && produto.vendidoAGranel && (
-          <span className="absolute top-2 left-2 bg-emerald-600 text-white text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full">A granel</span>
-        )}
-        {isAtacado && !temPromo && (
-          <span className={`absolute bg-primary text-primary-foreground text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${produto.vendidoAGranel ? 'top-8 left-2' : 'top-2 left-2'}`}>Atacado</span>
-        )}
-        {produto.estoque <= 0 && (
-          <span className="absolute top-2 right-2 bg-red-600 text-white text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full">Esgotado</span>
-        )}
-      </button>
-      <div className="p-3 flex-1 flex flex-col">
-        {showMarca && produto.marca?.nome && (
-          <p className="text-[9px] uppercase tracking-widest font-bold text-ecom-muted mb-1 truncate">{produto.marca.nome}</p>
-        )}
-        <button onClick={onAbrir} className="text-left">
-          <h3 className={`font-heading font-bold text-ecom-text text-base leading-snug line-clamp-2 hover:underline decoration-ecom-muted underline-offset-4 ${ds.tituloTransform}`}>{produto.nome}</h3>
-        </button>
-        <p className="text-[10px] uppercase tracking-widest font-semibold text-ecom-muted mt-1 mb-2 truncate">
-          {produto.embalagem && `${produto.embalagem} `}
-          {produto.unidadeVenda && `· ${produto.unidadeVenda}`}
-        </p>
-        {produto.estoque > 0 && (
-          <p className="text-[10px] font-semibold text-emerald-600 mb-1">
-            Em estoque: {formatEstoque(produto.estoque)}{produto.unidadeVenda ? ` ${produto.unidadeVenda.toLowerCase()}` : ''}
-          </p>
-        )}
-        <div className="mt-auto pt-2 pb-3">
-          {temPromo ? (
-            <>
-              <p className="text-[10px] font-medium text-ecom-muted line-through"><PrecoUnidade preco={precoBase} produto={produto} /></p>
-              <p className="text-lg font-black text-red-600 leading-none"><PrecoUnidade preco={precoPromo} produto={produto} /></p>
-              <p className="text-[9px] font-bold uppercase tracking-wider text-red-600 mt-0.5">Promo · -{pctPromo}%</p>
-            </>
-          ) : isAtacado ? (
-            <>
-              <p className="text-[10px] font-medium text-ecom-muted line-through"><PrecoUnidade preco={produto.precoVarejo} produto={produto} /></p>
-              <p className="text-lg font-black text-ecom-text leading-none"><PrecoUnidade preco={produto.precoAtacado} produto={produto} /></p>
-              <p className="text-[9px] font-bold uppercase tracking-wider text-ecom-muted mt-0.5">Atacado · {qtdMinimaAtacado(produto)}+ un.</p>
-            </>
-          ) : (
-            <p className="text-lg font-black text-ecom-text leading-none"><PrecoUnidade preco={produto.precoVarejo} produto={produto} /></p>
-          )}
-        </div>
-        {qtd > 0 ? (
-          <CampoQuantidade valor={qtd} max={produto.estoque} onChange={onQtd} aoRemover={() => onQtd(0)} className="w-full justify-between" />
-        ) : produto.estoque <= 0 ? (
-          <button disabled className={`w-full py-2.5 bg-ecom-fill text-ecom-muted font-bold text-[10px] ${ds.botaoClasse} cursor-not-allowed`}>
-            Produto esgotado
-          </button>
-        ) : (
-          <button onClick={onAbrir} className={`w-full py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-[10px] ${ds.botaoClasse} transition-colors`}>
-            Ver Produto
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function CardCarrossel({
-  produto,
-  qtd,
-  onQtd,
-  onAbrir,
-  promo,
-}: {
-  produto: Produto;
-  qtd: number;
-  onQtd: (q: number) => void;
-  onAbrir: () => void;
-  promo?: PromocaoAtiva;
-}) {
-  const isAtacado = ehAtacado(produto, qtd);
-  const ds = useDesign();
-  const precoBase = isAtacado ? (produto.precoAtacado ?? 0) : (produto.precoVarejo ?? 0);
-  const precoPromo = precoComPromo(precoBase, promo, produto.id);
-  const temPromo = precoPromo < precoBase;
-  const pctPromo = temPromo ? pctDesconto(precoBase, precoPromo) : 0;
-  return (
-    <div className={`relative aspect-[4/5] overflow-hidden group bg-ecom-surface ${ds.cardClasse} ${ds.cardSombra} transition-all`}>
-      <button onClick={onAbrir} aria-label={`Ver ${produto.nome}`} className="absolute inset-0 w-full h-full block text-left cursor-pointer">
-        {produtoImagemUrl(produto) ? (
-          <img src={produtoImagemUrl(produto)} alt={produto.nome} className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-        ) : (
-          <div className="absolute inset-0 flex items-center justify-center text-ecom-muted text-[10px] font-bold uppercase tracking-widest">Sem foto</div>
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
-      </button>
-      {pctPromo > 0 && (
-        <span className="absolute top-3 left-3 bg-red-600 text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">-{pctPromo}%</span>
-      )}
-      {!temPromo && produto.vendidoAGranel && (
-        <span className="absolute top-3 left-3 bg-emerald-600 text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">A granel</span>
-      )}
-      {isAtacado && !temPromo && (
-        <span className={`absolute bg-primary text-primary-foreground text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full ${produto.vendidoAGranel ? 'top-14 left-3' : 'top-3 left-3'}`}>Atacado</span>
-      )}
-      {produto.estoque <= 0 && (
-        <span className="absolute top-3 right-3 bg-red-600 text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">Esgotado</span>
-      )}
-      <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5">
-        {produto.marca?.nome && (
-          <p className="text-[10px] uppercase tracking-widest font-bold text-white/70 mb-1">{produto.marca.nome}</p>
-        )}
-        <button onClick={onAbrir} className="text-left block w-full">
-          <h3 className={`font-heading font-bold text-white text-xl leading-snug line-clamp-2 hover:underline decoration-white/40 underline-offset-4 ${ds.tituloTransform}`}>{produto.nome}</h3>
-        </button>
-        {produto.estoque > 0 && (
-          <p className="text-[10px] font-semibold text-emerald-300 mt-1">
-            Em estoque: {formatEstoque(produto.estoque)}{produto.unidadeVenda ? ` ${produto.unidadeVenda.toLowerCase()}` : ''}
-          </p>
-        )}
-        <div className="mt-2.5 flex items-end justify-between gap-3">
-          <div className="min-w-0">
-            {temPromo ? (
-              <>
-                <p className="text-[10px] font-medium text-white/60 line-through"><PrecoUnidade preco={precoBase} produto={produto} /></p>
-                <p className="text-xl font-black text-red-300 leading-none"><PrecoUnidade preco={precoPromo} produto={produto} /></p>
-              </>
-            ) : isAtacado ? (
-              <>
-                <p className="text-[10px] font-medium text-white/60 line-through"><PrecoUnidade preco={produto.precoVarejo} produto={produto} /></p>
-                <p className="text-xl font-black text-white leading-none"><PrecoUnidade preco={produto.precoAtacado} produto={produto} /></p>
-              </>
-            ) : (
-              <p className="text-xl font-black text-white leading-none"><PrecoUnidade preco={produto.precoVarejo} produto={produto} /></p>
-            )}
-          </div>
-          {qtd > 0 ? (
-            <CampoQuantidade valor={qtd} max={produto.estoque} onChange={onQtd} aoRemover={() => onQtd(0)} className="bg-ecom-card shrink-0" />
-          ) : produto.estoque <= 0 ? (
-            <button disabled className={`px-4 py-2 bg-ecom-fill text-ecom-muted font-bold text-[10px] ${ds.botaoClasse} cursor-not-allowed shrink-0`}>Esgotado</button>
-          ) : (
-            <button onClick={onAbrir} className={`px-4 py-2 bg-white text-zinc-900 font-bold text-[10px] ${ds.botaoClasse} hover:bg-zinc-100 transition-colors shrink-0`}>Ver Produto</button>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function BannerCarrossel({
-  banners,
-  onAbrir,
-}: {
-  banners: Banner[];
-  onAbrir: (b: Banner) => void;
-}) {
-  const [indice, setIndice] = useState(0);
-  const [pausado, setPausado] = useState(false);
-  const total = banners.length;
-
-  useEffect(() => {
-    if (total <= 1 || pausado) return;
-    const t = setInterval(() => setIndice(i => (i + 1) % total), 5000);
-    return () => clearInterval(t);
-  }, [total, pausado]);
-
-  if (total === 0) return null;
-
-  const irPara = (i: number) => setIndice(((i % total) + total) % total);
-
-  return (
-    <div
-      className="relative overflow-hidden rounded-3xl bg-ecom-surface shadow-lg group"
-      onMouseEnter={() => setPausado(true)}
-      onMouseLeave={() => setPausado(false)}
-    >
-      <div className="flex transition-transform duration-700 ease-out" style={{ transform: `translateX(-${indice * 100}%)` }}>
-        {banners.map(b => (
-          <div key={b.id} className="w-full shrink-0">
-            <button
-              onClick={() => onAbrir(b)}
-              className="relative block w-full h-[260px] sm:h-[340px] md:h-[430px] text-left cursor-pointer"
-              aria-label={b.titulo}
-            >
-              <img
-                src={midiaUrl(b.imagemUrl)}
-                alt={b.titulo}
-                className="absolute inset-0 w-full h-full object-cover"
-                loading="lazy"
-              />
-              <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/30 to-transparent" />
-              {(b.titulo || b.subtitulo) && (
-                <div className="absolute inset-y-0 left-0 flex flex-col justify-center w-full max-w-2xl px-6 sm:px-12">
-                  {b.subtitulo && (
-                    <p className="text-white/80 text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] mb-2">{b.subtitulo}</p>
-                  )}
-                  {b.titulo && (
-                    <h2 className="font-heading font-bold text-white text-2xl sm:text-4xl md:text-5xl leading-tight">{b.titulo}</h2>
-                  )}
-                  {(b.titulo || b.subtitulo) && (
-                    <span className="mt-5 inline-flex items-center gap-2 text-white text-sm font-bold uppercase tracking-wider">
-                      Ver oferta <ArrowRight size={16} />
-                    </span>
-                  )}
-                </div>
-              )}
-            </button>
-          </div>
-        ))}
-      </div>
-
-      {total > 1 && (
-        <>
-          <button
-            onClick={() => irPara(indice - 1)}
-            aria-label="Banner anterior"
-            className="absolute left-4 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white rounded-full p-2.5 backdrop-blur-sm transition-colors opacity-0 group-hover:opacity-100"
-          >
-            <ChevronLeft size={20} />
-          </button>
-          <button
-            onClick={() => irPara(indice + 1)}
-            aria-label="Próximo banner"
-            className="absolute right-4 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white rounded-full p-2.5 backdrop-blur-sm transition-colors opacity-0 group-hover:opacity-100"
-          >
-            <ChevronRight size={20} />
-          </button>
-          <div className="absolute bottom-4 inset-x-0 flex justify-center gap-2">
-            {banners.map((b, i) => (
-              <button
-                key={b.id}
-                onClick={() => irPara(i)}
-                aria-label={`Banner ${i + 1}`}
-                className={`h-2.5 rounded-full transition-all ${i === indice ? 'w-8 bg-white' : 'w-2.5 bg-white/50 hover:bg-white/80'}`}
-              />
-            ))}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-function CampoQuantidade({
-  valor,
-  onChange,
-  min = 1,
-  max,
-  aoRemover,
-  grande = false,
-  className,
-}: {
-  valor: number;
-  onChange: (v: number) => void;
-  min?: number;
-  max?: number;
-  aoRemover?: () => void;
-  grande?: boolean;
-  className?: string;
-}) {
-  const [texto, setTexto] = useState(String(valor));
-  const [focado, setFocado] = useState(false);
-  const ds = useDesign();
-
-  useEffect(() => {
-    if (!focado) setTexto(String(valor));
-  }, [valor, focado]);
-
-  const aoAplicar = (v: number) => {
-    const limite = max ?? Infinity;
-    const n = Math.min(limite, Math.max(min, Math.round(v)));
-    setTexto(String(n));
-    onChange(n);
-  };
-
-  const aoDecrementar = () => {
-    if (valor <= min && aoRemover) {
-      aoRemover();
-      return;
-    }
-    aoAplicar(valor - 1);
-  };
-
-  const commit = () => {
-    const n = parseInt(texto, 10);
-    aoAplicar(Number.isNaN(n) ? min : n);
-  };
-
-  const noLimite = max !== undefined && valor >= max;
-
-  return (
-    <div className={`flex items-center ${ds.stepperClasse} border border-ecom-border bg-ecom-surface ${grande ? 'p-1.5' : 'p-1'} ${className ?? ''}`}>
-      <button
-        type="button"
-        onClick={aoDecrementar}
-        className={`rounded-full text-ecom-text hover:bg-ecom-card hover:shadow-sm transition-colors ${grande ? 'p-3' : 'p-1.5'}`}
-      >
-        <Minus size={grande ? 18 : 14} />
-      </button>
-      <input
-        type="text"
-        inputMode="numeric"
-        value={texto}
-        onFocus={() => setFocado(true)}
-        onChange={e => setTexto(e.target.value.replace(/\D/g, '').slice(0, 5))}
-        onBlur={() => { setFocado(false); commit(); }}
-        onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-        className={`text-center font-bold text-ecom-text bg-transparent focus:outline-none ${grande ? 'w-14 text-lg font-black' : 'w-10 text-sm'}`}
-      />
-      <button
-        type="button"
-        onClick={() => aoAplicar(valor + 1)}
-        disabled={noLimite}
-        className={`rounded-full transition-colors ${noLimite ? 'bg-ecom-fill text-ecom-muted cursor-not-allowed' : 'bg-primary text-primary-foreground hover:bg-primary/90'} ${grande ? 'p-3' : 'p-1.5'}`}
-      >
-        <Plus size={grande ? 18 : 14} />
-      </button>
-    </div>
-  );
-}
 
 function FaixaMarca({ marca, total }: { marca: Marca | null; total: number }) {
   const bandClara = corClara(marca?.cor);
@@ -648,6 +127,45 @@ function FaixaMarca({ marca, total }: { marca: Marca | null; total: number }) {
         {total} {total === 1 ? 'produto' : 'produtos'}
       </div>
     </div>
+  );
+}
+
+const ICONES_BENEFICIO: Record<string, typeof Truck> = {
+  truck: Truck,
+  leaf: Leaf,
+  card: CreditCard,
+  clock: Clock,
+  shield: Shield,
+  // Usados pelo conteúdo histórico do Wild.
+  percent: BadgePercent,
+  message: MessageCircle,
+};
+
+/** Diferenciais da loja, iguais em todos os temas e alimentados pelo editor. */
+function BeneficiosSecao({ titulo, itens, style }: { titulo?: string; itens: Array<{ icon: string; title: string; text: string }>; style?: CSSProperties }) {
+  if (itens.length === 0) return null;
+  return (
+    <section className="bg-white border-b border-ecom-border" style={style}>
+      <div className="max-w-7xl mx-auto px-4 py-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        {titulo && (
+          <h2 className="font-heading text-xl sm:text-2xl font-black uppercase tracking-tight text-ecom-text sm:col-span-2 lg:col-span-4">{titulo}</h2>
+        )}
+        {itens.map((item, idx) => {
+          const Icon = ICONES_BENEFICIO[item.icon] ?? Truck;
+          return (
+            <div key={`${item.title}-${idx}`} className="flex items-start gap-3">
+              <div className="h-11 w-11 shrink-0 rounded-full bg-ecom-strong/10 text-ecom-strong flex items-center justify-center">
+                <Icon size={20} />
+              </div>
+              <div>
+                <p className="font-bold text-ecom-text text-sm">{item.title}</p>
+                <p className="text-[11px] text-ecom-muted mt-0.5 leading-relaxed">{item.text}</p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -768,6 +286,12 @@ export default function Tabela() {
   // Modal para escolher modo de checkout: rápido (sem cadastro) ou conta
   // Modal de escolha de checkout: 'rapido' | 'conta' | null
   const [modoCheckout, setModoCheckout] = useState<'rapido' | 'conta' | null>(null);
+  /**
+   * A sacola do tema aparece primeiro; o checkout compartilhado só entra
+   * depois que o cliente decide finalizar. Loja sem tema novo nem enxerga
+   * essa distinção e continua no fluxo antigo de uma página só.
+   */
+  const [checkoutIniciado, setCheckoutIniciado] = useState(false);
   // Pedido já criado e ainda não cobrado por cartão. A cobrança acontece por
   // cima dele e nunca antes: quem desiste no meio do cartão deixa um pedido
   // registrado em vez de um carrinho que o servidor nem chegou a ver.
@@ -847,12 +371,126 @@ const salvarCarrinhoRef = useRef<number | null>(null);
     (config.mercadoPagoPublicKey ?? '').trim().length > 0;
   // tipoRota vem da config da loja (freteIdaEVoltaAtivo), não é escolha do cliente
   const tipoRota = config.freteIdaEVoltaAtivo && tipoEntrega === 'Entrega' ? 'IdaEVolta' : 'Ida';
-  const design = DESIGNS_ECOMMERCE[config.designEcommerce] ?? DESIGNS_ECOMMERCE.claro;
-  const ds = design.estilos;
-  const isWild = config.designEcommerce === 'wild';
+  const tema = useTemaEcommerce();
+  const ds = tema.styles;
+  const isWild = tema.id === 'wild';
+  // Reconstrução visual: os temas novos assumem a vitrine do catálogo. O Wild
+  // (naturais) segue no layout antigo nesta etapa.
+  const temaLoja = temaPorId(tema.id);
+  // O carrinho/checkout segue na interface antiga nesta etapa; catálogo e
+  // página de produto já usam o tema reconstruído.
+  const novaVitrine = temaLoja !== null && vista !== 'carrinho';
+  // A sacola do tema também substitui o cabeçalho antigo; o checkout
+  // compartilhado continua sendo a interface antiga.
+  const carrinhoDoTema = vista === 'carrinho' && !checkoutIniciado && !pedidoCriado && temaLoja !== null && Boolean(temaLoja.CarrinhoPagina);
+  // Fechamento de venda do tema. A cobrança de cartão pós-pedido continua na
+  // interface compartilhada (etapaCartao), que é um overlay funcional do SDK.
+  const checkoutDoTema = vista === 'carrinho' && checkoutIniciado && etapaCartao === null && temaLoja !== null && Boolean(temaLoja.CheckoutPagina);
   const headerOffsetClasse = isWild ? 'pt-32 sm:pt-36' : 'pt-36 sm:pt-28';
   const navAlpha = Math.min(1, ds.navAlphaMin + (vista === 'catalogo' ? opacidadeNav : 1) * ds.navAlphaMax);
-  
+
+  // Layout publicado pelo editor "Personalizar loja". `null` = loja nunca
+  // personalizada, e a vitrine mantém exatamente o visual legado.
+  const storefrontConfig = useStorefrontConfig();
+  const secoesHome = useMemo(() => secoesHomeAtivas(storefrontConfig), [storefrontConfig]);
+  const mostrarSecao = (tipo: StorefrontSectionType) => !secoesHome || secoesHome.includes(tipo);
+  const ordemSecao = (tipo: StorefrontSectionType, padrao = 0) => ordemDaSecao(secoesHome, tipo, padrao);
+  const estiloSecao = (tipo: StorefrontSectionType, padrao = 0): CSSProperties | undefined =>
+    secoesHome ? { order: ordemSecao(tipo, padrao) } : undefined;
+  const valorSecao = <T,>(tipo: StorefrontSectionType, chave: string, padrao: T): T =>
+    valorDaSecao<T>(storefrontConfig, tipo, chave, padrao);
+
+  // Ajustes por seção, com fallback nos campos antigos da loja.
+  const heroTitulo = valorSecao('hero', 'title', config.tituloHero);
+  const heroSubtitulo = valorSecao('hero', 'subtitle', config.subtextoHero ?? '');
+  const heroCta = valorSecao('hero', 'ctaLabel', 'Ver Produtos');
+  const heroAltura = valorSecao<'sm' | 'md' | 'lg'>('hero', 'height', 'md');
+  const heroAlinhamento = valorSecao<'left' | 'center'>('hero', 'contentAlign', 'left');
+  const heroOverlayForca = valorSecao<'soft' | 'medium' | 'strong'>('hero', 'overlayStrength', 'medium');
+  const heroImagemModo = valorSecao<'produto' | 'custom'>('hero', 'imageMode', 'produto');
+  const heroImagemUrl = valorSecao('hero', 'imageUrl', '');
+  const heroOverlayClasse = heroOverlayForca === 'soft'
+    ? 'bg-gradient-to-t from-black/45 via-black/10 to-transparent'
+    : heroOverlayForca === 'strong'
+      ? 'bg-gradient-to-t from-black/80 via-black/35 to-black/15'
+      : ds.heroOverlay;
+  const heroAlturaClasse = heroAltura === 'sm'
+    ? 'min-h-[60vh]'
+    : heroAltura === 'lg'
+      ? 'min-h-screen'
+      : 'min-h-[calc(100vh-135px)] lg:min-h-[calc(100vh-110px)]';
+
+  const tickerTexto = valorSecao('ticker', 'text', '');
+  const tickerTelefone = valorSecao('ticker', 'showPhone', true);
+  const tickerEndereco = valorSecao('ticker', 'showAddress', true);
+
+  const categoriasTitulo = valorSecao('categories', 'title', 'Nossos departamentos');
+  const categoriasSubtitulo = valorSecao('categories', 'subtitle', 'Encontre o que você procura por afinidade');
+  // Sem limite no layout legado: o editor é quem decide quando a loja é personalizada.
+  const categoriasLimite = valorSecao('categories', 'maxItems', 9999);
+
+  const destaquesTitulo = valorSecao('featured_products', 'title', 'Destaques');
+  const destaquesLimite = valorSecao('featured_products', 'maxProducts', 12);
+  const destaquesOrigem = valorSecao<'featured' | 'newest' | 'bestsellers' | 'promo'>('featured_products', 'source', 'featured');
+  const destaquesLayout = valorSecao<'grid' | 'carousel'>('featured_products', 'layout', 'carousel');
+  const destaquesMostrarPreco = valorSecao('featured_products', 'showPrice', true);
+  const destaquesMostrarPromo = valorSecao('featured_products', 'showPromoBadge', true);
+  const destaquesColunas = secoesHome ? Number(valorSecao('featured_products', 'columnsDesktop', 4)) : 0;
+  const gradeMostrarPreco = valorSecao('product_grid', 'showPrice', true);
+  const gradeMostrarPromo = valorSecao('product_grid', 'showPromoBadge', true);
+  const gradeColunas = secoesHome ? Number(valorSecao('product_grid', 'columnsDesktop', 4)) : 0;
+
+  // Grades por colunas escolhidas no editor. Sem layout publicado as classes
+  // antigas do tema continuam valendo.
+  const GRADE_COLUNAS: Record<number, string> = {
+    2: 'grid grid-cols-2 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-2 gap-3 sm:gap-4 mt-5',
+    3: 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-3 gap-3 sm:gap-4 mt-5',
+    4: 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 gap-3 sm:gap-4 mt-5',
+  };
+  const DESTAQUE_COLUNAS: Record<number, string> = {
+    2: 'grid grid-cols-2 sm:grid-cols-2 md:grid-cols-2 gap-3 sm:gap-4',
+    3: 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 gap-3 sm:gap-4',
+    4: 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4',
+  };
+
+  const promoTitulo = valorSecao('promo_banner', 'title', isWild ? 'Ofertas em promoção' : 'Promoções');
+  const beneficiosTitulo = valorSecao('benefits', 'title', '');
+  const beneficiosConfigurados = valorSecao<Array<{ icon: string; title: string; text: string }>>('benefits', 'items', []);
+  // Sem itens configurados, o Wild mantém os diferenciais históricos. Nos
+  // demais temas a seção simplesmente não aparece (nada de conteúdo inventado).
+  const beneficiosItensExibidos = beneficiosConfigurados.length > 0
+    ? beneficiosConfigurados
+    : isWild
+      ? [
+          { icon: 'leaf', title: 'Produtos naturais', text: 'Cereais, grãos e especiarias selecionados' },
+          { icon: 'percent', title: 'Varejo & atacado', text: 'Preços especiais por quantidade' },
+          { icon: 'truck', title: 'Entrega local', text: 'Para Paulista e região' },
+          { icon: 'message', title: 'Atendimento humano', text: 'Fale com a gente pelo WhatsApp' },
+        ]
+      : [];
+  const rodapeTexto = valorSecao('footer', 'customText', '');
+
+  // Cabeçalho configurável. Sem layout publicado os padrões mantêm a navbar
+  // exatamente como era.
+  const cabecalhoMostrarLogo = valorSecao('header', 'showLogo', true);
+  const cabecalhoMostrarNome = valorSecao('header', 'showStoreName', true);
+  const cabecalhoMostrarBusca = valorSecao('header', 'showSearch', true);
+  const cabecalhoMostrarConta = valorSecao('header', 'showAccount', true);
+  const cabecalhoMostrarCarrinho = valorSecao('header', 'showCart', true);
+  const rodapeEndereco = valorSecao('footer', 'showAddress', true);
+  const rodapeTelefone = valorSecao('footer', 'showPhone', true);
+  const rodapeWhatsapp = valorSecao('footer', 'showWhatsApp', true);
+  // Banners do admin não são uma seção do editor: ficam logo depois do ticker.
+  const ordemBannersCarrossel = secoesHome
+    ? (mostrarSecao('ticker') ? ordemSecao('ticker') : ordemSecao('hero', -1)) + 0.25
+    : undefined;
+  // Primeira seção da área central recebe o respiro que o wrapper antigo dava.
+  const primeiraSecaoConteudo = secoesHome?.find((t) => t === 'promo_banner' || t === 'featured_products' || t === 'product_grid');
+  const classeConteudo = (tipo: StorefrontSectionType, topo = true): string =>
+    secoesHome
+      ? `max-w-7xl mx-auto px-4${topo && primeiraSecaoConteudo === tipo ? ' pt-12' : ''}`
+      : '';
+
   // Theme Variables
   const primaryBg = 'bg-primary text-primary-foreground hover:bg-primary/90';
   const primaryBorderActive = 'border-primary bg-primary text-primary-foreground';
@@ -915,6 +553,12 @@ const salvarCarrinhoRef = useRef<number | null>(null);
     if (cep.length === 8) chamarSimularFrete(solicitante.cep);
     else setFreteSimulado(null);
   }, [solicitante.cep, tipoEntrega, config.freteAtivo, vista, chamarSimularFrete]);
+
+  // Sair do carrinho encerra a etapa de checkout: ao voltar, o cliente revê a
+  // sacola do tema em vez de cair direto no formulário de pedido.
+  useEffect(() => {
+    if (vista !== 'carrinho') setCheckoutIniciado(false);
+  }, [vista]);
 
   const carregar = async () => {
     setCarregando(true);
@@ -1076,6 +720,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
       setCarrinhoDrawer(true);
     } else {
       setCarrinhoDrawer(false);
+      setCheckoutIniciado(false);
       setVista('carrinho');
     }
   };
@@ -1184,6 +829,14 @@ const salvarCarrinhoRef = useRef<number | null>(null);
       .filter(p => p.ativo && promoPorProduto[p.id]),
     [categorias, promoPorProduto]
   );
+
+  // Origem e limite escolhidos no editor para a seção de destaques. Sem dados
+  // de venda no cliente, "mais vendidos" reaproveita a seleção de destaques.
+  const destaquesExibidos = useMemo(() => {
+    const base = destaquesOrigem === 'promo' ? produtosPromo : produtosDestaque;
+    const lista = destaquesOrigem === 'newest' ? [...base].sort((a, b) => b.id - a.id) : base;
+    return lista.slice(0, Math.max(1, destaquesLimite));
+  }, [destaquesOrigem, destaquesLimite, produtosDestaque, produtosPromo]);
 
   const rolarCarrossel = (direcao: number) => {
     const el = carrosselRef.current;
@@ -1349,9 +1002,22 @@ const salvarCarrinhoRef = useRef<number | null>(null);
     setVista('catalogo');
   };
 
+  /**
+   * Só confirma com o que o pedido realmente precisa: cliente (nome e
+   * CPF/CNPJ), tipo de recebimento, forma de pagamento e endereço quando a
+   * entrega é a escolhida. A retirada não pede endereço.
+   */
+  const enderecoPreenchido = !!solicitante.logradouro.trim() && !!solicitante.numero.trim()
+    && !!solicitante.bairro.trim() && !!solicitante.cidade.trim();
+  const podeFinalizar = !!solicitante.nome.trim()
+    && !!solicitante.cpfCnpj.replace(/\D/g, '')
+    && !!pagamento
+    && (tipoEntrega === 'Retirada' || enderecoPreenchido)
+    && !enviando && !freteBloqueado
+    && !(pagamento === 'Dinheiro' && precisaTroco && !!cotacao?.trocoErro);
+
   const finalizarPedido = async () => {
-    if (!solicitante.nome.trim() || !solicitante.cpfCnpj.replace(/\D/g, '') || carrinho.size === 0) return;
-    if (tipoEntrega === 'Entrega' && !solicitante.logradouro.trim()) return;
+    if (!podeFinalizar || carrinho.size === 0) return;
 
     const ehCartao = pagamento === 'Cartão de Crédito' || pagamento === 'Cartão de Débito';
     console.log('[finalizarPedido] ehCartao:', ehCartao, 'formularioCartaoInline:', formularioCartaoInline, 'cartaoOferecido:', cartaoOferecido);
@@ -1800,31 +1466,159 @@ const salvarCarrinhoRef = useRef<number | null>(null);
     );
   }
 
+  // Contrato funcional entregue aos temas visuais: catálogo, filtros, carrinho
+  // e navegação. Nenhum tema acessa a API ou o estado da loja por conta própria.
+  const lojaApi: LojaApi = {
+    config,
+    storefront: storefrontConfig,
+    secaoVisivel: mostrarSecao,
+    valorSecao: <T,>(tipo: StorefrontSectionType, chave: string, padrao: T) => valorSecao<T>(tipo, chave, padrao),
+    ordemSecao: (tipo, padrao = 0) => ordemSecao(tipo, padrao),
+    secoesOrdenadas: secoesHome,
+    categorias,
+    categoriasFiltradas,
+    departamentos: todasDepartamentos,
+    marcas,
+    promocoes: promosAtivas,
+    promoPorProduto,
+    bannersCarrossel,
+    bannersSecao,
+    produtosDestaque,
+    produtosPromo,
+    destaquesExibidos,
+    carregando,
+    filtro,
+    setFiltro,
+    sugestoes,
+    buscarECatalogo,
+    categoriaFiltrada,
+    departamentoFiltrado,
+    marcaFiltradaId,
+    aplicarFiltroCategoria,
+    aplicarFiltroDepartamento,
+    aplicarFiltroMarca,
+    qtdFiltrosAtivos,
+    nomeDepartamento: (id) => nomeDepartamento(id) ?? '',
+    produtoDetalhe,
+    fecharDetalhe: () => { setProdutoDetalhe(null); setVista('catalogo'); },
+    qtdDetalhe,
+    setQtdDetalhe,
+    adicionarDoDetalhe,
+    abaDetalheProduto,
+    setAbaDetalheProduto,
+    precoComPromoProduto,
+    detalhesProduto: detalhesDoProduto,
+    especificacoesProduto: descricaoProduto,
+    freteCep,
+    setFreteCep,
+    simularFrete: chamarSimularFrete,
+    simulandoFrete,
+    freteSimulado,
+    mascararDocumento: mascaraCpfCnpj,
+    cpfAcesso,
+    setCpfAcesso,
+    acessarConta,
+    sairConta,
+    acessado,
+    buscandoAcesso,
+    erroAcesso,
+    clienteAcesso,
+    pedidosAcesso,
+    pedidoAberto,
+    setPedidoAberto,
+    carrinho,
+    produtosCarrinho,
+    qtdNoCarrinho,
+    setQtdCarrinho,
+    totalItensCarrinho,
+    valorTotalCarrinho,
+    pesoTotalCarrinho,
+    abrirCarrinho,
+    carrinhoDrawerAberto: carrinhoDrawer,
+    fecharCarrinho: () => setCarrinhoDrawer(false),
+    finalizarCompra: () => { setCarrinhoDrawer(false); setModoCheckout('rapido'); },
+    irParaCheckout: () => { setCheckoutIniciado(true); setVista('carrinho'); window.scrollTo({ top: 0 }); },
+    checkout: {
+      solicitante,
+      setSolicitante,
+      tipoEntrega: tipoEntrega === 'Retirada' ? 'Retirada' : 'Entrega',
+      setTipoEntrega,
+      tipoRota,
+      pagamento,
+      setPagamento,
+      cartaoOferecido,
+      precisaTroco,
+      setPrecisaTroco,
+      valorEntregue,
+      setValorEntregue,
+      codigoCupom,
+      setCodigoCupom,
+      aplicarCupom: () => { void aplicarCupom(); },
+      removerCupom,
+      aplicandoCupom,
+      erroCupom,
+      cupomAplicado,
+      cotacao,
+      carregandoCotacao,
+      erroCotacao,
+      freteBloqueado,
+      totais,
+      valorTotalComFrete,
+      podeFinalizar,
+      finalizarPedido: () => { void finalizarPedido(); },
+      enviando,
+      buscarCEP: () => { void handleBuscarCEP(); },
+      buscandoCEP,
+      erroCEP,
+      limparErroCEP: () => setErroCEP(null),
+      montandoCartaoInline,
+      cobrandoCartao,
+      erroCartao,
+      pedidoCriado,
+      concluirPedido: () => { setPedidoCriado(false); setVista('catalogo'); },
+      voltarParaSacola: () => { setCheckoutIniciado(false); window.scrollTo({ top: 0 }); },
+    },
+    vista,
+    setVista,
+    abrirDetalhe,
+    abrirConta: () => setContaAberta(true),
+    abrirFiltros: () => setMenuFiltros(true),
+    abrirMenu: () => setMenuLateral(true),
+    aoClicarBanner,
+    carrosselRef,
+    rolarCarrossel,
+  };
+
   return (
     <>
       <div className={`min-h-screen bg-ecom-bg transition-[padding] duration-300 ${config.tipoMenu === 'lateral' ? (sidebarExpandida ? 'md:pl-72' : 'md:pl-16') : ''}`}>
       
       {/* ── Sidebar lateral (recolhe / expande) ── */}
+      {/* Os temas reconstruídos trazem a própria navegação; a antiga só
+          permanece onde ela ainda é a interface (Wild e telas de apoio). */}
+      {!novaVitrine && !carrinhoDoTema && !checkoutDoTema && (<>
       {config.tipoMenu === 'lateral' && (
         <aside className={`hidden md:flex fixed left-0 top-0 bottom-0 z-30 flex-col bg-ecom-surface border-r border-ecom-border transition-[width] duration-300 ${sidebarExpandida ? 'w-72' : 'w-16'}`}>
           {sidebarExpandida ? (
             <>
               <div className={`flex items-center justify-between shrink-0 ${isWild ? 'h-8 px-3 bg-ecom-strong text-white' : 'px-5 py-4 bg-primary text-primary-foreground'}`}>
-                <img src={midiaUrl(config.logoUrl || CONFIG_PADRAO.logoUrl)} alt={config.nomeEmpresa} className={`object-contain ${isWild ? 'h-6 w-auto max-w-[130px]' : 'h-9 w-auto max-w-[180px]'}`} />
+                {cabecalhoMostrarLogo && <img src={midiaUrl(config.logoUrl || CONFIG_PADRAO.logoUrl)} alt={config.nomeEmpresa} className={`object-contain ${isWild ? 'h-6 w-auto max-w-[130px]' : 'h-9 w-auto max-w-[180px]'}`} />}
                 <button onClick={() => setSidebarExpandida(false)} title="Recolher" className={`p-1 rounded-full transition-colors shrink-0 ${isWild ? 'hover:bg-white/15' : 'hover:bg-white/10'}`}><ChevronLeft size={isWild ? 16 : 20} /></button>
               </div>
               <div className="flex-1 overflow-y-auto p-5">
-                <div className="mb-5">
-                  <SearchAutocomplete
-                    placeholder="Buscar produtos..."
-                    valor={filtro}
-                    onChange={setFiltro}
-                    sugestoes={sugestoes}
-                    aoSelecionar={s => setFiltro(s.rotulo)}
-                    classNameInput="w-full h-11 pl-10 pr-4 bg-ecom-card border border-primary rounded-full focus:outline-none text-sm transition-all"
-                    onBuscar={buscarECatalogo}
-                  />
-                </div>
+                {cabecalhoMostrarBusca && (
+                  <div className="mb-5">
+                    <SearchAutocomplete
+                      placeholder="Buscar produtos..."
+                      valor={filtro}
+                      onChange={setFiltro}
+                      sugestoes={sugestoes}
+                      aoSelecionar={s => setFiltro(s.rotulo)}
+                      classNameInput="w-full h-11 pl-10 pr-4 bg-ecom-card border border-primary rounded-full focus:outline-none text-sm transition-all"
+                      onBuscar={buscarECatalogo}
+                    />
+                  </div>
+                )}
                 <PainelFiltros
                   todasDepartamentos={todasDepartamentos}
                   marcas={marcas}
@@ -1834,23 +1628,27 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                   aoSelecionarMarca={aplicarFiltroMarca}
                 />
                 <div className="mt-6 space-y-2">
-                  <button
-                    onClick={() => setContaAberta(true)}
-                    className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl border border-ecom-border bg-ecom-card hover:border-primary transition-colors text-ecom-text font-bold text-sm"
-                  >
-                    <User size={18} /> Minha Conta
-                  </button>
-                  <button
-                    onClick={abrirCarrinho}
-                    className="relative w-full flex items-center gap-3 px-4 py-3 rounded-2xl border border-ecom-border bg-ecom-card hover:border-primary transition-colors text-ecom-text font-bold text-sm"
-                  >
-                    <ShoppingCart size={18} /> Meu Carrinho
-                    {totalItensCarrinho > 0 && (
-                      <span className="ml-auto h-5 min-w-5 px-1 bg-primary text-primary-foreground text-[10px] font-bold rounded-full flex items-center justify-center">
-                        {totalItensCarrinho}
-                      </span>
-                    )}
-                  </button>
+                  {cabecalhoMostrarConta && (
+                    <button
+                      onClick={() => setContaAberta(true)}
+                      className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl border border-ecom-border bg-ecom-card hover:border-primary transition-colors text-ecom-text font-bold text-sm"
+                    >
+                      <User size={18} /> Minha Conta
+                    </button>
+                  )}
+                  {cabecalhoMostrarCarrinho && (
+                    <button
+                      onClick={abrirCarrinho}
+                      className="relative w-full flex items-center gap-3 px-4 py-3 rounded-2xl border border-ecom-border bg-ecom-card hover:border-primary transition-colors text-ecom-text font-bold text-sm"
+                    >
+                      <ShoppingCart size={18} /> Meu Carrinho
+                      {totalItensCarrinho > 0 && (
+                        <span className="ml-auto h-5 min-w-5 px-1 bg-primary text-primary-foreground text-[10px] font-bold rounded-full flex items-center justify-center">
+                          {totalItensCarrinho}
+                        </span>
+                      )}
+                    </button>
+                  )}
                 </div>
               </div>
             </>
@@ -1867,9 +1665,11 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                   <ChevronRight size={18} />
                 </button>
               )}
-              <button onClick={() => setSidebarExpandida(true)} title="Buscar" className="h-10 w-10 flex items-center justify-center rounded-2xl border border-ecom-border bg-ecom-card text-ecom-text hover:border-primary transition-colors">
-                <Search size={18} />
-              </button>
+              {cabecalhoMostrarBusca && (
+                <button onClick={() => setSidebarExpandida(true)} title="Buscar" className="h-10 w-10 flex items-center justify-center rounded-2xl border border-ecom-border bg-ecom-card text-ecom-text hover:border-primary transition-colors">
+                  <Search size={18} />
+                </button>
+              )}
               <button onClick={() => setSidebarExpandida(true)} title="Filtros" className={`relative h-10 w-10 flex items-center justify-center rounded-2xl border border-ecom-border bg-ecom-card text-ecom-text hover:border-primary transition-colors ${qtdFiltrosAtivos > 0 ? 'border-primary text-primary' : ''}`}>
                 <SlidersHorizontal size={18} />
                 {qtdFiltrosAtivos > 0 && (
@@ -1878,17 +1678,21 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                   </span>
                 )}
               </button>
-              <button onClick={() => setContaAberta(true)} title="Minha Conta" className="h-10 w-10 flex items-center justify-center rounded-2xl border border-ecom-border bg-ecom-card text-ecom-text hover:border-primary transition-colors">
-                <User size={18} />
-              </button>
-              <button onClick={abrirCarrinho} title="Meu Carrinho" className="relative h-10 w-10 flex items-center justify-center rounded-2xl border border-ecom-border bg-ecom-card text-ecom-text hover:border-primary transition-colors">
-                <ShoppingCart size={18} />
-                {totalItensCarrinho > 0 && (
-                  <span className="absolute -top-1 -right-1 h-5 min-w-5 px-1 bg-primary text-primary-foreground text-[10px] font-bold rounded-full flex items-center justify-center">
-                    {totalItensCarrinho}
-                  </span>
-                )}
-              </button>
+              {cabecalhoMostrarConta && (
+                <button onClick={() => setContaAberta(true)} title="Minha Conta" className="h-10 w-10 flex items-center justify-center rounded-2xl border border-ecom-border bg-ecom-card text-ecom-text hover:border-primary transition-colors">
+                  <User size={18} />
+                </button>
+              )}
+              {cabecalhoMostrarCarrinho && (
+                <button onClick={abrirCarrinho} title="Meu Carrinho" className="relative h-10 w-10 flex items-center justify-center rounded-2xl border border-ecom-border bg-ecom-card text-ecom-text hover:border-primary transition-colors">
+                  <ShoppingCart size={18} />
+                  {totalItensCarrinho > 0 && (
+                    <span className="absolute -top-1 -right-1 h-5 min-w-5 px-1 bg-primary text-primary-foreground text-[10px] font-bold rounded-full flex items-center justify-center">
+                      {totalItensCarrinho}
+                    </span>
+                  )}
+                </button>
+              )}
             </div>
           )}
         </aside>
@@ -1917,36 +1721,44 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                   <Menu size={18} />
                 </button>
                 <button onClick={scrollParaCatalogo} className="flex items-center gap-2 shrink-0">
-                  <span className={`flex items-center justify-center rounded-lg bg-ecom-strong shadow-sm shrink-0 overflow-hidden ${config.logoEhLogotipo ? 'h-12 px-2' : 'h-12 w-12'}`}>
-                    <img src={midiaUrl(config.logoUrl || CONFIG_PADRAO.logoUrl)} alt={config.nomeEmpresa} className={`object-contain ${config.logoEhLogotipo ? 'h-10 w-auto max-w-40' : 'h-10 w-auto max-w-10'}`} />
-                  </span>
-                  {!config.logoEhLogotipo && (
+                  {cabecalhoMostrarLogo && (
+                    <span className={`flex items-center justify-center rounded-lg bg-ecom-strong shadow-sm shrink-0 overflow-hidden ${config.logoEhLogotipo ? 'h-12 px-2' : 'h-12 w-12'}`}>
+                      <img src={midiaUrl(config.logoUrl || CONFIG_PADRAO.logoUrl)} alt={config.nomeEmpresa} className={`object-contain ${config.logoEhLogotipo ? 'h-10 w-auto max-w-40' : 'h-10 w-auto max-w-10'}`} />
+                    </span>
+                  )}
+                  {cabecalhoMostrarNome && !config.logoEhLogotipo && (
                     <span className="hidden xl:inline font-heading font-black text-lg tracking-tight whitespace-nowrap" style={{ color: config.corPrincipal }}>{config.nomeEmpresa}</span>
                   )}
                 </button>
-                <div className="flex-1 flex justify-center px-1 sm:px-2 min-w-0">
-                  <SearchAutocomplete
-                    placeholder="Buscar produtos, categorias, marcas..."
-                    valor={filtro}
-                    onChange={setFiltro}
-                    sugestoes={sugestoes}
-                    aoSelecionar={s => setFiltro(s.rotulo)}
-                    classNameInput="w-full max-w-xl h-10 pl-11 pr-4 bg-ecom-surface border border-transparent focus:border-ecom-strong/40 rounded-full focus:outline-none text-sm transition-all"
-                    onBuscar={buscarECatalogo}
-                  />
-                </div>
-                <button onClick={() => setContaAberta(true)} className={`hidden sm:flex items-center gap-2 h-10 px-3.5 rounded-full text-sm font-bold ${ds.navBtnConta} transition-colors shrink-0`}>
-                  <User size={16} /> Conta
-                </button>
-                <button onClick={abrirCarrinho} className={`relative flex items-center gap-2 h-10 px-3.5 rounded-full text-sm font-bold ${ds.navBtnCarrinho} transition-colors shrink-0`}>
-                  <ShoppingCart size={16} />
-                  <span className="hidden md:inline">Carrinho</span>
-                  {totalItensCarrinho > 0 && (
-                    <span className="absolute -top-1.5 -right-1.5 h-6 min-w-6 px-1.5 bg-ecom-warn text-ecom-warn-foreground text-[11px] font-black border-2 border-white rounded-full flex items-center justify-center">
-                      {totalItensCarrinho}
-                    </span>
-                  )}
-                </button>
+                {cabecalhoMostrarBusca && (
+                  <div className="flex-1 flex justify-center px-1 sm:px-2 min-w-0">
+                    <SearchAutocomplete
+                      placeholder="Buscar produtos, categorias, marcas..."
+                      valor={filtro}
+                      onChange={setFiltro}
+                      sugestoes={sugestoes}
+                      aoSelecionar={s => setFiltro(s.rotulo)}
+                      classNameInput="w-full max-w-xl h-10 pl-11 pr-4 bg-ecom-surface border border-transparent focus:border-ecom-strong/40 rounded-full focus:outline-none text-sm transition-all"
+                      onBuscar={buscarECatalogo}
+                    />
+                  </div>
+                )}
+                {cabecalhoMostrarConta && (
+                  <button onClick={() => setContaAberta(true)} className={`hidden sm:flex items-center gap-2 h-10 px-3.5 rounded-full text-sm font-bold ${ds.navBtnConta} transition-colors shrink-0`}>
+                    <User size={16} /> Conta
+                  </button>
+                )}
+                {cabecalhoMostrarCarrinho && (
+                  <button onClick={abrirCarrinho} className={`relative flex items-center gap-2 h-10 px-3.5 rounded-full text-sm font-bold ${ds.navBtnCarrinho} transition-colors shrink-0`}>
+                    <ShoppingCart size={16} />
+                    <span className="hidden md:inline">Carrinho</span>
+                    {totalItensCarrinho > 0 && (
+                      <span className="absolute -top-1.5 -right-1.5 h-6 min-w-6 px-1.5 bg-ecom-warn text-ecom-warn-foreground text-[11px] font-black border-2 border-white rounded-full flex items-center justify-center">
+                        {totalItensCarrinho}
+                      </span>
+                    )}
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -1967,17 +1779,19 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                 <div className="flex-1 flex items-center justify-start gap-4 sm:gap-6">
                   {config.tipoMenu === 'dock' ? (
                     <>
-                      <div className="hidden md:block w-44 lg:w-52">
-                        <SearchAutocomplete
-                          placeholder="Buscar..."
-                          valor={filtro}
-                          onChange={setFiltro}
-                          sugestoes={sugestoes}
-                          aoSelecionar={s => setFiltro(s.rotulo)}
-                          classNameInput="h-10 pl-10 pr-4 bg-ecom-card border border-primary rounded-full focus:outline-none text-sm transition-all"
-                          onBuscar={buscarECatalogo}
-                        />
-                      </div>
+                      {cabecalhoMostrarBusca && (
+                        <div className="hidden md:block w-44 lg:w-52">
+                          <SearchAutocomplete
+                            placeholder="Buscar..."
+                            valor={filtro}
+                            onChange={setFiltro}
+                            sugestoes={sugestoes}
+                            aoSelecionar={s => setFiltro(s.rotulo)}
+                            classNameInput="h-10 pl-10 pr-4 bg-ecom-card border border-primary rounded-full focus:outline-none text-sm transition-all"
+                            onBuscar={buscarECatalogo}
+                          />
+                        </div>
+                      )}
                       <button
                         onClick={() => setMenuFiltros(true)}
                         className={`flex items-center gap-2 h-10 px-4 rounded-full font-bold uppercase tracking-widest text-xs shadow-sm transition-colors ${qtdFiltrosAtivos > 0 ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-ecom-card text-primary hover:bg-primary/10'}`}
@@ -2013,49 +1827,55 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                   )}
                 </div>
                 {config.logoEhLogotipo ? (
-                  <img src={midiaUrl(config.logoUrl || CONFIG_PADRAO.logoUrl)} alt={config.nomeEmpresa} className="h-10 sm:h-12 w-auto max-w-44 sm:max-w-60 object-contain drop-shadow-md" />
+                  cabecalhoMostrarLogo && <img src={midiaUrl(config.logoUrl || CONFIG_PADRAO.logoUrl)} alt={config.nomeEmpresa} className="h-10 sm:h-12 w-auto max-w-44 sm:max-w-60 object-contain drop-shadow-md" />
                 ) : (
-                  <h1 className="font-heading font-bold text-xl sm:text-2xl -mt-1 tracking-wide drop-shadow-md whitespace-nowrap" style={{ color: ds.navTexto }}>{config.nomeEmpresa}</h1>
+                  cabecalhoMostrarNome && <h1 className="font-heading font-bold text-xl sm:text-2xl -mt-1 tracking-wide drop-shadow-md whitespace-nowrap" style={{ color: ds.navTexto }}>{config.nomeEmpresa}</h1>
                 )}
                 <div className="flex-1 flex items-center justify-end gap-2">
                   {config.tipoMenu === 'dock' && (
                     <>
-                      <button
-                        onClick={() => setContaAberta(true)}
-                        title="Conta"
-                        className={`h-10 w-10 flex items-center justify-center rounded-full ${ds.navBtnConta} transition-colors`}
-                      >
-                        <User size={18} />
-                      </button>
-                      <button
-                        onClick={abrirCarrinho}
-                        title="Carrinho"
-                        className={`relative h-10 w-10 flex items-center justify-center rounded-full ${ds.navBtnCarrinho} transition-colors`}
-                      >
-                        <ShoppingCart size={18} />
-                        {totalItensCarrinho > 0 && (
-                          <span className="absolute -top-1 -right-1 h-5 min-w-5 px-1 bg-primary text-primary-foreground text-[10px] font-bold rounded-full flex items-center justify-center">
-                            {totalItensCarrinho}
-                          </span>
-                        )}
-                      </button>
+                      {cabecalhoMostrarConta && (
+                        <button
+                          onClick={() => setContaAberta(true)}
+                          title="Conta"
+                          className={`h-10 w-10 flex items-center justify-center rounded-full ${ds.navBtnConta} transition-colors`}
+                        >
+                          <User size={18} />
+                        </button>
+                      )}
+                      {cabecalhoMostrarCarrinho && (
+                        <button
+                          onClick={abrirCarrinho}
+                          title="Carrinho"
+                          className={`relative h-10 w-10 flex items-center justify-center rounded-full ${ds.navBtnCarrinho} transition-colors`}
+                        >
+                          <ShoppingCart size={18} />
+                          {totalItensCarrinho > 0 && (
+                            <span className="absolute -top-1 -right-1 h-5 min-w-5 px-1 bg-primary text-primary-foreground text-[10px] font-bold rounded-full flex items-center justify-center">
+                              {totalItensCarrinho}
+                            </span>
+                          )}
+                        </button>
+                      )}
                     </>
                   )}
                 </div>
               </div>
               {config.tipoMenu === 'dock' && (
                 <div className="md:hidden mt-3 flex gap-2">
-                  <div className="flex-1">
-                    <SearchAutocomplete
-                      placeholder="Buscar..."
-                      valor={filtro}
-                      onChange={setFiltro}
-                      sugestoes={sugestoes}
-                      aoSelecionar={s => setFiltro(s.rotulo)}
-                      classNameInput="w-full h-10 pl-10 pr-4 bg-ecom-card border border-primary rounded-full focus:outline-none text-sm transition-all"
-                      onBuscar={buscarECatalogo}
-                    />
-                  </div>
+                  {cabecalhoMostrarBusca && (
+                    <div className="flex-1">
+                      <SearchAutocomplete
+                        placeholder="Buscar..."
+                        valor={filtro}
+                        onChange={setFiltro}
+                        sugestoes={sugestoes}
+                        aoSelecionar={s => setFiltro(s.rotulo)}
+                        classNameInput="w-full h-10 pl-10 pr-4 bg-ecom-card border border-primary rounded-full focus:outline-none text-sm transition-all"
+                        onBuscar={buscarECatalogo}
+                      />
+                    </div>
+                  )}
                   <button
                     onClick={() => setMenuFiltros(true)}
                     className={`flex items-center justify-center gap-2 h-10 px-4 rounded-full font-bold uppercase tracking-widest text-xs shadow-sm transition-colors shrink-0 ${qtdFiltrosAtivos > 0 ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-ecom-card text-primary hover:bg-primary/10'}`}
@@ -2084,17 +1904,19 @@ const salvarCarrinhoRef = useRef<number | null>(null);
               <button onClick={() => setMenuLateral(false)} className="p-2 rounded-full hover:bg-white/10 transition-colors"><X size={22} /></button>
             </div>
             <div className="flex-1 overflow-y-auto p-5">
-              <div className="mb-5">
-                <SearchAutocomplete
-                  placeholder="Buscar produtos..."
-                  valor={filtro}
-                  onChange={setFiltro}
-                  sugestoes={sugestoes}
-                  aoSelecionar={s => setFiltro(s.rotulo)}
-                  classNameInput="w-full h-11 pl-10 pr-4 bg-ecom-card border border-primary rounded-full focus:outline-none text-sm transition-all"
-                  onBuscar={() => { setMenuLateral(false); buscarECatalogo(); }}
-                />
-              </div>
+              {cabecalhoMostrarBusca && (
+                <div className="mb-5">
+                  <SearchAutocomplete
+                    placeholder="Buscar produtos..."
+                    valor={filtro}
+                    onChange={setFiltro}
+                    sugestoes={sugestoes}
+                    aoSelecionar={s => setFiltro(s.rotulo)}
+                    classNameInput="w-full h-11 pl-10 pr-4 bg-ecom-card border border-primary rounded-full focus:outline-none text-sm transition-all"
+                    onBuscar={() => { setMenuLateral(false); buscarECatalogo(); }}
+                  />
+                </div>
+              )}
               <PainelFiltros
                 todasDepartamentos={todasDepartamentos}
                 marcas={marcas}
@@ -2104,30 +1926,42 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                 aoSelecionarMarca={id => { setMarcaFiltradaId(id); setMenuLateral(false); }}
               />
               <div className="mt-6 space-y-2">
-                <button
-                  onClick={() => { setMenuLateral(false); setContaAberta(true); }}
-                  className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl border border-ecom-border bg-ecom-card hover:border-primary transition-colors text-ecom-text font-bold text-sm"
-                >
-                  <User size={18} /> Minha Conta
-                </button>
-                <button
-                  onClick={() => { setMenuLateral(false); abrirCarrinho(); }}
-                  className="relative w-full flex items-center gap-3 px-4 py-3 rounded-2xl border border-ecom-border bg-ecom-card hover:border-primary transition-colors text-ecom-text font-bold text-sm"
-                >
-                  <ShoppingCart size={18} /> Meu Carrinho
-                  {totalItensCarrinho > 0 && (
-                    <span className="ml-auto h-5 min-w-5 px-1 bg-primary text-primary-foreground text-[10px] font-bold rounded-full flex items-center justify-center">
-                      {totalItensCarrinho}
-                    </span>
-                  )}
-                </button>
+                {cabecalhoMostrarConta && (
+                  <button
+                    onClick={() => { setMenuLateral(false); setContaAberta(true); }}
+                    className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl border border-ecom-border bg-ecom-card hover:border-primary transition-colors text-ecom-text font-bold text-sm"
+                  >
+                    <User size={18} /> Minha Conta
+                  </button>
+                )}
+                {cabecalhoMostrarCarrinho && (
+                  <button
+                    onClick={() => { setMenuLateral(false); abrirCarrinho(); }}
+                    className="relative w-full flex items-center gap-3 px-4 py-3 rounded-2xl border border-ecom-border bg-ecom-card hover:border-primary transition-colors text-ecom-text font-bold text-sm"
+                  >
+                    <ShoppingCart size={18} /> Meu Carrinho
+                    {totalItensCarrinho > 0 && (
+                      <span className="ml-auto h-5 min-w-5 px-1 bg-primary text-primary-foreground text-[10px] font-bold rounded-full flex items-center justify-center">
+                        {totalItensCarrinho}
+                      </span>
+                    )}
+                  </button>
+                )}
               </div>
             </div>
           </div>
         </div>
       )}
+      </>)}
 
       {vista === 'produto' && produtoDetalhe ? (
+        novaVitrine && temaLoja ? (
+          <LojaProvider loja={lojaApi}>
+            <MolduraTema tema={temaLoja}>
+              <temaLoja.ProdutoPagina />
+            </MolduraTema>
+          </LojaProvider>
+        ) : (
         <div className={`min-h-screen pb-10 ${headerOffsetClasse}`}>
           <div className="max-w-7xl mx-auto px-4">
             <button
@@ -2354,14 +2188,33 @@ const salvarCarrinhoRef = useRef<number | null>(null);
             </div>
           </div>
         </div>
+        )
+      ) : checkoutDoTema && temaLoja ? (
+        <LojaProvider loja={lojaApi}>
+          <MolduraTema tema={temaLoja}>
+            {temaLoja.CheckoutPagina ? <temaLoja.CheckoutPagina /> : null}
+          </MolduraTema>
+        </LojaProvider>
+      ) : carrinhoDoTema && temaLoja ? (
+        <LojaProvider loja={lojaApi}>
+          <MolduraTema tema={temaLoja}>
+            {temaLoja.CarrinhoPagina ? <temaLoja.CarrinhoPagina /> : null}
+          </MolduraTema>
+        </LojaProvider>
       ) : vista === 'carrinho' ? (
         <div className={`min-h-screen flex flex-col lg:h-screen lg:overflow-hidden ${headerOffsetClasse}`}>
           <div className="max-w-6xl mx-auto w-full px-4 flex items-center gap-3 shrink-0">
             <button
-              onClick={() => { setVista('catalogo'); setPedidoCriado(false); }}
+              onClick={() => {
+                setPedidoCriado(false);
+                // Com o tema novo, "Voltar" devolve o cliente à sacola do tema,
+                // sem perder o que ele já preencheu no checkout.
+                if (temaLoja && !pedidoCriado) setCheckoutIniciado(false);
+                else setVista('catalogo');
+              }}
               className={`flex items-center gap-2 px-4 py-2.5 text-sm font-bold transition-colors bg-primary hover:bg-primary/90 text-primary-foreground text-xs ${ds.botaoClasse}`}
             >
-              <ArrowLeft size={16} /> Voltar
+              <ArrowLeft size={16} /> {temaLoja && !pedidoCriado ? 'Voltar à sacola' : 'Voltar'}
             </button>
             <h1 className="font-heading text-2xl text-ecom-text">Seu Pedido</h1>
           </div>
@@ -2941,8 +2794,8 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                   <button
                     type="button"
                     onClick={finalizarPedido}
-                    disabled={!solicitante.nome.trim() || !solicitante.cpfCnpj.replace(/\D/g, '') || (tipoEntrega === 'Entrega' && !solicitante.logradouro.trim()) || enviando || freteBloqueado || (pagamento === 'Dinheiro' && precisaTroco && !!cotacao?.trocoErro)}
-                    className={`w-full py-4 font-bold text-lg transition-colors shadow-md ${ds.botaoClasse} ${solicitante.nome.trim() && solicitante.cpfCnpj.replace(/\D/g, '') && (tipoEntrega === 'Retirada' || solicitante.logradouro.trim()) && !enviando && !freteBloqueado && !(pagamento === 'Dinheiro' && precisaTroco && !!cotacao?.trocoErro) ? primaryBg : 'bg-ecom-fill text-ecom-muted cursor-not-allowed'}`}
+                    disabled={!podeFinalizar}
+                    className={`w-full py-4 font-bold text-lg transition-colors shadow-md ${ds.botaoClasse} ${podeFinalizar ? primaryBg : 'bg-ecom-fill text-ecom-muted cursor-not-allowed'}`}
                   >
                     {enviando ? 'Enviando...' : freteBloqueado ? 'Informe um CEP com entrega disponível' : 'Confirmar Pedido'}
                   </button>
@@ -2953,7 +2806,15 @@ const salvarCarrinhoRef = useRef<number | null>(null);
           </div>
         </div>
       ) : (
-        <div className={isWild ? 'pt-[89px]' : ''}>
+        // Com layout publicado, os blocos viram itens flexíveis: a ordem vem
+        // da configuração do editor sem mover o JSX de lugar.
+        <div className={`${isWild ? 'pt-[89px]' : ''} ${secoesHome ? 'sf-custom flex flex-col' : ''}`}>
+        {novaVitrine ? (
+          <LojaProvider loja={lojaApi}>
+            <HomeDoTema tema={temaLoja!} />
+          </LojaProvider>
+        ) : (
+          <>
           {isWild && (
             <div className="hidden lg:block sticky top-[89px] z-30 bg-white border-b border-ecom-border">
               <div className="max-w-7xl mx-auto px-4">
@@ -2993,8 +2854,8 @@ const salvarCarrinhoRef = useRef<number | null>(null);
             </div>
           )}
       {/* ── Hero ── */}
-      {isWild ? (
-        <div className="relative overflow-hidden bg-ecom-deep min-h-[calc(100vh-135px)] lg:min-h-[calc(100vh-110px)] flex items-end">
+      {mostrarSecao('hero') && (isWild ? (
+        <div className={`relative overflow-hidden bg-ecom-deep ${heroAlturaClasse} flex items-end`} style={estiloSecao('hero')}>
           <video autoPlay muted loop playsInline className="absolute inset-0 w-full h-full object-cover">
             <source src="/focus-eshop-vid.mp4" type="video/mp4" />
           </video>
@@ -3003,7 +2864,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
 
           <div className="relative z-10 w-full">
             <div className="max-w-7xl mx-auto px-4 py-8 md:py-12 grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-10 lg:gap-14 items-end">
-              <div className="text-left text-white">
+              <div className={`text-white ${heroAlinhamento === 'center' ? 'text-center' : 'text-left'}`}>
                 <img
                   src={midiaUrl(config.logoUrl || CONFIG_PADRAO.logoUrl)}
                   alt={config.nomeEmpresa}
@@ -3013,15 +2874,15 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                   <p className="text-ecom-tint text-sm font-bold uppercase tracking-[0.25em] drop-shadow">{config.nomeEmpresa}</p>
                 )}
                 <h1 className="font-heading text-4xl sm:text-5xl md:text-6xl font-black uppercase tracking-tight mt-2 drop-shadow-lg">
-                  {config.tituloHero || config.nomeEmpresa}
+                  {heroTitulo || config.nomeEmpresa}
                 </h1>
                 <p className="text-white/85 mt-4 font-medium drop-shadow text-sm md:text-base max-w-xl">
-                  {config.subtextoHero || config.slogan}
+                  {heroSubtitulo || config.slogan}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 mt-6">
                   <button onClick={scrollParaCatalogo} className="px-8 py-3.5 bg-ecom-strong hover:bg-ecom-strong-escura text-white font-bold text-xs uppercase tracking-wider rounded-full shadow-[0_8px_24px] shadow-ecom-strong/45 active:scale-95 transition-all">
-                    Ver Produtos
+                    {heroCta}
                   </button>
                   <a href="https://wa.me/5581988593757" target="_blank" rel="noopener noreferrer" className="px-8 py-3.5 border border-white/30 text-white font-bold text-xs uppercase tracking-wider rounded-full hover:bg-white/10 transition-colors">
                     WhatsApp
@@ -3036,36 +2897,46 @@ const salvarCarrinhoRef = useRef<number | null>(null);
               </div>
 
               <div className="hidden lg:block pb-4">
-                {config.heroImagemTipo === 'produto' && produtosDestaque[0] && (
-                  <div className="max-w-[330px] ml-auto -rotate-1">
-                    <CardCarrossel
-                      produto={produtosDestaque[0]}
-                      qtd={qtdNoCarrinho(produtosDestaque[0].id)}
-                      onQtd={q => setQtdCarrinho(produtosDestaque[0].id, q)}
-                      onAbrir={() => abrirDetalhe(produtosDestaque[0])}
-                      promo={promoPorProduto[produtosDestaque[0].id]}
-                    />
-                  </div>
-                )}
-                {config.heroImagemTipo === 'mascote' && config.mascoteUrl && (
+                {heroImagemModo === 'custom' && heroImagemUrl ? (
                   <div className="max-w-[330px] ml-auto -rotate-1">
                     <div className="aspect-[4/5] rounded-3xl overflow-hidden border-4 border-white/20 shadow-[0_20px_50px_rgba(0,0,0,0.35)] bg-ecom-card">
-                      <img src={midiaUrl(config.mascoteUrl)} alt="Mascote" className="w-full h-full object-cover" />
+                      <img src={midiaUrl(heroImagemUrl)} alt={heroTitulo || config.nomeEmpresa} className="w-full h-full object-cover" />
                     </div>
                   </div>
+                ) : (
+                  <>
+                    {config.heroImagemTipo === 'produto' && produtosDestaque[0] && (
+                      <div className="max-w-[330px] ml-auto -rotate-1">
+                        <CardCarrossel
+                          produto={produtosDestaque[0]}
+                          qtd={qtdNoCarrinho(produtosDestaque[0].id)}
+                          onQtd={q => setQtdCarrinho(produtosDestaque[0].id, q)}
+                          onAbrir={() => abrirDetalhe(produtosDestaque[0])}
+                          promo={promoPorProduto[produtosDestaque[0].id]}
+                        />
+                      </div>
+                    )}
+                    {config.heroImagemTipo === 'mascote' && config.mascoteUrl && (
+                      <div className="max-w-[330px] ml-auto -rotate-1">
+                        <div className="aspect-[4/5] rounded-3xl overflow-hidden border-4 border-white/20 shadow-[0_20px_50px_rgba(0,0,0,0.35)] bg-ecom-card">
+                          <img src={midiaUrl(config.mascoteUrl)} alt="Mascote" className="w-full h-full object-cover" />
+                        </div>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             </div>
           </div>
         </div>
       ) : (
-      <div className="relative overflow-hidden shadow-sm h-screen rounded-none bg-ecom-card">
+      <div className="relative overflow-hidden shadow-sm h-screen rounded-none bg-ecom-card" style={estiloSecao('hero')}>
         <video autoPlay muted loop playsInline className="absolute inset-0 w-full h-full object-cover">
           <source src="/focus-eshop-vid.mp4" type="video/mp4" />
         </video>
-        <div className={`absolute inset-0 ${ds.heroOverlay}`} />
+        <div className={`absolute inset-0 ${heroOverlayClasse}`} />
 
-        <div className="relative z-10 px-4 h-full flex flex-col items-start text-left justify-end pb-16 md:pb-24 md:pl-16 lg:pl-24">
+        <div className={`relative z-10 px-4 h-full flex flex-col ${heroAlinhamento === 'center' ? 'items-center text-center' : 'items-start text-left'} justify-end pb-16 md:pb-24 md:pl-16 lg:pl-24`}>
           <img
             src={midiaUrl(config.logoUrl || CONFIG_PADRAO.logoUrl)}
             alt={config.nomeEmpresa}
@@ -3077,10 +2948,10 @@ const salvarCarrinhoRef = useRef<number | null>(null);
             </h1>
           )}
           <p className={`font-heading text-2xl md:text-3xl font-bold tracking-wide text-white drop-shadow-md mt-10 ${ds.tituloTransform}`}>
-            {config.tituloHero}
+            {heroTitulo}
           </p>
           <p className="text-white/90 mt-6 font-medium drop-shadow text-sm md:text-base max-w-xl">
-            {config.subtextoHero}
+            {heroSubtitulo}
           </p>
 
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 mt-8 text-sm text-white/90 font-medium justify-start">
@@ -3095,58 +2966,57 @@ const salvarCarrinhoRef = useRef<number | null>(null);
           </div>
 
           <button onClick={scrollParaCatalogo} className={`mt-8 px-8 py-3 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs ${ds.botaoClasse} shadow-[0_5px_0_rgba(0,0,0,0.35)] active:translate-y-[3px] active:shadow-none transition-all`}>
-            Ver Produtos
+            {heroCta}
           </button>
         </div>
       </div>
-      )}
+      ))}
 
-      <div ref={tickerRef} className={ds.tickerClasse}>
+      {mostrarSecao('ticker') && (
+        <div ref={tickerRef} className={ds.tickerClasse} style={estiloSecao('ticker')}>
           <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-center gap-x-8 gap-y-1 text-[11px] font-bold uppercase tracking-[0.2em]">
             <span>{config.nomeEmpresa}</span>
+            {tickerTexto && (
+              <>
+                <span className="text-ecom-secondary">●</span>
+                <span>{tickerTexto}</span>
+              </>
+            )}
             <span className="text-ecom-secondary">●</span>
             <span>Varejo & Atacado</span>
-            <span className="text-ecom-secondary">●</span>
-            <span>{config.endereco}</span>
-            <span className="text-ecom-secondary">●</span>
-            <span>(81) 98859-3757</span>
+            {tickerEndereco && config.endereco && (
+              <>
+                <span className="text-ecom-secondary">●</span>
+                <span>{config.endereco}</span>
+              </>
+            )}
+            {tickerTelefone && (
+              <>
+                <span className="text-ecom-secondary">●</span>
+                <span>(81) 98859-3757</span>
+              </>
+            )}
           </div>
         </div>
+      )}
 
       {bannersCarrossel.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 pt-6 pb-2">
+        <section className="max-w-7xl mx-auto px-4 pt-6 pb-2" style={secoesHome ? { order: ordemBannersCarrossel } : undefined}>
           <BannerCarrossel banners={bannersCarrossel} onAbrir={aoClicarBanner} />
         </section>
       )}
 
       {isWild && (
         <>
-          <section className="bg-white border-b border-ecom-border">
-            <div className="max-w-7xl mx-auto px-4 py-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              {[
-                { icon: Leaf, titulo: 'Produtos naturais', texto: 'Cereais, grãos e especiarias selecionados' },
-                { icon: BadgePercent, titulo: 'Varejo & atacado', texto: 'Preços especiais por quantidade' },
-                { icon: Truck, titulo: 'Entrega local', texto: 'Para Paulista e região' },
-                { icon: MessageCircle, titulo: 'Atendimento humano', texto: 'Fale com a gente pelo WhatsApp' },
-              ].map(({ icon: Icon, titulo, texto }) => (
-                <div key={titulo} className="flex items-start gap-3">
-                  <div className="h-11 w-11 shrink-0 rounded-full bg-ecom-strong/10 text-ecom-strong flex items-center justify-center">
-                    <Icon size={20} />
-                  </div>
-                  <div>
-                    <p className="font-bold text-ecom-text text-sm">{titulo}</p>
-                    <p className="text-[11px] text-ecom-muted mt-0.5 leading-relaxed">{texto}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
+          {mostrarSecao('benefits') && (
+            <BeneficiosSecao titulo={beneficiosTitulo} itens={beneficiosItensExibidos} style={estiloSecao('benefits')} />
+          )}
 
-          {produtosPromo.length > 0 && (
-            <section id="wild-ofertas" className="max-w-7xl mx-auto px-4 pt-10 pb-4 scroll-mt-40">
+          {produtosPromo.length > 0 && mostrarSecao('promo_banner') && (
+            <section id="wild-ofertas" className="max-w-7xl mx-auto px-4 pt-10 pb-4 scroll-mt-40" style={estiloSecao('promo_banner')}>
               <div className="rounded-3xl overflow-hidden border border-ecom-warn/30 bg-ecom-warn/5">
                 <div className="flex items-center justify-between px-5 sm:px-8 py-4 bg-ecom-warn text-ecom-warn-foreground">
-                  <h2 className="font-heading text-xl sm:text-2xl font-black uppercase tracking-tight">Ofertas em promoção</h2>
+                  <h2 className="font-heading text-xl sm:text-2xl font-black uppercase tracking-tight">{promoTitulo}</h2>
                   <span className="hidden sm:flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest"><BadgePercent size={15} /> Preços por tempo limitado</span>
                 </div>
                 <div className="p-4 sm:p-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
@@ -3158,13 +3028,14 @@ const salvarCarrinhoRef = useRef<number | null>(null);
             </section>
           )}
 
-          <section className="max-w-7xl mx-auto px-4 pt-10 pb-4">
-            <div className="mb-5">
-              <h2 className="font-heading text-2xl sm:text-3xl font-black uppercase tracking-tight text-ecom-text">Nossos departamentos</h2>
-              <p className="text-sm text-ecom-muted mt-1">Encontre o que você procura por afinidade</p>
-            </div>
-            <div className="flex gap-4 overflow-x-auto scrollbar-hide pb-4 -mx-4 px-4">
-              {todasDepartamentos.filter(d => d.id !== 0).map(d => {
+          {mostrarSecao('categories') && (
+            <section className="max-w-7xl mx-auto px-4 pt-10 pb-4" style={estiloSecao('categories')}>
+              <div className="mb-5">
+                <h2 className="font-heading text-2xl sm:text-3xl font-black uppercase tracking-tight text-ecom-text">{categoriasTitulo}</h2>
+                {categoriasSubtitulo && <p className="text-sm text-ecom-muted mt-1">{categoriasSubtitulo}</p>}
+              </div>
+              <div className="flex gap-4 overflow-x-auto scrollbar-hide pb-4 -mx-4 px-4">
+                {todasDepartamentos.filter(d => d.id !== 0).slice(0, Number(categoriasLimite) > 0 ? Number(categoriasLimite) : 12).map(d => {
                 const total = categorias
                   .filter(c => c.categoria.departamentoId === d.id)
                   .reduce((a, c) => a + c.grupos.reduce((acc, g) => acc + g.produtos.length, 0), 0);
@@ -3186,19 +3057,51 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                   </button>
                 );
               })}
-            </div>
-          </section>
+              </div>
+            </section>
+          )}
         </>
       )}
 
+      {!isWild && secoesHome && mostrarSecao('benefits') && (
+        <BeneficiosSecao titulo={beneficiosTitulo} itens={beneficiosItensExibidos} style={estiloSecao('benefits')} />
+      )}
+
+      {secoesHome && mostrarSecao('brands') && marcas.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 pt-10 pb-4" style={estiloSecao('brands')}>
+          <div className="mb-5">
+            <h2 className="font-heading text-2xl sm:text-3xl font-black uppercase tracking-tight text-ecom-text">
+              {valorSecao('brands', 'title', 'Marcas')}
+            </h2>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            {marcas.slice(0, 10).map(m => (
+              <button
+                key={m.id}
+                onClick={() => { setFiltro(''); aplicarFiltroMarca(m.id); }}
+                className={`flex h-24 items-center justify-center rounded-2xl border bg-ecom-card p-4 transition-all hover:-translate-y-0.5 ${marcaFiltradaId === m.id ? 'border-ecom-strong' : 'border-ecom-border hover:border-ecom-strong'}`}
+              >
+                {marcaImagemUrl(m) ? (
+                  <img src={marcaImagemUrl(m)} alt={m.nome} loading="lazy" className="max-h-12 w-auto object-contain" />
+                ) : (
+                  <span className="font-heading text-lg font-bold text-ecom-text">{m.nome}</span>
+                )}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* ── Conteúdo ── */}
-      <div className={`max-w-7xl mx-auto px-4 py-12 ${isWild ? 'pb-40' : 'pb-32'}`}>
+      {/* Com layout publicado o wrapper vira `contents`: cada bloco traz a sua
+          própria largura e entra na ordem flex da página. */}
+      <div className={secoesHome ? 'contents' : `max-w-7xl mx-auto px-4 py-12 ${isWild ? 'pb-40' : 'pb-32'}`}>
         
-        {!isWild && produtosPromo.length > 0 && (
-          <section id="promocoes" className="scroll-mt-32 mb-10">
+        {!isWild && produtosPromo.length > 0 && mostrarSecao('promo_banner') && (
+          <section id="promocoes" className={`scroll-mt-32 mb-10 ${classeConteudo('promo_banner')}`} style={estiloSecao('promo_banner')}>
             <div className="rounded-3xl overflow-hidden border border-red-200 bg-red-50/60">
               <div className="flex items-center justify-between px-5 sm:px-8 py-4 bg-red-600 text-white">
-                <h2 className="font-heading text-xl sm:text-2xl font-black uppercase tracking-tight">Promoções</h2>
+                <h2 className="font-heading text-xl sm:text-2xl font-black uppercase tracking-tight">{promoTitulo}</h2>
                 <span className="hidden sm:flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest"><BadgePercent size={15} /> Preços por tempo limitado</span>
               </div>
               <div className="p-4 sm:p-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
@@ -3211,7 +3114,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
         )}
 
         {bannersSecao.length > 0 && (
-          <section className="mb-10 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <section className={`mb-10 grid grid-cols-1 sm:grid-cols-2 gap-4 ${classeConteudo('promo_banner', false)}`} style={secoesHome ? { order: ordemSecao('promo_banner') + 0.25 } : undefined}>
             {bannersSecao.map(b => (
               <button
                 key={b.id}
@@ -3241,41 +3144,63 @@ const salvarCarrinhoRef = useRef<number | null>(null);
           </section>
         )}
 
-        {categoriaFiltrada === null && produtosDestaque.length > 0 && (
-          <section className="mb-10">
+        {categoriaFiltrada === null && destaquesExibidos.length > 0 && mostrarSecao('featured_products') && (
+          <section className={`mb-10 ${classeConteudo('featured_products')}`} style={estiloSecao('featured_products')}>
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-3">
         <div className="h-8 w-2 bg-primary rounded-full" />
-                <h2 className={`font-heading text-2xl sm:text-3xl font-bold text-ecom-text ${ds.tituloTransform}`}>Destaques</h2>
+                <h2 className={`font-heading text-2xl sm:text-3xl font-bold text-ecom-text ${ds.tituloTransform}`}>{destaquesTitulo}</h2>
               </div>
-              <div className="hidden sm:flex items-center gap-2">
-                <button onClick={() => rolarCarrossel(-1)} className="h-10 w-10 flex items-center justify-center bg-ecom-card border border-primary rounded-full hover:bg-primary hover:text-primary-foreground transition-colors">
-                  <ChevronLeft size={20} />
-                </button>
-                <button onClick={() => rolarCarrossel(1)} className="h-10 w-10 flex items-center justify-center bg-ecom-card border border-primary rounded-full hover:bg-primary hover:text-primary-foreground transition-colors">
-                  <ChevronRight size={20} />
-                </button>
-              </div>
+              {destaquesLayout !== 'grid' && (
+                <div className="hidden sm:flex items-center gap-2">
+                  <button onClick={() => rolarCarrossel(-1)} className="h-10 w-10 flex items-center justify-center bg-ecom-card border border-primary rounded-full hover:bg-primary hover:text-primary-foreground transition-colors">
+                    <ChevronLeft size={20} />
+                  </button>
+                  <button onClick={() => rolarCarrossel(1)} className="h-10 w-10 flex items-center justify-center bg-ecom-card border border-primary rounded-full hover:bg-primary hover:text-primary-foreground transition-colors">
+                    <ChevronRight size={20} />
+                  </button>
+                </div>
+              )}
             </div>
-            <div
-              ref={carrosselRef}
-              className="flex gap-4 overflow-x-auto scrollbar-hide snap-x snap-mandatory -mx-1 px-1 pb-12"
-            >
-              {produtosDestaque.map(p => (
-                <div key={p.id} className="w-72 sm:w-80 shrink-0 snap-start">
-                  <CardCarrossel
+            {destaquesLayout === 'grid' ? (
+              <div className={secoesHome && DESTAQUE_COLUNAS[destaquesColunas] ? DESTAQUE_COLUNAS[destaquesColunas] : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4'}>
+                {destaquesExibidos.map(p => (
+                  <CardEcommerce
+                    key={p.id}
                     produto={p}
                     qtd={qtdNoCarrinho(p.id)}
                     onQtd={q => setQtdCarrinho(p.id, q)}
                     onAbrir={() => abrirDetalhe(p)}
                     promo={promoPorProduto[p.id]}
+                    showPrice={destaquesMostrarPreco}
+                    showPromoBadge={destaquesMostrarPromo}
                   />
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <div
+                ref={carrosselRef}
+                className="flex gap-4 overflow-x-auto scrollbar-hide snap-x snap-mandatory -mx-1 px-1 pb-12"
+              >
+                {destaquesExibidos.map(p => (
+                  <div key={p.id} className="w-72 sm:w-80 shrink-0 snap-start">
+                    <CardCarrossel
+                      produto={p}
+                      qtd={qtdNoCarrinho(p.id)}
+                      onQtd={q => setQtdCarrinho(p.id, q)}
+                      onAbrir={() => abrirDetalhe(p)}
+                      promo={promoPorProduto[p.id]}
+                      showPrice={destaquesMostrarPreco}
+                      showPromoBadge={destaquesMostrarPromo}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
         )}
 
+        <div className={secoesHome ? `max-w-7xl mx-auto px-4 ${isWild ? 'pb-40' : 'pb-32'}` : ''} style={estiloSecao('product_grid')}>
         {carregando ? (
           <div className="flex items-center justify-center py-20 text-neutral-400 text-sm italic">Carregando catálogo...</div>
         ) : categoriasFiltradas.length === 0 ? (
@@ -3312,6 +3237,8 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                               onQtd={q => setQtdCarrinho(p.id, q)}
                               onAbrir={() => abrirDetalhe(p)}
                               promo={promoPorProduto[p.id]}
+                              showPrice={gradeMostrarPreco}
+                              showPromoBadge={gradeMostrarPromo}
                             />
                           ))}
                         </div>
@@ -3340,12 +3267,11 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                       {[...grupos]
                         .sort((a, b) => (a.marca ? 0 : 1) - (b.marca ? 0 : 1))
                         .map((grupo, gi) => {
-                          const isWild = config.designEcommerce === 'wild';
-                          const isPop = config.designEcommerce === 'pop';
-                          
                           let gridClasses = "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4 mt-5";
-                          if (isWild) gridClasses = "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-5 mt-6";
-                          if (isPop) gridClasses = "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-6 mt-6";
+                          if (tema.cardVariant === 'wild') gridClasses = "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-5 mt-6";
+                          if (tema.cardVariant === 'luxury') gridClasses = "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-6 mt-6";
+                          if (tema.cardVariant === 'pop') gridClasses = "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-6 mt-6";
+                          if (secoesHome && GRADE_COLUNAS[gradeColunas]) gridClasses = GRADE_COLUNAS[gradeColunas];
 
                           return (
                           <div key={gi}>
@@ -3365,6 +3291,8 @@ const salvarCarrinhoRef = useRef<number | null>(null);
                                   onQtd={q => setQtdCarrinho(p.id, q)}
                                   onAbrir={() => abrirDetalhe(p)}
                                   promo={promoPorProduto[p.id]}
+                                  showPrice={gradeMostrarPreco}
+                                  showPromoBadge={gradeMostrarPromo}
                                 />
                               ))}
                             </div>
@@ -3378,6 +3306,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
             )}
           </div>
         )}
+        </div>
       </div>
 
       {/* Mini barra de finalizar pedido — apenas na visualização de catálogo */}
@@ -3409,13 +3338,16 @@ const salvarCarrinhoRef = useRef<number | null>(null);
         </div>
       )}
 
-      {isWild && vista === 'catalogo' && (
-        <footer className="bg-ecom-deep text-white/80">
+      {isWild && vista === 'catalogo' && mostrarSecao('footer') && (
+        <footer className="bg-ecom-deep text-white/80" style={estiloSecao('footer')}>
           <div className="max-w-7xl mx-auto px-4 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
             <div className="lg:col-span-2">
               <img src={midiaUrl(config.logoUrl || CONFIG_PADRAO.logoUrl)} alt={config.nomeEmpresa} className="h-12 w-auto object-contain brightness-0 invert" />
               <p className="mt-4 text-sm text-white/60 max-w-sm leading-relaxed">{config.slogan || config.subtextoHero}</p>
-              {config.endereco && (
+              {rodapeTexto && (
+                <p className="mt-3 text-sm text-white/60 max-w-sm leading-relaxed">{rodapeTexto}</p>
+              )}
+              {rodapeEndereco && config.endereco && (
                 <p className="mt-4 text-sm text-white/70 flex items-center gap-2"><MapPin size={14} className="text-ecom-tint shrink-0" /> {config.endereco}</p>
               )}
             </div>
@@ -3432,8 +3364,8 @@ const salvarCarrinhoRef = useRef<number | null>(null);
             <div>
               <h3 className="text-white font-bold text-sm uppercase tracking-widest mb-4">Atendimento</h3>
               <ul className="space-y-2.5 text-sm">
-                <li><a href="https://wa.me/5581988593757" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:text-white transition-colors"><MessageCircle size={14} className="text-ecom-tint shrink-0" /> WhatsApp</a></li>
-                <li className="flex items-center gap-2"><Phone size={14} className="text-ecom-tint shrink-0" /> (81) 98859-3757</li>
+                {rodapeWhatsapp && <li><a href="https://wa.me/5581988593757" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:text-white transition-colors"><MessageCircle size={14} className="text-ecom-tint shrink-0" /> WhatsApp</a></li>}
+                {rodapeTelefone && <li className="flex items-center gap-2"><Phone size={14} className="text-ecom-tint shrink-0" /> (81) 98859-3757</li>}
                 <li><button onClick={abrirCarrinho} className="flex items-center gap-2 hover:text-white transition-colors"><ShoppingCart size={14} className="text-ecom-tint shrink-0" /> Meu pedido</button></li>
               </ul>
             </div>
@@ -3486,6 +3418,8 @@ const salvarCarrinhoRef = useRef<number | null>(null);
         </nav>
       )}
 
+          </>
+        )}
         </div>
       )}
 
@@ -3648,7 +3582,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
         </div>
       )}
       {/* ── Drawer lateral: Carrinho ── */}
-      {carrinhoDrawer && (
+      {carrinhoDrawer && !novaVitrine && (
         <div className="fixed inset-0 z-50">
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setCarrinhoDrawer(false)} />
           <div className="absolute right-0 top-0 h-full w-full max-w-md bg-ecom-surface shadow-2xl flex flex-col">
@@ -3729,6 +3663,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
       onClose={() => setModoCheckout(null)}
       onRapido={() => {
         setModoCheckout(null);
+        setCheckoutIniciado(true);
         setVista('carrinho');
       }}
       onConta={() => {
@@ -3737,6 +3672,7 @@ const salvarCarrinhoRef = useRef<number | null>(null);
         // carrinho. Reabrir o modal de acesso/cadastro para quem já está
         // logado obrigava o cliente a digitar o CPF de novo.
         if (acessado && cpfAcessado) {
+          setCheckoutIniciado(true);
           setVista('carrinho');
         } else {
           setContaAberta(true);

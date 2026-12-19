@@ -332,32 +332,88 @@ export const DESIGNS_ECOMMERCE: Record<string, DesignEcommerce> = {
       tituloTransform: '',
     },
   },
-  pop: {
-    nome: 'Pop',
-    descricao: 'Editorial de moda/street (referência SSENSE/Zara Studio): contraste preto-e-branco, cantos retos, tipografia em caps e atitude de drop. Feito para roupas e marcas autorais.',
-    bg: '#F6F6F3',
+  luxury: {
+    nome: 'Luxury',
+    descricao: 'Editorial e sofisticado (referência Focus Têxtil): off-white quente, preto profundo, cantos suaves, caixa alta serifada e muito respiro. Feito para marcas que vendem experiência.',
+    bg: '#FAF8F5',
     card: '#FFFFFF',
-    surface: '#EFEFED',
-    fill: '#E3E3DF',
-    text: '#0A0A0A',
-    muted: '#5C5C58',
-    border: 'rgba(10, 10, 10, 0.18)',
-    strong: '#0A0A0A',
+    surface: '#F3EFE9',
+    fill: '#EAE4DA',
+    text: '#141210',
+    muted: '#7A7468',
+    border: 'rgba(20, 18, 16, 0.14)',
+    strong: '#141210',
     estilos: {
-      navRgb: '246,246,243',
+      navRgb: '250,248,245',
       navAlphaMax: 0.98,
       navAlphaMin: 0.92,
-      navTexto: '#0A0A0A',
-      navBtnConta: 'bg-transparent border border-black/25 text-[#0A0A0A] hover:bg-black hover:text-white',
-      navBtnCarrinho: 'bg-[#0A0A0A] text-white hover:bg-primary',
-      navBtnMenu: 'bg-transparent border border-black/25 text-[#0A0A0A] hover:bg-black hover:text-white',
-      cardClasse: 'rounded-none border border-ecom-border bg-ecom-card',
-      cardSombra: 'shadow-none hover:shadow-[0_20px_48px_rgba(0,0,0,0.12)] hover:-translate-y-1',
-      botaoClasse: 'rounded-none uppercase tracking-[0.3em] text-[11px] font-bold',
-      stepperClasse: 'rounded-none',
-      heroOverlay: 'bg-gradient-to-t from-black/70 via-black/15 to-transparent',
-      tickerClasse: 'bg-primary text-primary-foreground',
+      navTexto: '#141210',
+      navBtnConta: 'bg-transparent border border-black/20 text-[#141210] hover:bg-[#141210] hover:text-white',
+      navBtnCarrinho: 'bg-[#141210] text-white hover:bg-primary',
+      navBtnMenu: 'bg-transparent border border-black/20 text-[#141210] hover:bg-[#141210] hover:text-white',
+      cardClasse: 'rounded-sm border border-ecom-border bg-ecom-card',
+      cardSombra: 'shadow-none hover:shadow-[0_18px_44px_rgba(20,18,16,0.10)] hover:-translate-y-0.5',
+      botaoClasse: 'rounded-sm uppercase tracking-[0.22em] text-[11px] font-semibold',
+      stepperClasse: 'rounded-sm',
+      heroOverlay: 'bg-gradient-to-t from-black/55 via-black/10 to-transparent',
+      tickerClasse: 'bg-ecom-strong text-white',
+      tituloTransform: '',
+    },
+  },
+  pop: {
+    nome: 'Pop',
+    descricao: 'Energia de marca contemporânea: alto contraste, tipografia expressiva, etiquetas marcantes e composições dinâmicas. Feito para moda, streetwear e marcas independentes.',
+    bg: '#F8F8F6',
+    card: '#FFFFFF',
+    surface: '#F1F1EC',
+    fill: '#E8E8E1',
+    text: '#171717',
+    muted: '#6E6E68',
+    border: 'rgba(23, 23, 23, 0.14)',
+    strong: '#171717',
+    estilos: {
+      navRgb: '248,248,246',
+      navAlphaMax: 0.98,
+      navAlphaMin: 0.9,
+      navTexto: '#171717',
+      navBtnConta: 'bg-transparent border-2 border-[#171717] text-[#171717] hover:bg-[#171717] hover:text-white',
+      navBtnCarrinho: 'bg-[#FF5B35] text-white hover:bg-[#e64a26]',
+      navBtnMenu: 'bg-transparent border-2 border-[#171717] text-[#171717] hover:bg-[#171717] hover:text-white',
+      cardClasse: 'rounded-2xl border-2 border-ecom-text bg-ecom-card',
+      cardSombra: 'shadow-[4px_4px_0_0_var(--color-ecom-text)] hover:shadow-[6px_6px_0_0_var(--color-ecom-text)] hover:-translate-y-0.5',
+      botaoClasse: 'rounded-full uppercase tracking-wide font-black',
+      stepperClasse: 'rounded-full border-2 border-ecom-text',
+      heroOverlay: 'bg-gradient-to-t from-black/70 via-black/20 to-transparent',
+      tickerClasse: 'bg-[#171717] text-white',
       tituloTransform: 'uppercase',
+    },
+  },
+  natural: {
+    nome: 'Natural',
+    descricao: 'Empório natural com alma botânica: creme, verde-oliva e terracota, tipografia serifada contemporânea, fotografias valorizadas e navegação acolhedora. Feito para orgânicos, grãos, chás, suplementos e bem-estar.',
+    bg: '#F6F3E9',
+    card: '#FFFFFF',
+    surface: '#EFEAD9',
+    fill: '#E5DCCB',
+    text: '#33372F',
+    muted: '#5F685C',
+    border: 'rgba(51, 55, 47, 0.13)',
+    strong: '#304735',
+    estilos: {
+      navRgb: '246,243,233',
+      navAlphaMax: 0.99,
+      navAlphaMin: 0.94,
+      navTexto: '#33372F',
+      navBtnConta: 'border border-ecom-strong/25 bg-transparent text-ecom-text hover:border-ecom-strong hover:bg-ecom-strong hover:text-white',
+      navBtnCarrinho: 'bg-ecom-strong text-white hover:bg-[#253a29]',
+      navBtnMenu: 'border border-ecom-strong/25 bg-transparent text-ecom-text hover:bg-ecom-strong hover:text-white',
+      cardClasse: 'rounded-xl border border-ecom-border bg-ecom-card',
+      cardSombra: 'shadow-[0_2px_16px_rgba(48,71,53,0.05)] hover:shadow-[0_18px_36px_rgba(48,71,53,0.13)] hover:-translate-y-1',
+      botaoClasse: 'rounded-full uppercase tracking-[0.14em] text-[11px] font-semibold',
+      stepperClasse: 'rounded-full',
+      heroOverlay: 'bg-gradient-to-t from-[#1d2b20]/75 via-[#304735]/25 to-transparent',
+      tickerClasse: 'bg-ecom-surface text-ecom-text border-y border-ecom-border',
+      tituloTransform: '',
     },
   },
 };
@@ -869,59 +925,45 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
   },
 
   aplicarTema: () => {
+    // O painel interno (gestão) usa a identidade da EMPRESA, cadastrada em
+    // Configurações > Empresa. A vitrine tem identidade própria, publicada em
+    // Personalizar Loja, e aplica as variáveis no próprio container
+    // (ver identityCss), sem contaminar o restante do sistema.
     const config = get().config;
-    const publicado = get().storefrontPublished;
-    const identity = publicado && typeof publicado.identity === 'object' && publicado.identity
-      ? publicado.identity as Record<string, unknown>
-      : null;
 
-    const temaId = typeof publicado?.theme === 'string' ? publicado.theme : config.designEcommerce;
+    const temaId = config.designEcommerce;
     const design = DESIGNS_ECOMMERCE[temaId] ?? DESIGNS_ECOMMERCE.claro;
-    // Wild/Naturais mantém exatamente o visual de sempre: a identidade
-    // publicada não mexe na paleta derivada da loja.
-    const identidadeAtiva = temaId === 'wild' ? null : identity;
-    const corPublicada = (chave: string): string | null => {
-      const valor = identidadeAtiva?.[chave];
-      return typeof valor === 'string' && valor.trim() ? valor.trim() : null;
-    };
-    const textoPublicadoAtivo = (chave: string): string | null => {
-      const valor = identidadeAtiva?.[chave];
-      return typeof valor === 'string' && valor.trim() ? valor.trim() : null;
-    };
 
-    const cor = corPublicada('primaryColor') || config.corPrincipal || CONFIG_PADRAO.corPrincipal;
-    const corBotao = corPublicada('buttonColor') || cor;
-    const foreground = corPublicada('buttonTextColor') || (luminancia(corBotao) > 0.55 ? '#0a0a0a' : '#fafafa');
+    const cor = config.corPrincipal || CONFIG_PADRAO.corPrincipal;
+    const corBotao = cor;
+    const foreground = luminancia(corBotao) > 0.55 ? '#0a0a0a' : '#fafafa';
     const active = shade(corBotao, luminancia(corBotao) > 0.55 ? -0.14 : 0.16);
-    const border = corPublicada('borderColor') || rgba(foreground, 0.14);
-    const muted = corPublicada('mutedTextColor') || rgba(foreground, 0.6);
+    const border = rgba(foreground, 0.14);
+    const muted = rgba(foreground, 0.6);
 
-    const secundaria = corPublicada('secondaryColor') || config.corSecundaria || CONFIG_PADRAO.corSecundaria;
+    const secundaria = config.corSecundaria || CONFIG_PADRAO.corSecundaria;
     const secundariaForeground = luminancia(secundaria) > 0.55 ? '#0a0a0a' : '#ffffff';
 
-    const corFonte = corPublicada('textColor') || config.corFonte || design.text;
-    const fonteId = textoPublicadoAtivo('bodyFont') || config.fonte;
-    const tituloFonteId = textoPublicadoAtivo('headingFont') || config.fonte;
-    const fonte = FONTES_ECOMMERCE[fonteId] ?? FONTES_ECOMMERCE.classica;
-    const fonteTitulo = FONTES_ECOMMERCE[tituloFonteId] ?? fonte;
+    const corFonte = config.corFonte || design.text;
+    const fonte = FONTES_ECOMMERCE[config.fonte] ?? FONTES_ECOMMERCE.classica;
+    const fonteTitulo = fonte;
 
-    let ecomBg = corPublicada('backgroundColor') || design.bg;
+    let ecomBg = design.bg;
     let ecomCard = design.card;
-    let ecomSurface = corPublicada('surfaceColor') || design.surface;
+    let ecomSurface = design.surface;
     let ecomFill = design.fill;
     let ecomText = corFonte;
-    let ecomMuted = corPublicada('mutedTextColor') || design.muted;
-    let ecomBorder = corPublicada('borderColor') || design.border;
+    let ecomMuted = design.muted;
+    let ecomBorder = design.border;
     let ecomStrong = design.strong;
     let ecomStrongEscura = darken(ecomStrong, 0.2);
     let ecomDeep = darken(cor, 0.7);
     let ecomTint = mix(cor, '#ffffff', 0.55);
-    let ecomWarn = corPublicada('accentColor') || secundaria;
+    let ecomWarn = secundaria;
     let ecomWarnForeground = secundariaForeground;
 
     if (temaId === 'wild') {
-      // Wild/Naturais continua com o cálculo de cores de sempre: a identidade
-      // publicada não altera a paleta derivada da loja.
+      // Wild/Naturais mantém o cálculo de cores de sempre, derivado da paleta da loja.
       const w = coresWild(cor, secundaria, config.corFonte);
       ecomBg = w.bg;
       ecomCard = w.card;
@@ -970,45 +1012,20 @@ export const useSistemaStore = create<SistemaStore>((set, get) => ({
     root.style.setProperty('--font-body', fonte.corpo);
     root.style.setProperty('--font-sans', fonte.corpo);
 
-    // Ajustes finos publicados no editor. As variáveis são neutras por padrão;
-    // a vitrine passa a consumi-las nas próximas etapas, sem quebrar lojas antigas.
-    const mapa = (chave: string, opcoes: Record<string, string>, fallback: string) => {
-      const valor = identity?.[chave];
-      return (typeof valor === 'string' && opcoes[valor]) || fallback;
-    };
-    root.style.setProperty('--sf-radius', mapa('radius', {
-      none: '0px', sm: '4px', md: '10px', lg: '18px', full: '999px',
-    }, '10px'));
-    root.style.setProperty('--sf-shadow', mapa('shadow', {
-      none: 'none',
-      soft: '0 2px 14px rgba(0,0,0,0.06)',
-      strong: '0 12px 32px rgba(0,0,0,0.16)',
-    }, '0 2px 14px rgba(0,0,0,0.06)'));
-    root.style.setProperty('--sf-spacing', mapa('spacing', {
-      compact: '1.5rem', normal: '2.5rem', comfortable: '4rem',
-    }, '2.5rem'));
-    root.style.setProperty('--sf-content-width', mapa('contentWidth', {
-      narrow: '1024px', normal: '1280px', wide: '1600px',
-    }, '1280px'));
-    root.style.setProperty('--sf-title-size', mapa('titleSize', {
-      sm: '0.875rem', md: '1.25rem', lg: '1.75rem',
-    }, '1.25rem'));
-    root.style.setProperty('--sf-body-size', mapa('bodySize', {
-      sm: '0.8125rem', md: '0.875rem', lg: '1rem',
-    }, '0.875rem'));
-    root.style.setProperty('--sf-line-height', mapa('lineHeight', {
-      tight: '1.25', normal: '1.5', relaxed: '1.75',
-    }, '1.5'));
-    root.style.setProperty('--sf-title-weight', String(
-      typeof identity?.titleWeight === 'number' ? identity.titleWeight : 700,
-    ));
-    root.style.setProperty('--sf-body-weight', String(
-      typeof identity?.bodyWeight === 'number' ? identity.bodyWeight : 400,
-    ));
-    root.style.setProperty('--sf-product-aspect', mapa('productImageRatio', {
-      '1:1': '1 / 1', '4:5': '4 / 5', '3:4': '3 / 4',
-    }, '1 / 1'));
-    root.style.setProperty('--sf-card-style', textoPublicadoAtivo('cardStyle') || 'bordered');
-    root.style.setProperty('--sf-button-style', textoPublicadoAtivo('buttonStyle') || 'solid');
+    // Ajustes finos da vitrine. O container da loja sobrescreve tudo com a
+    // identidade publicada (identityCss); aqui ficam só os padrões do design,
+    // que também valem para o painel interno.
+    root.style.setProperty('--sf-radius', '10px');
+    root.style.setProperty('--sf-shadow', '0 2px 14px rgba(0,0,0,0.06)');
+    root.style.setProperty('--sf-spacing', '2.5rem');
+    root.style.setProperty('--sf-content-width', '1280px');
+    root.style.setProperty('--sf-title-size', '1.25rem');
+    root.style.setProperty('--sf-body-size', '0.875rem');
+    root.style.setProperty('--sf-line-height', '1.5');
+    root.style.setProperty('--sf-title-weight', '700');
+    root.style.setProperty('--sf-body-weight', '400');
+    root.style.setProperty('--sf-product-aspect', '1 / 1');
+    root.style.setProperty('--sf-card-style', 'bordered');
+    root.style.setProperty('--sf-button-style', 'solid');
   },
 }));

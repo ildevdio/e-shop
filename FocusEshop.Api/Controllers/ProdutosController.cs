@@ -28,6 +28,7 @@ namespace FocusEshop.Api.Controllers
                 .Include(p => p.Categoria)
                 .Include(p => p.SubCategoria)
                 .Include(p => p.Marca)
+                .Include(p => p.Variacoes.OrderBy(v => v.Ordem))
                 .OrderBy(p => p.Nome)
                 .ToListAsync();
 
@@ -43,6 +44,7 @@ namespace FocusEshop.Api.Controllers
                 .Include(p => p.Categoria)
                 .Include(p => p.SubCategoria)
                 .Include(p => p.Marca)
+                .Include(p => p.Variacoes.Where(v => v.Ativo).OrderBy(v => v.Ordem))
                 .Where(p => p.Ativo)
                 .ToListAsync();
 
@@ -92,6 +94,7 @@ namespace FocusEshop.Api.Controllers
                 .Include(p => p.Categoria)
                 .Include(p => p.SubCategoria)
                 .Include(p => p.Marca)
+                .Include(p => p.Variacoes.OrderBy(v => v.Ordem))
                 .FirstOrDefaultAsync(p => p.Id == id);
             if (produto == null) return NotFound();
             return Ok(produto);
@@ -158,11 +161,15 @@ namespace FocusEshop.Api.Controllers
                 Embalagem = dto.Embalagem,
                 UnidadeVenda = dto.UnidadeVenda,
                 DetalhesJson = dto.DetalhesJson,
+                Descricao = dto.Descricao,
+                ImagensJson = dto.ImagensJson,
                 ImagemUrl = dto.ImagemUrl,
                 Ativo = dto.Ativo,
                 Destaque = dto.Destaque,
                 ValorFrete = dto.ValorFrete
             };
+
+            produto.Variacoes = NormalizarVariacoes(dto.Variacoes);
 
             _context.Produtos.Add(produto);
             await _context.SaveChangesAsync();
@@ -191,10 +198,15 @@ namespace FocusEshop.Api.Controllers
             produto.Embalagem = dto.Embalagem;
             produto.UnidadeVenda = dto.UnidadeVenda;
             produto.DetalhesJson = dto.DetalhesJson;
+            produto.Descricao = dto.Descricao;
+            produto.ImagensJson = dto.ImagensJson;
             produto.ImagemUrl = dto.ImagemUrl;
             produto.Ativo = dto.Ativo;
             produto.Destaque = dto.Destaque;
             produto.ValorFrete = dto.ValorFrete;
+
+            if (dto.Variacoes != null)
+                await SincronizarVariacoesAsync(produto.Id, dto.Variacoes);
 
             await _context.SaveChangesAsync();
             return NoContent();
@@ -305,6 +317,71 @@ namespace FocusEshop.Api.Controllers
             _context.Produtos.Remove(produto);
             await _context.SaveChangesAsync();
             return NoContent();
+        }
+
+        /// <summary>
+        /// Converte as variações enviadas no cadastro para entidades novas,
+        /// descartando linhas sem nome e fixando a ordem pela posição na lista.
+        /// </summary>
+        private static List<ProdutoVariacao> NormalizarVariacoes(IEnumerable<ProdutoVariacao>? variacoes)
+        {
+            return (variacoes ?? Enumerable.Empty<ProdutoVariacao>())
+                .Where(v => !string.IsNullOrWhiteSpace(v.Nome))
+                .Select((v, i) => new ProdutoVariacao
+                {
+                    Nome = v.Nome.Trim(),
+                    CodigoERP = v.CodigoERP?.Trim() ?? string.Empty,
+                    PrecoVarejo = v.PrecoVarejo,
+                    PrecoAtacado = v.PrecoAtacado,
+                    Estoque = v.Estoque,
+                    Ordem = i,
+                    Ativo = v.Ativo
+                })
+                .ToList();
+        }
+
+        /// <summary>
+        /// Espelha no banco a lista de variações que veio da tela: atualiza as
+        /// existentes, cria as novas e remove as que sumiram. A lista enviada é
+        /// a fonte da verdade - sem isso, remover uma variação na tela não
+        /// apagaria nada e ela voltaria no próximo carregamento.
+        /// </summary>
+        private async Task SincronizarVariacoesAsync(int produtoId, IEnumerable<ProdutoVariacao> variacoes)
+        {
+            var existentes = await _context.ProdutoVariacoes
+                .Where(v => v.ProdutoId == produtoId)
+                .ToListAsync();
+
+            var mantidas = new HashSet<int>();
+            var posicao = 0;
+
+            foreach (var v in variacoes.Where(v => !string.IsNullOrWhiteSpace(v.Nome)))
+            {
+                ProdutoVariacao alvo;
+                if (v.Id > 0)
+                {
+                    var existente = existentes.FirstOrDefault(e => e.Id == v.Id);
+                    if (existente == null) continue;
+                    alvo = existente;
+                    mantidas.Add(existente.Id);
+                }
+                else
+                {
+                    alvo = new ProdutoVariacao { ProdutoId = produtoId };
+                    _context.ProdutoVariacoes.Add(alvo);
+                }
+
+                alvo.Nome = v.Nome.Trim();
+                alvo.CodigoERP = v.CodigoERP?.Trim() ?? string.Empty;
+                alvo.PrecoVarejo = v.PrecoVarejo;
+                alvo.PrecoAtacado = v.PrecoAtacado;
+                alvo.Estoque = v.Estoque;
+                alvo.Ordem = posicao++;
+                alvo.Ativo = v.Ativo;
+            }
+
+            var removidas = existentes.Where(e => !mantidas.Contains(e.Id)).ToList();
+            _context.ProdutoVariacoes.RemoveRange(removidas);
         }
     }
 }

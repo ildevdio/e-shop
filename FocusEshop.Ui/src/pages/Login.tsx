@@ -8,56 +8,10 @@ import HalftonePattern from '../components/HalftonePattern';
 import { useSistemaStore, CONFIG_PADRAO } from '../store/sistemaStore';
 import { getSlug, tenantHeaders } from '../services/tenantSetup';
 import { logoFocusPorFundo } from '../utils/imageUrl';
+import { calcularCoresDegradeLoja } from '../utils/coresDegrade';
+import type { StorefrontIdentity } from '../storefront/types';
 
 const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:5050') + '/api';
-
-/**
- * Calcula a paleta de 3 cores para o degradê animado de fundo (Grainient)
- * respeitando a identidade visual da loja e garantindo contraste e legibilidade.
- *
- * Conforme a Etapa 17:
- * - Se a cor da loja for preta ou muito escura, o início do efeito utiliza branco
- *   para manter contraste e evitar que a interface fique visualmente perdida.
- * - Para cores vivas (ex.: azul, verde, laranja), o degradê deriva tons harmônicos da identidade.
- */
-function calcularCoresDegradeLoja(corPrincipal?: string, corSecundaria?: string) {
-  const corHex = (corPrincipal || '#0a0a0a').trim();
-  const hexLimpo = corHex.replace('#', '');
-
-  let r = 10, g = 10, b = 10;
-  if (hexLimpo.length === 6) {
-    r = parseInt(hexLimpo.substring(0, 2), 16) || 0;
-    g = parseInt(hexLimpo.substring(2, 4), 16) || 0;
-    b = parseInt(hexLimpo.substring(4, 6), 16) || 0;
-  } else if (hexLimpo.length === 3) {
-    r = parseInt(hexLimpo[0] + hexLimpo[0], 16) || 0;
-    g = parseInt(hexLimpo[1] + hexLimpo[1], 16) || 0;
-    b = parseInt(hexLimpo[2] + hexLimpo[2], 16) || 0;
-  }
-
-  // Luminância perceptual (fórmula WCAG / ITU-R BT.709)
-  const luminancia = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-
-  // Se a cor for preta ou escura demais (luminância < 0.15): usa branco no início para contraste
-  if (luminancia < 0.15) {
-    return {
-      color1: '#ffffff',
-      color2: '#27272a',
-      color3: '#09090b',
-    };
-  }
-
-  // Se for colorida: base escura matizada, tom principal da loja e cor de destaque/secundária
-  const tomEscuro = `#${Math.floor(r * 0.15).toString(16).padStart(2, '0')}${Math.floor(g * 0.15).toString(16).padStart(2, '0')}${Math.floor(b * 0.15).toString(16).padStart(2, '0')}`;
-  const tomPrincipal = corHex.startsWith('#') ? corHex : `#${corHex}`;
-  const tomDestaque = corSecundaria && corSecundaria.startsWith('#') ? corSecundaria : `#${Math.min(255, Math.floor(r * 1.35)).toString(16).padStart(2, '0')}${Math.min(255, Math.floor(g * 1.35)).toString(16).padStart(2, '0')}${Math.min(255, Math.floor(b * 1.35)).toString(16).padStart(2, '0')}`;
-
-  return {
-    color1: tomEscuro,
-    color2: tomPrincipal,
-    color3: tomDestaque,
-  };
-}
 
 export default function Login() {
   const [usuario, setUsuario] = useState('');
@@ -69,12 +23,23 @@ export default function Login() {
   const navigate = useNavigate();
   const setAuth = useAuthStore((state) => state.setAuth);
   const config = useSistemaStore((state) => state.config);
+  const publicado = useSistemaStore((state) => state.storefrontPublished);
 
   const slug = getSlug();
   const ehFocus = slug === 'focus';
+
+  // A cor "escolhida" da loja vive na identidade publicada da vitrine
+  // (Personalizar Loja); a configuração antiga é só o fallback. Sem isso o
+  // degradê continuava com a cor antiga mesmo depois de trocar a primária.
+  const identidade = publicado && typeof publicado.identity === 'object' && publicado.identity
+    ? (publicado.identity as Partial<StorefrontIdentity>)
+    : null;
+  const corPrincipal = identidade?.primaryColor?.trim() || config.corPrincipal;
+  const corSecundaria = identidade?.secondaryColor?.trim() || config.corSecundaria;
+
   const coresDegrade = ehFocus
     ? { color1: '#000000', color2: '#141414', color3: '#5500b2' }
-    : calcularCoresDegradeLoja(config.corPrincipal, config.corSecundaria);
+    : calcularCoresDegradeLoja(corPrincipal, corSecundaria);
 
   useEffect(() => {
     if (slug) useSistemaStore.getState().carregar();

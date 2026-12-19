@@ -1,4 +1,7 @@
-export type StorefrontThemeId = 'claro' | 'wild' | 'pop';
+export type StorefrontThemeId = 'claro' | 'wild' | 'pop' | 'luxury' | 'natural';
+
+/** Variante visual do card de produto usada por cada tema. */
+export type ProductCardVariant = 'classic' | 'wild' | 'pop' | 'luxury' | 'natural';
 
 export type StorefrontSectionType =
   | 'header'
@@ -10,7 +13,6 @@ export type StorefrontSectionType =
   | 'promo_banner'
   | 'benefits'
   | 'brands'
-  | 'testimonials'
   | 'footer';
 
 export type StorefrontPageId = 'home';
@@ -81,7 +83,18 @@ export type SectionField =
   | (SectionFieldBase & { type: 'number'; min?: number; max?: number; step?: number })
   | (SectionFieldBase & { type: 'select'; options: Array<{ value: string; label: string }> })
   | (SectionFieldBase & { type: 'color' })
-  | (SectionFieldBase & { type: 'image' });
+  | (SectionFieldBase & { type: 'image' })
+  | (SectionFieldBase & {
+      type: 'list';
+      /** Rótulo de cada item na lista (ex.: "Diferencial"). */
+      itemLabel?: string;
+      addLabel?: string;
+      maxItems?: number;
+      /** Valores iniciais ao adicionar um item. */
+      defaults: Record<string, unknown>;
+      /** Campos editáveis de cada item - um nível de lista é suficiente. */
+      fields: SectionField[];
+    });
 
 export interface SectionDefinition<TSettings extends Record<string, unknown> = Record<string, unknown>> {
   type: StorefrontSectionType;
@@ -134,4 +147,11 @@ export interface ThemeDefinition {
   defaultIdentity: Partial<StorefrontIdentity>;
   /** Seções padrão ao iniciar com este tema (ordem da home) */
   defaultHomeSections: StorefrontSectionType[];
+  /** Variante de card de produto resolvida pelo registro, sem condicionais na vitrine. */
+  cardVariant: ProductCardVariant;
+  /**
+   * Tema mantido só para lojas antigas: continua resolvível pela configuração
+   * salva, mas não é oferecido para novas escolhas no editor.
+   */
+  legacy?: boolean;
 }

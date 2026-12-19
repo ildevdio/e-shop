@@ -19,11 +19,11 @@ export default function FinanceiroSugestoesBloqueio() {
   const [filtroStatus, setFiltroStatus] = useState('');
 
   // Modal nova sugestão
-  const [, setModalNovaAberto] = useState(false);
+  const [modalNovaAberto, setModalNovaAberto] = useState(false);
   const [nova, setNova] = useState<CriarSugestaoBloqueioDto>({ clienteId: 0, motivo: '' });
 
   // Modal avaliar
-  const [, setModalAvaliarAberto] = useState(false);
+  const [modalAvaliarAberto, setModalAvaliarAberto] = useState(false);
   const [sugestaoSelecionada, setSugestaoSelecionada] = useState<SugestaoBloqueio | null>(null);
   const [avaliandoId, setAvaliandoId] = useState<number | null>(null);
   const [observacaoAnalise, setObservacaoAnalise] = useState('');
@@ -60,7 +60,7 @@ export default function FinanceiroSugestoesBloqueio() {
   const salvarNova = async () => {
     if (!nova.clienteId || !nova.motivo.trim()) return;
     try {
-      await titulosService.criarSugestao(nova, 1);
+      await titulosService.criarSugestao(nova);
       setModalNovaAberto(false);
       setNova({ clienteId: 0, motivo: '' });
       await carregar();
@@ -83,7 +83,7 @@ export default function FinanceiroSugestoesBloqueio() {
         status: novoStatus,
         observacaoAnalise: observacaoAnalise || undefined,
       };
-      await titulosService.avaliarSugestao(sugestaoSelecionada.id, dto, 1);
+      await titulosService.avaliarSugestao(sugestaoSelecionada.id, dto);
       setModalAvaliarAberto(false);
       setSugestaoSelecionada(null);
       setObservacaoAnalise('');
@@ -98,7 +98,7 @@ export default function FinanceiroSugestoesBloqueio() {
   const gerarAutomaticas = async () => {
     setGerando(true);
     try {
-      const criadas = await titulosService.gerarAutomaticas(diasVencimento, 1);
+      const criadas = await titulosService.gerarAutomaticas(diasVencimento);
       if (criadas.length === 0) {
         alerta('Nenhuma nova sugestão gerada (não há clientes com títulos vencidos há mais de ' + diasVencimento + ' dias sem sugestão pendente).');
       } else {
@@ -126,14 +126,14 @@ export default function FinanceiroSugestoesBloqueio() {
         <div className="flex flex-wrap items-center gap-3">
           <button
             onClick={() => { setNova({ clienteId: 0, motivo: '' }); setModalNovaAberto(true); }}
-            className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition"
+            className="inline-flex items-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium transition"
           >
             <Plus className="w-4 h-4" /> Nova Sugestão
           </button>
           <button
             onClick={gerarAutomaticas}
             disabled={gerando}
-            className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition disabled:opacity-50"
+            className="inline-flex items-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground px-4 py-2 rounded-lg text-sm font-medium transition disabled:opacity-50"
           >
             <AlertTriangle className="w-4 h-4" />
             {gerando ? 'Gerando...' : 'Gerar Sugestões Automáticas'}
@@ -231,7 +231,7 @@ export default function FinanceiroSugestoesBloqueio() {
                       {s.status === 'Pendente' ? (
                         <button
                           onClick={() => abrirAvaliar(s)}
-                          className="text-xs bg-blue-600 text-white px-2 py-1 rounded hover:bg-blue-700"
+                          className="text-xs bg-primary text-primary-foreground px-2 py-1 rounded hover:bg-primary/90"
                         >
                           Avaliar
                         </button>
@@ -248,6 +248,7 @@ export default function FinanceiroSugestoesBloqueio() {
       </div>
 
       {/* Modal nova sugestão */}
+      {modalNovaAberto && (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setModalNovaAberto(false)} />
         <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-md">
@@ -283,14 +284,16 @@ export default function FinanceiroSugestoesBloqueio() {
             <button onClick={() => setModalNovaAberto(false)} className="px-4 py-2 rounded-lg text-gray-700 hover:bg-gray-100 text-sm">
               Cancelar
             </button>
-            <button onClick={salvarNova} className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm hover:bg-blue-700">
+            <button onClick={salvarNova} className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm hover:bg-primary/90">
               Criar Sugestão
             </button>
           </div>
         </div>
       </div>
+      )}
 
       {/* Modal avaliar */}
+      {modalAvaliarAberto && (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setModalAvaliarAberto(false)} />
         <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-md">
@@ -361,6 +364,7 @@ export default function FinanceiroSugestoesBloqueio() {
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 }

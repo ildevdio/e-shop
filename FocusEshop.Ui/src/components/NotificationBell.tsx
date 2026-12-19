@@ -88,7 +88,7 @@ export default function NotificationBell({ className }: { className?: string }) 
     <div className="relative" ref={ref}>
       <button
         onClick={() => setAberto(!aberto)}
-        className={`relative flex h-8 w-8 items-center justify-center rounded-md transition-colors hover:bg-muted hover:text-foreground ${className ?? 'text-muted-foreground'}`}
+        className={`relative flex h-9 w-9 items-center justify-center rounded-md transition-colors hover:bg-muted hover:text-foreground sm:h-8 sm:w-8 ${className ?? 'text-muted-foreground'}`}
         title="Notificações"
       >
         <Bell className="h-4 w-4" />
@@ -100,7 +100,7 @@ export default function NotificationBell({ className }: { className?: string }) 
       </button>
 
       {aberto && (
-        <div className="absolute right-0 top-full mt-2 w-80 rounded-xl border border-gray-200 bg-white shadow-xl z-50">
+        <div className="absolute right-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-6.5rem)] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl sm:max-w-none">
           <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
             <h3 className="text-sm font-semibold text-gray-900">Notificações</h3>
             <div className="flex items-center gap-3">

@@ -41,6 +41,36 @@ export function produtoImagemUrl(p: { id?: number; imagemUrl?: string | null; im
   return undefined;
 }
 
+/** Lê a galeria salva em JSON sem deixar um registro corrompido derrubar a vitrine. */
+function imagensExtras(imagensJson: string | null | undefined): string[] {
+  if (!imagensJson) return [];
+  try {
+    const lista = JSON.parse(imagensJson);
+    return Array.isArray(lista)
+      ? lista.filter((item): item is string => typeof item === 'string' && item.trim() !== '')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Todas as fotos do produto, principal primeiro, prontas para exibir.
+ * É o que o carrossel da página do produto consome.
+ */
+export function produtoGaleria(p: {
+  id?: number;
+  imagemUrl?: string | null;
+  imagemContentType?: string | null;
+  imagensJson?: string | null;
+}): string[] {
+  const principal = produtoImagemUrl(p);
+  const extras = imagensExtras(p.imagensJson)
+    .map((url) => imageUrl(url))
+    .filter((url): url is string => Boolean(url));
+  return [...(principal ? [principal] : []), ...extras];
+}
+
 export function marcaImagemUrl(m: { id?: number; imagemUrl?: string | null; imagemContentType?: string | null }): string | undefined {
   if (m.imagemContentType && m.id) return withSlug(API_URL + '/api/Marcas/' + m.id + '/imagem');
   if (m.imagemUrl) return imageUrl(m.imagemUrl);

@@ -107,6 +107,26 @@ namespace FocusEshop.Api.Controllers
             [FromQuery] string? dataInicio,
             [FromQuery] string? dataFim)
         {
+            return Ok(await CalcularDreAsync(dataInicio, dataFim));
+        }
+
+        private sealed record DreCalculado(
+            int TotalPedidos,
+            decimal ReceitaBruta,
+            decimal Descontos,
+            decimal Acrescimos,
+            decimal Frete,
+            decimal ReceitaLiquida,
+            decimal Cmv,
+            decimal LucroBruto)
+        {
+            public decimal MargemPercentual => ReceitaLiquida > 0
+                ? Math.Round(LucroBruto / ReceitaLiquida * 100, 1)
+                : 0;
+        }
+
+        private async Task<DreCalculado> CalcularDreAsync(string? dataInicio, string? dataFim)
+        {
             var query = _context.Pedidos
                 .Where(p => p.Status != "Cancelado" && p.Status != "Devolvido");
 
@@ -143,20 +163,8 @@ namespace FocusEshop.Api.Controllers
             var cmv = itens.Sum(i => i.Quantidade * custos.GetValueOrDefault(i.ProdutoId));
             var lucroBruto = receitaLiquida - cmv;
 
-            return Ok(new
-            {
-                totalPedidos = pedidos.Count,
-                receitaBruta,
-                descontos,
-                acrescimos,
-                frete,
-                receitaLiquida,
-                cmv,
-                lucroBruto,
-                margemPercentual = receitaLiquida > 0
-                    ? Math.Round(lucroBruto / receitaLiquida * 100, 1)
-                    : 0,
-            });
+            return new DreCalculado(
+                pedidos.Count, receitaBruta, descontos, acrescimos, frete, receitaLiquida, cmv, lucroBruto);
         }
 
         [HttpGet("top-produtos")]
@@ -386,6 +394,276 @@ namespace FocusEshop.Api.Controllers
                     Percentual = valorTotalGeral > 0 ? Math.Round(r.ValorTotal / valorTotalGeral * 100, 1) : 0,
                     r.TicketMedio
                 })
+            });
+        }
+
+        /// <summary>
+        /// Resultado líquido do período: lucro bruto do DRE menos as despesas
+        /// efetivamente pagas (títulos a pagar). Recebimentos de títulos são
+        /// devolvidos só como informação - a receita das vendas já está no DRE
+        /// e somá-los contaria a mesma venda duas vezes.
+        /// </summary>
+        [HttpGet("resultado-liquido")]
+        public async Task<IActionResult> ResultadoLiquido(
+            [FromQuery] string? dataInicio,
+            [FromQuery] string? dataFim)
+        {
+            var dre = await CalcularDreAsync(dataInicio, dataFim);
+
+            var di = DateTime.TryParse(dataInicio, out var inicio) ? ToUtc(inicio) : (DateTime?)null;
+            var df = DateTime.TryParse(dataFim, out var fim) ? ToUtc(fim).AddDays(1).AddTicks(-1) : (DateTime?)null;
+
+            var parcelasPagar = _context.Parcelas
+                .Where(p => p.Titulo!.Tipo == "Pagar"
+                    && p.Status == "Pago"
+                    && p.DataPagamento != null
+                    && p.Titulo!.Status != "Cancelado");
+            if (di.HasValue) parcelasPagar = parcelasPagar.Where(p => p.DataPagamento >= di);
+            if (df.HasValue) parcelasPagar = parcelasPagar.Where(p => p.DataPagamento <= df);
+
+            var despesas = await parcelasPagar
+                .Select(p => new
+                {
+                    TituloId = p.TituloId,
+                    Descricao = p.Titulo!.Descricao,
+                    Cliente = p.Titulo!.Cliente != null ? p.Titulo!.Cliente.RazaoSocialNome : null,
+                    Valor = p.ValorPago ?? p.Valor,
+                    DataPagamento = p.DataPagamento,
+                })
+                .ToListAsync();
+
+            var despesasOrdenadas = despesas.OrderByDescending(d => d.DataPagamento).ToList();
+            var despesasPagas = despesasOrdenadas.Sum(d => d.Valor);
+
+            var recebimentosQuery = _context.Parcelas
+                .Where(p => p.Titulo!.Tipo == "Receber"
+                    && p.Status == "Pago"
+                    && p.DataPagamento != null
+                    && p.Titulo!.Status != "Cancelado");
+            if (di.HasValue) recebimentosQuery = recebimentosQuery.Where(p => p.DataPagamento >= di);
+            if (df.HasValue) recebimentosQuery = recebimentosQuery.Where(p => p.DataPagamento <= df);
+            var recebimentos = await recebimentosQuery.SumAsync(p => p.ValorPago ?? p.Valor);
+
+            var resultadoLiquido = dre.LucroBruto - despesasPagas;
+
+            return Ok(new
+            {
+                dataInicio = di?.Date,
+                dataFim = df?.Date,
+                dre.TotalPedidos,
+                dre.ReceitaLiquida,
+                dre.Cmv,
+                dre.LucroBruto,
+                margemBruta = dre.MargemPercentual,
+                despesasPagas,
+                resultadoLiquido,
+                margemLiquida = dre.ReceitaLiquida > 0
+                    ? Math.Round(resultadoLiquido / dre.ReceitaLiquida * 100, 1)
+                    : 0,
+                recebimentosTitulos = recebimentos,
+                despesas = despesasOrdenadas,
+            });
+        }
+
+        /// <summary>
+        /// Aging dos recebíveis em aberto por faixa de atraso. Usa as parcelas,
+        /// não o título: cada parcela vence numa data própria e o título pode
+        /// estar parcialmente pago.
+        /// </summary>
+        [HttpGet("aging-recebiveis")]
+        public async Task<IActionResult> AgingRecebiveis([FromQuery] string? dataReferencia)
+        {
+            var referencia = DateTime.TryParse(dataReferencia, out var d) ? ToUtc(d) : DateTime.UtcNow;
+
+            var parcelas = await _context.Parcelas
+                .Where(p => p.Titulo!.Tipo == "Receber"
+                    && p.Titulo!.Status != "Cancelado"
+                    && p.Status != "Pago"
+                    && p.Status != "Cancelado")
+                .Select(p => new
+                {
+                    ParcelaId = p.Id,
+                    TituloId = p.TituloId,
+                    ClienteId = p.Titulo!.ClienteId,
+                    ClienteNome = p.Titulo!.Cliente != null ? p.Titulo!.Cliente.RazaoSocialNome : "Sem cliente",
+                    CpfCnpj = p.Titulo!.Cliente != null ? p.Titulo!.Cliente.CpfCnpj : null,
+                    Telefone = p.Titulo!.Cliente != null ? p.Titulo!.Cliente.Telefone : null,
+                    BloqueadoFinanceiro = p.Titulo!.Cliente != null && p.Titulo!.Cliente.BloqueadoFinanceiro,
+                    Descricao = p.Titulo!.Descricao,
+                    p.Valor,
+                    p.ValorPago,
+                    p.DataVencimento,
+                })
+                .ToListAsync();
+
+            string Faixa(int diasAtraso) => diasAtraso <= 0 ? "A vencer"
+                : diasAtraso <= 30 ? "1-30"
+                : diasAtraso <= 60 ? "31-60"
+                : diasAtraso <= 90 ? "61-90"
+                : "90+";
+
+            var abertos = parcelas
+                .Select(p =>
+                {
+                    var dias = (referencia.Date - p.DataVencimento.Date).Days;
+                    return new
+                    {
+                        p.ParcelaId,
+                        p.TituloId,
+                        p.ClienteId,
+                        p.ClienteNome,
+                        p.CpfCnpj,
+                        p.Telefone,
+                        p.BloqueadoFinanceiro,
+                        p.Descricao,
+                        ValorAberto = p.Valor - (p.ValorPago ?? 0),
+                        p.DataVencimento,
+                        DiasAtraso = Math.Max(0, dias),
+                        Faixa = Faixa(dias),
+                    };
+                })
+                .Where(p => p.ValorAberto > 0)
+                .OrderByDescending(p => p.DiasAtraso)
+                .ThenByDescending(p => p.ValorAberto)
+                .ToList();
+
+            var ordemFaixas = new[] { "A vencer", "1-30", "31-60", "61-90", "90+" };
+            var faixas = ordemFaixas.Select(f => new
+            {
+                Faixa = f,
+                Valor = abertos.Where(a => a.Faixa == f).Sum(a => a.ValorAberto),
+                Quantidade = abertos.Count(a => a.Faixa == f),
+            }).ToList();
+
+            var clientes = abertos
+                .GroupBy(a => new { a.ClienteId, a.ClienteNome, a.CpfCnpj, a.Telefone, a.BloqueadoFinanceiro })
+                .Select(g => new
+                {
+                    g.Key.ClienteId,
+                    g.Key.ClienteNome,
+                    g.Key.CpfCnpj,
+                    g.Key.Telefone,
+                    g.Key.BloqueadoFinanceiro,
+                    ValorAberto = g.Sum(a => a.ValorAberto),
+                    ValorVencido = g.Where(a => a.DiasAtraso > 0).Sum(a => a.ValorAberto),
+                    Titulos = g.Select(a => a.TituloId).Distinct().Count(),
+                    MaiorAtraso = g.Max(a => a.DiasAtraso),
+                })
+                .OrderByDescending(c => c.ValorVencido)
+                .ThenByDescending(c => c.ValorAberto)
+                .ToList();
+
+            return Ok(new
+            {
+                dataReferencia = referencia.Date,
+                totalAberto = abertos.Sum(a => a.ValorAberto),
+                totalVencido = abertos.Where(a => a.DiasAtraso > 0).Sum(a => a.ValorAberto),
+                titulosEmAberto = abertos.Select(a => a.TituloId).Distinct().Count(),
+                clientesEmAberto = clientes.Count,
+                faixas,
+                clientes,
+                dados = abertos,
+            });
+        }
+
+        /// <summary>
+        /// Retenção de clientes: novos, recorrentes, reativados e inativos, com
+        /// taxa de retenção em relação ao período anterior de mesmo tamanho.
+        /// Considera só pedidos não cancelados nem devolvidos.
+        /// </summary>
+        [HttpGet("retencao-clientes")]
+        public async Task<IActionResult> RetencaoClientes(
+            [FromQuery] string? dataInicio,
+            [FromQuery] string? dataFim,
+            [FromQuery] int diasInatividade = 90)
+        {
+            var inicio = DateTime.TryParse(dataInicio, out var a)
+                ? ToUtc(a)
+                : DateTime.UtcNow.Date.AddDays(-30);
+            var fim = DateTime.TryParse(dataFim, out var b)
+                ? ToUtc(b).AddDays(1).AddTicks(-1)
+                : DateTime.UtcNow;
+
+            var diasPeriodo = Math.Max(1, (fim.Date - inicio.Date).Days + 1);
+            var inicioAnterior = inicio.AddDays(-diasPeriodo);
+            var fimAnterior = inicio.AddTicks(-1);
+            var limiteInatividade = fim.Date.AddDays(-Math.Max(1, diasInatividade));
+
+            var pedidos = await _context.Pedidos
+                .Where(p => p.Status != "Cancelado" && p.Status != "Devolvido" && p.ClienteId != null)
+                .Select(p => new
+                {
+                    ClienteId = p.ClienteId!.Value,
+                    p.DataCriacao,
+                    p.ValorFinal,
+                    ClienteNome = p.Cliente!.RazaoSocialNome,
+                    CpfCnpj = p.Cliente!.CpfCnpj,
+                })
+                .ToListAsync();
+
+            var clientes = pedidos
+                .GroupBy(p => p.ClienteId)
+                .Select(g =>
+                {
+                    var ordenados = g.OrderBy(p => p.DataCriacao).ToList();
+                    var primeira = ordenados[0].DataCriacao;
+                    var ultima = ordenados[^1].DataCriacao;
+                    var noPeriodo = ordenados.Where(p => p.DataCriacao >= inicio && p.DataCriacao <= fim).ToList();
+                    var noAnterior = ordenados.Where(p => p.DataCriacao >= inicioAnterior && p.DataCriacao <= fimAnterior).ToList();
+                    var comprouAntes = ordenados.Any(p => p.DataCriacao < inicio);
+                    var valorTotal = ordenados.Sum(p => p.ValorFinal);
+                    var totalPedidos = ordenados.Count;
+                    var situacao = noPeriodo.Count == 0
+                        ? "Inativo"
+                        : !comprouAntes ? "Novo"
+                        : noAnterior.Count > 0 ? "Recorrente"
+                        : "Reativado";
+                    return new
+                    {
+                        ClienteId = g.Key,
+                        ClienteNome = ordenados[0].ClienteNome,
+                        CpfCnpj = ordenados[0].CpfCnpj,
+                        PrimeiraCompra = primeira,
+                        UltimaCompra = ultima,
+                        TotalPedidos = totalPedidos,
+                        ValorTotal = valorTotal,
+                        TicketMedio = totalPedidos > 0 ? Math.Round(valorTotal / totalPedidos, 2) : 0,
+                        DiasSemComprar = Math.Max(0, (fim.Date - ultima.Date).Days),
+                        Situacao = situacao,
+                        ComprouNoPeriodo = noPeriodo.Count > 0,
+                        ComprouNoPeriodoAnterior = noAnterior.Count > 0,
+                        ValorNoPeriodo = noPeriodo.Sum(p => p.ValorFinal),
+                    };
+                })
+                .ToList();
+
+            var ativos = clientes.Where(c => c.ComprouNoPeriodo).ToList();
+            var doAnterior = clientes.Where(c => c.ComprouNoPeriodoAnterior).ToList();
+            var retidos = doAnterior.Count(c => c.ComprouNoPeriodo);
+            var pedidosNoPeriodo = pedidos.Count(p => p.DataCriacao >= inicio && p.DataCriacao <= fim);
+
+            return Ok(new
+            {
+                dataInicio = inicio.Date,
+                dataFim = fim.Date,
+                diasInatividade = Math.Max(1, diasInatividade),
+                clientesComCompra = clientes.Count,
+                clientesAtivos = ativos.Count,
+                novos = ativos.Count(c => c.Situacao == "Novo"),
+                recorrentes = ativos.Count(c => c.Situacao == "Recorrente"),
+                reativados = ativos.Count(c => c.Situacao == "Reativado"),
+                inativos = clientes.Count(c => c.DiasSemComprar > Math.Max(1, diasInatividade)),
+                taxaRetencao = doAnterior.Count > 0
+                    ? Math.Round((double)retidos / doAnterior.Count * 100, 1)
+                    : 0,
+                ltvMedio = clientes.Count > 0 ? Math.Round(clientes.Average(c => c.ValorTotal), 2) : 0,
+                ticketMedio = pedidosNoPeriodo > 0
+                    ? Math.Round(pedidos.Where(p => p.DataCriacao >= inicio && p.DataCriacao <= fim).Average(p => p.ValorFinal), 2)
+                    : 0,
+                frequenciaMedia = ativos.Count > 0
+                    ? Math.Round(ativos.Average(c => c.TotalPedidos), 2)
+                    : 0,
+                dados = clientes.OrderByDescending(c => c.ValorTotal).ToList(),
             });
         }
     }

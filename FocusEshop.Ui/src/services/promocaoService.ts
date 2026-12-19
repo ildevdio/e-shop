@@ -90,9 +90,12 @@ export function precoPromocional(
   // Promoção de frete não muda o preço do produto; mexer aqui mostraria um
   // desconto que o cliente não recebe.
   if (promo.aplicacao && promo.aplicacao !== 'produto') return null;
-  if (precoPorProduto != null) return Math.max(0, Math.min(precoPorProduto, preco));
-  if (promo.tipo === 'percentual') return Math.max(0, preco * (1 - promo.valor / 100));
-  return Math.max(0, preco - promo.valor);
+  // Dinheiro é centavo: percentual sobre preço quebrado gera fração de centavo
+  // (149,90 com 12% = 131,912) e ela vazaria para a tela e para o carrinho.
+  const emCentavos = (v: number) => Math.max(0, Math.round(v * 100) / 100);
+  if (precoPorProduto != null) return emCentavos(Math.min(precoPorProduto, preco));
+  if (promo.tipo === 'percentual') return emCentavos(preco * (1 - promo.valor / 100));
+  return emCentavos(preco - promo.valor);
 }
 
 export function pctDesconto(precoOriginal: number, precoPromo: number): number {

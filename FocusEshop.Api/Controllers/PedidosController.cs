@@ -119,10 +119,12 @@ namespace FocusEshop.Api.Controllers
         [HttpGet("em-conferencia")]
         public async Task<IActionResult> GetPedidosEmConferencia()
         {
-            var config = await _context.ConfiguracoesSistema.AsNoTracking().FirstOrDefaultAsync();
-            var statuses = config != null && !config.SeparacaoAtiva
-                ? new[] { "EmConferencia", "ProntoRetirada", "Pendente" }
-                : new[] { "EmConferencia", "ProntoRetirada" };
+            var config = await ObterConfiguracao();
+
+            // Pendente entra na consulta e é filtrado depois pelo valor efetivo
+            // de cada pedido: com a etiqueta "sem separação" no pedido, ele já
+            // pode ir para conferência mesmo que a empresa exija separação.
+            var statuses = new[] { "EmConferencia", "ProntoRetirada", "Pendente" };
 
             var pedidos = await _context.Pedidos
                 .AsNoTracking()
@@ -136,6 +138,10 @@ namespace FocusEshop.Api.Controllers
                 .OrderByDescending(p => p.DataCriacao)
                 .ToListAsync();
 
+            pedidos = pedidos
+                .Where(p => p.Status != "Pendente" || !SeparacaoDoPedido(p, config))
+                .ToList();
+
             await PreencherProdutos(pedidos);
 
             return Ok(pedidos);
@@ -145,6 +151,17 @@ namespace FocusEshop.Api.Controllers
         {
             return await _context.ConfiguracoesSistema.AsNoTracking().FirstOrDefaultAsync();
         }
+
+        /// <summary>
+        /// Separação efetiva de um pedido: a etiqueta do pedido vence a
+        /// configuração da empresa; sem etiqueta, vale a empresa.
+        /// </summary>
+        private static bool SeparacaoDoPedido(Pedido pedido, ConfiguracaoSistema? config)
+            => pedido.SeparacaoAtiva ?? config?.SeparacaoAtiva ?? true;
+
+        /// <summary>Conferência efetiva do pedido, com a mesma precedência.</summary>
+        private static bool ConferenciaDoPedido(Pedido pedido, ConfiguracaoSistema? config)
+            => pedido.ConferenciaAtiva ?? config?.ConferenciaAtiva ?? true;
 
         [HttpGet("por-cpf")]
         [AllowAnonymous]
@@ -898,7 +915,7 @@ namespace FocusEshop.Api.Controllers
             if (pedido == null) return NotFound();
 
             var config = await ObterConfiguracao();
-            if (config != null && config.SeparacaoAtiva)
+            if (SeparacaoDoPedido(pedido, config))
                 return BadRequest(new { message = "O pedido precisa passar pela separação antes da conferência." });
 
             if (pedido.Status == "EmConferencia")
@@ -907,7 +924,7 @@ namespace FocusEshop.Api.Controllers
             if (pedido.Status != "Pendente")
                 return BadRequest(new { message = "O pedido não está no estado Pendente." });
 
-            if (config != null && !config.ConferenciaAtiva)
+            if (!ConferenciaDoPedido(pedido, config))
             {
                 if (pedido.TipoEntrega == "Retirada")
                 {
@@ -1001,7 +1018,7 @@ namespace FocusEshop.Api.Controllers
             var produtos = await ProdutosDosItens(pedido.Itens);
 
             var config = await ObterConfiguracao();
-            if (pedido.Status == "Pendente" && config != null && config.SeparacaoAtiva)
+            if (pedido.Status == "Pendente" && SeparacaoDoPedido(pedido, config))
                 return BadRequest(new { message = "O pedido precisa ser separado antes da conferência.", itensPendentes = pedido.Itens.Count });
             if (pedido.Status != "EmConferencia" && pedido.Status != "Pendente")
                 return BadRequest(new { message = "O pedido precisa estar em conferência." });
@@ -1270,6 +1287,9 @@ namespace FocusEshop.Api.Controllers
             var pedido = await _context.Pedidos.FindAsync(id);
             if (pedido == null) return NotFound();
 
+            if (!SeparacaoDoPedido(pedido, await ObterConfiguracao()))
+                return BadRequest(new { message = "Separação desativada para este pedido." });
+
             if (pedido.Status != "Pendente")
                 return BadRequest("O pedido não está no estado Pendente.");
 
@@ -1295,7 +1315,7 @@ namespace FocusEshop.Api.Controllers
                 return BadRequest("Nem todos os itens foram separados.");
 
             var config = await ObterConfiguracao();
-            if (config != null && !config.ConferenciaAtiva)
+            if (!ConferenciaDoPedido(pedido, config))
             {
                 if (pedido.TipoEntrega == "Retirada")
                 {
@@ -1317,6 +1337,25 @@ namespace FocusEshop.Api.Controllers
             pedido.Status = "EmConferencia";
             await _context.SaveChangesAsync();
             await Notificar("Separação Concluída", $"Pedido #{id} foi separado e está aguardando conferência.", "pedido", "Conferência");
+            return NoContent();
+        }
+
+        /// <summary>
+        /// Define as etiquetas do fluxo do pedido (separação, conferência e
+        /// emissão de etiquetas). Nulo em um campo limpa a sobreposição e o
+        /// pedido volta a seguir a configuração da empresa.
+        /// </summary>
+        [HttpPut("{id}/etiquetas-fluxo")]
+        public async Task<IActionResult> AtualizarEtiquetasFluxo(int id, [FromBody] EtiquetasFluxoPedidoDto dto)
+        {
+            var pedido = await _context.Pedidos.FindAsync(id);
+            if (pedido == null) return NotFound();
+
+            pedido.SeparacaoAtiva = dto.SeparacaoAtiva;
+            pedido.ConferenciaAtiva = dto.ConferenciaAtiva;
+            pedido.EmitirEtiquetas = dto.EmitirEtiquetas;
+
+            await _context.SaveChangesAsync();
             return NoContent();
         }
 

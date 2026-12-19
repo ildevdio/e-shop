@@ -85,6 +85,106 @@ export interface Dre {
   margemPercentual: number;
 }
 
+export interface DespesaTitulo {
+  tituloId: number;
+  descricao: string;
+  cliente: string | null;
+  valor: number;
+  dataPagamento: string | null;
+}
+
+export interface ResultadoLiquido {
+  dataInicio: string | null;
+  dataFim: string | null;
+  totalPedidos: number;
+  receitaLiquida: number;
+  cmv: number;
+  lucroBruto: number;
+  margemBruta: number;
+  despesasPagas: number;
+  resultadoLiquido: number;
+  margemLiquida: number;
+  recebimentosTitulos: number;
+  despesas: DespesaTitulo[];
+}
+
+export interface FaixaAging {
+  faixa: string;
+  valor: number;
+  quantidade: number;
+}
+
+export interface ClienteAging {
+  clienteId: number | null;
+  clienteNome: string;
+  cpfCnpj: string | null;
+  telefone: string | null;
+  bloqueadoFinanceiro: boolean;
+  valorAberto: number;
+  valorVencido: number;
+  titulos: number;
+  maiorAtraso: number;
+}
+
+export interface TituloAging {
+  parcelaId: number;
+  tituloId: number;
+  clienteId: number | null;
+  clienteNome: string;
+  cpfCnpj: string | null;
+  telefone: string | null;
+  bloqueadoFinanceiro: boolean;
+  descricao: string;
+  valorAberto: number;
+  dataVencimento: string;
+  diasAtraso: number;
+  faixa: string;
+}
+
+export interface AgingRecebiveis {
+  dataReferencia: string;
+  totalAberto: number;
+  totalVencido: number;
+  titulosEmAberto: number;
+  clientesEmAberto: number;
+  faixas: FaixaAging[];
+  clientes: ClienteAging[];
+  dados: TituloAging[];
+}
+
+export interface ClienteRetencao {
+  clienteId: number;
+  clienteNome: string;
+  cpfCnpj: string;
+  primeiraCompra: string;
+  ultimaCompra: string;
+  totalPedidos: number;
+  valorTotal: number;
+  ticketMedio: number;
+  diasSemComprar: number;
+  situacao: 'Novo' | 'Recorrente' | 'Reativado' | 'Inativo';
+  comprouNoPeriodo: boolean;
+  comprouNoPeriodoAnterior: boolean;
+  valorNoPeriodo: number;
+}
+
+export interface RetencaoClientes {
+  dataInicio: string;
+  dataFim: string;
+  diasInatividade: number;
+  clientesComCompra: number;
+  clientesAtivos: number;
+  novos: number;
+  recorrentes: number;
+  reativados: number;
+  inativos: number;
+  taxaRetencao: number;
+  ltvMedio: number;
+  ticketMedio: number;
+  frequenciaMedia: number;
+  dados: ClienteRetencao[];
+}
+
 export const relatorioService = {
   // Erros de API sobem para a página: mostrar lista vazia no lugar de um erro
   // faria a tela mentir ("Nenhum dado encontrado" quando na verdade a consulta falhou).
@@ -120,6 +220,21 @@ export const relatorioService = {
 
   getDre: async (params: { dataInicio?: string; dataFim?: string }): Promise<Dre> => {
     const response = await axios.get(`${API_URL}/dre`, { params });
+    return response.data;
+  },
+
+  getResultadoLiquido: async (params: { dataInicio?: string; dataFim?: string }): Promise<ResultadoLiquido> => {
+    const response = await axios.get(`${API_URL}/resultado-liquido`, { params });
+    return response.data;
+  },
+
+  getAgingRecebiveis: async (params: { dataReferencia?: string }): Promise<AgingRecebiveis> => {
+    const response = await axios.get(`${API_URL}/aging-recebiveis`, { params });
+    return response.data;
+  },
+
+  getRetencaoClientes: async (params: { dataInicio?: string; dataFim?: string; diasInatividade?: number }): Promise<RetencaoClientes> => {
+    const response = await axios.get(`${API_URL}/retencao-clientes`, { params });
     return response.data;
   },
 };

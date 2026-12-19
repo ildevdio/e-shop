@@ -31,6 +31,18 @@ export interface Marca {
   cor: string | null;
 }
 
+export interface VariacaoProduto {
+  id?: number;
+  nome: string;
+  codigoERP?: string;
+  /** Nulo herda o preço do produto pai. */
+  precoVarejo?: number | null;
+  precoAtacado?: number | null;
+  estoque: number;
+  ordem?: number;
+  ativo: boolean;
+}
+
 export interface Produto {
   id: number;
   nome: string;
@@ -49,6 +61,10 @@ export interface Produto {
   precoCusto?: number;
   /** JSON: [{ titulo, conteudo, exibicao: "chip" | "texto" | "aba" }] */
   detalhesJson?: string | null;
+  /** Texto corrido exibido na página do produto. */
+  descricao?: string | null;
+  /** JSON: array de URLs das fotos adicionais (carrossel da página do produto). */
+  imagensJson?: string | null;
   precoAtacado: number;
   quantidadeMinimaAtacado: number;
   vendidoAGranel: boolean;
@@ -60,6 +76,8 @@ export interface Produto {
   destaque: boolean;
   estoque: number;
   valorFrete: number;
+  /** Variações vendáveis (tamanho, cor, embalagem...) cadastradas no produto. */
+  variacoes?: VariacaoProduto[];
 }
 
 export const UNIDADES_MEDIDA = [

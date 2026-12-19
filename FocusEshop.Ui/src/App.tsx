@@ -37,6 +37,8 @@ import Conferencia from './pages/Conferencia';
 import Impressao from './pages/Impressao';
 import Transferencias from './pages/Transferencias';
 import Financeiro from './pages/Financeiro';
+import FinanceiroTitulos from './pages/FinanceiroTitulos';
+import FinanceiroSugestoesBloqueio from './pages/FinanceiroSugestoesBloqueio';
 import Links from './pages/Links';
 import RedirectLink from './pages/RedirectLink';
 import { useAuthStore } from './store/authStore';
@@ -44,6 +46,31 @@ import { useAbasStore } from './store/abasStore';
 import { useSistemaStore, CONFIG_PADRAO } from './store/sistemaStore';
 import { isShopDomain } from './services/tenantSetup';
 import { midiaUrl } from './utils/imageUrl';
+import { identityCss } from './storefront/identityCss';
+import type { StorefrontIdentity } from './storefront/types';
+
+/**
+ * Container da vitrine: aplica a identidade publicada em Personalizar Loja
+ * como variáveis CSS escopadas aqui. O painel interno (gestão) não é afetado -
+ * ele usa a identidade da empresa, aplicada no documento por aplicarTema.
+ */
+function VitrineDaLoja() {
+  const publicado = useSistemaStore((state) => state.storefrontPublished);
+  const config = useSistemaStore((state) => state.config);
+
+  const identidade = publicado && typeof publicado.identity === 'object' && publicado.identity
+    ? (publicado.identity as StorefrontIdentity)
+    : null;
+  // Wild/Naturais deriva a paleta da própria loja: a identidade não se aplica.
+  const tema = typeof publicado?.theme === 'string' ? publicado.theme : config.designEcommerce;
+  const estilo = identidade && tema !== 'wild' ? identityCss(identidade) : undefined;
+
+  return (
+    <div className="sf-storefront" style={estilo}>
+      <Tabela />
+    </div>
+  );
+}
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const token = useAuthStore((state) => state.token);
@@ -251,11 +278,13 @@ function App() {
           <Route path="impressao" element={<Impressao />} />
           <Route path="entregas" element={<Entregas />} />
           <Route path="financeiro" element={<Financeiro />} />
+          <Route path="financeiro/titulos" element={<FinanceiroTitulos />} />
+          <Route path="financeiro/sugestoes-bloqueio" element={<FinanceiroSugestoesBloqueio />} />
           <Route path="transferencias" element={<Transferencias />} />
         </Route>
 
         <Route path="/:slug/commerce" element={<CommerceRoute><LayoutPublico /></CommerceRoute>}>
-          <Route index element={<div className="sf-storefront"><Tabela /></div>} />
+          <Route index element={<VitrineDaLoja />} />
         </Route>
         
         <Route path="/:slug/links" element={<CommerceRoute><Links /></CommerceRoute>} />

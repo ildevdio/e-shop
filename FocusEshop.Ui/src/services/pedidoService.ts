@@ -76,6 +76,13 @@ export interface Pedido {
   conferidoEm?: string | null;
   conferidoPorUsuarioId?: number | null;
   conferidoPorUsuario?: { id: number; nome: string } | null;
+  /**
+   * Etiquetas do fluxo: sobrepõem a configuração da empresa para este pedido.
+   * `null`/ausente = herda a empresa (etiquetas: padrão permitido).
+   */
+  separacaoAtiva?: boolean | null;
+  conferenciaAtiva?: boolean | null;
+  emitirEtiquetas?: boolean | null;
   itens: ItemPedido[];
 }
 
@@ -453,7 +460,7 @@ export const pedidoService = {
       return response.data;
     } catch (error) {
       console.error('Erro ao buscar pedidos', error);
-      return { total: 0, pagina: 1, tamanhoPagina: 50, dados: [] };
+      return { total: 0, pagina: 1, tamanhoPagina: params.tamanhoPagina ?? 50, dados: [] };
     }
   },
 
@@ -464,6 +471,24 @@ export const pedidoService = {
     } catch (error) {
       console.error('Erro ao separar item', error);
       return null;
+    }
+  },
+
+  /**
+   * Etiquetas do fluxo do pedido. Nulo em um campo limpa a sobreposição e o
+   * pedido volta a seguir a configuração da empresa.
+   */
+  atualizarEtiquetasFluxo: async (id: number, dto: {
+    separacaoAtiva?: boolean | null;
+    conferenciaAtiva?: boolean | null;
+    emitirEtiquetas?: boolean | null;
+  }): Promise<boolean> => {
+    try {
+      await axios.put(`${API_URL}/${id}/etiquetas-fluxo`, dto);
+      return true;
+    } catch (error) {
+      console.error('Erro ao atualizar etiquetas do fluxo', error);
+      return false;
     }
   },
 };

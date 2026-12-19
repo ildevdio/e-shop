@@ -16,7 +16,7 @@ Monorepo com duas aplicações + banco de dados:
 
 ### Portal público — `/focus-eshop-portal`
 
-E-commerce do Focus E-shop com dois temas:
+E-commerce do Focus E-shop com temas visuais configuráveis no editor (**Classic**, **Pop**, **Luxury** e **Natural**, além do legado **Wild**):
 
 - **E-commerce**: catálogo por categorias e marcas, seção de destaques (produtos marcados como destaque na gestão), busca com autocomplete, carrinho com quantidades digitáveis, mini barra fixa de finalizar pedido, taxa de embalagem para produtos tipo `KG` com 1 unidade (com opção "Levar 2kg"), e **Minha Conta** (acesso por CPF/CNPJ, sem senha, exibindo cadastro e histórico de pedidos). Os dados pessoais do cliente logado são pré-preenchidos automaticamente no próximo pedido.
 - **Restaurante** ("Menu Digital"): lista de produtos por categoria com busca e carrinho.

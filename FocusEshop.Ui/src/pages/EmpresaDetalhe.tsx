@@ -44,6 +44,7 @@ interface Empresa {
   googleMapsApiKey?: string | null;
   mercadoPagoPublicKey?: string | null;
   mercadoPagoAccessTokenConfigurado?: boolean;
+  smtpSenhaConfigurada?: boolean;
   moduloFinanceiroAtivo?: boolean;
   moduloMercadoPagoAtivo?: boolean;
   moduloWhatsappAtivo?: boolean;
@@ -93,7 +94,7 @@ export default function EmpresaDetalhe() {
   const [vinculo, setVinculo] = useState<VinculoValor>(VINCULO_PADRAO);
   const [chaves, setChaves] = useState({
     evolutionApiUrl: '', evolutionApiKey: '', evolutionApiInstance: '', evolutionApiSsl: true,
-    googleMapsApiKey: '', mercadoPagoPublicKey: '', mercadoPagoAccessToken: '',
+    googleMapsApiKey: '', mercadoPagoPublicKey: '', mercadoPagoAccessToken: '', smtpSenha: '',
   });
 
   // Importação em massa
@@ -141,6 +142,7 @@ export default function EmpresaDetalhe() {
           googleMapsApiKey: emp.googleMapsApiKey ?? '',
           mercadoPagoPublicKey: emp.mercadoPagoPublicKey ?? '',
           mercadoPagoAccessToken: '',
+          smtpSenha: '',
         });
       }
     } catch {
@@ -209,6 +211,7 @@ export default function EmpresaDetalhe() {
       // Segredos só vão quando o admin digitou algo novo - vazio preserva.
       if (chaves.evolutionApiKey.trim()) corpo.evolutionApiKey = chaves.evolutionApiKey.trim();
       if (chaves.mercadoPagoAccessToken.trim()) corpo.mercadoPagoAccessToken = chaves.mercadoPagoAccessToken.trim();
+      if (chaves.smtpSenha.trim()) corpo.smtpSenha = chaves.smtpSenha.trim();
       if (form.logoUrl === (empresa.logoUrl ?? '')) corpo.logoUrl = null;
 
       const resp = await fetch(`${API_URL}/Configuracoes/empresas/${empresa.id}`, {
@@ -503,6 +506,31 @@ export default function EmpresaDetalhe() {
                 <div>
                   <label className={rotuloClasse}>Access Token {empresa.mercadoPagoAccessTokenConfigurado && <span className="text-[10px] font-semibold text-emerald-600 uppercase">(configurado)</span>}</label>
                   <input type="password" value={chaves.mercadoPagoAccessToken} onChange={e => setChaves(c => ({ ...c, mercadoPagoAccessToken: e.target.value }))} className={inputClasse} placeholder={empresa.mercadoPagoAccessTokenConfigurado ? '••••••••  (deixe em branco para manter)' : 'Access Token'} autoComplete="new-password" />
+                </div>
+              </div>
+            </div>
+
+            <div className="h-px bg-gray-100" />
+
+            <div>
+              <h3 className="mb-3 text-sm font-semibold text-gray-800">E-mail (SMTP)</h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <label className={rotuloClasse}>
+                    Senha de app / API key {empresa.smtpSenhaConfigurada && <span className="text-[10px] font-semibold uppercase text-emerald-600">(configurada)</span>}
+                  </label>
+                  <input
+                    type="password"
+                    value={chaves.smtpSenha}
+                    onChange={e => setChaves(c => ({ ...c, smtpSenha: e.target.value }))}
+                    className={inputClasse}
+                    placeholder={empresa.smtpSenhaConfigurada ? '••••••••  (deixe em branco para manter)' : 'Senha de app do Gmail ou API key'}
+                    autoComplete="new-password"
+                  />
+                  <p className="mt-1 text-[11px] text-gray-400">
+                    No Gmail, é a senha de app (com verificação em duas etapas). Em Resend/SendGrid/SES, é a API key.
+                    Host, porta e usuário vêm dos presets em Configurações → E-mail, na própria loja.
+                  </p>
                 </div>
               </div>
             </div>

@@ -177,6 +177,18 @@ namespace FocusEshop.Api.DTOs
     }
 
     /// <summary>
+    /// Etiquetas do fluxo do pedido: separação, conferência e emissão de
+    /// etiquetas ligadas/desligadas só para ele. Nulo = herda a configuração
+    /// da empresa (etiquetas: nulo = permitido).
+    /// </summary>
+    public class EtiquetasFluxoPedidoDto
+    {
+        public bool? SeparacaoAtiva { get; set; }
+        public bool? ConferenciaAtiva { get; set; }
+        public bool? EmitirEtiquetas { get; set; }
+    }
+
+    /// <summary>
     /// Registro do dinheiro recebido na entrega ou no balcão. Vai em rota
     /// autenticada e o servidor carimbo a hora e o usuário, de modo que o
     /// carimbo não depende de quem manda o pedido.
@@ -546,6 +558,22 @@ namespace FocusEshop.Api.DTOs
         public int? SchemaVersion { get; set; }
     }
 
+    /// <summary>
+    /// Credenciais digitadas no formulário para um envio de teste, antes de
+    /// salvar. A senha viaja só nesta requisição e não é gravada pelo endpoint.
+    /// </summary>
+    public class TestarEmailDto
+    {
+        public string? SmtpHost { get; set; }
+        public int? SmtpPort { get; set; }
+        public string? SmtpUsuario { get; set; }
+        public string? SmtpSenha { get; set; }
+        public bool SmtpUsarSsl { get; set; } = true;
+        public string? SmtpNomeRemetente { get; set; }
+        public string? SmtpEmailRemetente { get; set; }
+        public string? Destinatario { get; set; }
+    }
+
     public class FaixaFreteDto
     {
         public decimal AteKm { get; set; }
@@ -781,6 +809,8 @@ namespace FocusEshop.Api.DTOs
         public string? GoogleMapsApiKey { get; set; }
         public string? MercadoPagoPublicKey { get; set; }
         public string? MercadoPagoAccessToken { get; set; }
+        /// <summary>Senha SMTP / senha de app / API key. Nulo = não mexe; vazio limpa.</summary>
+        public string? SmtpSenha { get; set; }
 
         // Etiquetas e impressão
         public string? EtiquetaExpedicaoCampos { get; set; }
@@ -1210,7 +1240,16 @@ namespace FocusEshop.Api.DTOs
         public decimal SaldoDevedor { get; set; }
         public string Status { get; set; } = string.Empty;
         public DateTime? DataVencimento { get; set; }
-        public bool Vencido => DataVencimento.HasValue && DataVencimento.Value.Date < DateTime.UtcNow.Date && Status != "Quitado" && Status != "Cancelado";
+
+        /// <summary>Parcelas em aberto (não pagas nem canceladas) e total válido.</summary>
+        public int ParcelasPagas { get; set; }
+        public int ParcelasTotal { get; set; }
+
+        /// <summary>Vencimento da próxima parcela em aberto, se houver.</summary>
+        public DateTime? ProximoVencimento { get; set; }
+
+        public bool Vencido => (ProximoVencimento ?? DataVencimento) is DateTime v
+            && v.Date < DateTime.UtcNow.Date && Status != "Quitado" && Status != "Cancelado";
     }
 
     public class ListarTitulosQueryDto

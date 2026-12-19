@@ -246,9 +246,11 @@ export default function Sidebar({ role, setores, usuarioId, className, variant =
             aria-hidden="true"
           />
           <aside
-            className={`anim-slide-in-up fixed inset-0 z-50 flex h-screen w-full flex-col bg-sidebar text-sidebar-foreground ${className ?? ''}`.trim()}
+            className={`anim-slide-in-up fixed inset-x-0 bottom-0 z-50 flex max-h-[80dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-sidebar text-sidebar-foreground shadow-[0_-12px_40px_rgba(0,0,0,0.35)] ${className ?? ''}`.trim()}
           >
             <HalftoneInterativo className="inset-0 w-full h-full" cor="255,255,255" base={0.07} destaque={0.3} />
+
+            <div className="relative z-10 mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-sidebar-muted/40" aria-hidden="true" />
 
             <div className="relative z-10 flex h-16 items-center border-b border-sidebar-border px-5">
               <button
@@ -300,7 +302,7 @@ export default function Sidebar({ role, setores, usuarioId, className, variant =
                             <li key={item.path} className={`anim-slide-in-left anim-delay-${Math.min(i + 1, 6)}`}>
                               <NavLink
                                 to={`${base}${item.path === '/' ? '' : item.path}`}
-                                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-all duration-200 outline-none ${
+                                className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all duration-200 outline-none ${
                                   active
                                     ? 'bg-sidebar-active font-medium text-sidebar-foreground shadow-sm'
                                     : hasActiveChild
@@ -399,7 +401,7 @@ export default function Sidebar({ role, setores, usuarioId, className, variant =
                             <li key={item.path} className={`anim-slide-in-left anim-delay-${Math.min(i + 1, 6)}`}>
                               <NavLink
                                 to={`${base}${item.path === '/' ? '' : item.path}`}
-                                className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] transition-all duration-200 outline-none ${
+                                className={`flex items-center gap-2.5 rounded-lg px-2 py-2.5 text-[13px] transition-all duration-200 outline-none ${
                                   active
                                     ? 'bg-sidebar-active font-medium text-sidebar-foreground shadow-sm'
                                     : hasActiveChild
@@ -423,7 +425,7 @@ export default function Sidebar({ role, setores, usuarioId, className, variant =
               })}
             </nav>
 
-            <div className="relative z-10 border-t border-sidebar-border px-3.5 py-1.5">
+            <div className="relative z-10 border-t border-sidebar-border px-3.5 pt-1.5 pb-[max(env(safe-area-inset-bottom),6px)]">
               <div className="flex items-center gap-2.5">
                 <img src="/focus-logo-branco.svg" alt="Focus" className="h-7 w-7 shrink-0 object-contain" />
                 <img src="/focus-wordmark-branco.svg" alt="Focus" className="h-5 w-auto object-contain" />

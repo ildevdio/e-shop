@@ -232,6 +232,13 @@ namespace FocusEshop.Api.Controllers
                 .FirstOrDefaultAsync(p => p.Id == dto.PedidoId);
             if (pedido == null) return NotFound();
 
+            if (pedido.EmitirEtiquetas == false)
+                return BadRequest(new
+                {
+                    message = "A emissão de etiquetas está desativada para este pedido.",
+                    situacao = "etiquetasDesativadas"
+                });
+
             var modelo = await ResolverModelo(dto.ModeloId, tipo);
             if (modelo == null)
                 return BadRequest(new

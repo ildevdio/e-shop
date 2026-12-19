@@ -6,6 +6,7 @@ using FocusEshop.Api.DTOs;
 using FocusEshop.Api.Models;
 using FocusEshop.Api.Services;
 using FocusEshop.Api.Services.Pagamentos;
+using FocusEshop.Api.Services.Storefront;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -427,6 +428,7 @@ namespace FocusEshop.Api.Controllers
                     googleMapsApiKey = c.GoogleMapsApiKey,
                     mercadoPagoPublicKey = c.MercadoPagoPublicKey,
                     mercadoPagoAccessTokenConfigurado = c.MercadoPagoAccessToken != null && c.MercadoPagoAccessToken != "",
+                    smtpSenhaConfigurada = c.SmtpSenha != null && c.SmtpSenha != "",
                     moduloFinanceiroAtivo = c.ModuloFinanceiroAtivo,
                     moduloMercadoPagoAtivo = c.ModuloMercadoPagoAtivo,
                     moduloWhatsappAtivo = c.ModuloWhatsappAtivo,
@@ -643,6 +645,8 @@ namespace FocusEshop.Api.Controllers
             if (dto.GoogleMapsApiKey != null) config.GoogleMapsApiKey = dto.GoogleMapsApiKey;
             if (dto.MercadoPagoPublicKey != null) config.MercadoPagoPublicKey = dto.MercadoPagoPublicKey;
             if (dto.MercadoPagoAccessToken != null) config.MercadoPagoAccessToken = string.IsNullOrWhiteSpace(dto.MercadoPagoAccessToken) ? null : dto.MercadoPagoAccessToken.Trim();
+            // Senha SMTP: no Gmail é a senha de app; nos provedores transacionais, a API key.
+            if (dto.SmtpSenha != null) config.SmtpSenha = string.IsNullOrWhiteSpace(dto.SmtpSenha) ? null : dto.SmtpSenha.Trim();
 
             if (dto.Ativo.HasValue)
                 config.Ativo = dto.Ativo.Value;
@@ -763,65 +767,75 @@ namespace FocusEshop.Api.Controllers
 
             await using var transaction = await _context.Database.BeginTransactionAsync();
 
-            await _context.UsuariosEmpresas.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.ConfiguracoesSistema.IgnoreQueryFilters()
-                .Where(c => c.EmpresaMatrizId == id)
-                .ExecuteUpdateAsync(s => s.SetProperty(c => c.EmpresaMatrizId, (int?)null));
+            try
+            {
+                await _context.UsuariosEmpresas.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
+                await _context.ConfiguracoesSistema.IgnoreQueryFilters()
+                    .Where(c => c.EmpresaMatrizId == id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(c => c.EmpresaMatrizId, (int?)null));
 
-            // Ordem: filhos -> pais, respeitando as restrições de chave estrangeira.
-            await _context.VotosEnquete.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.OpcoesEnquete.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.Enquetes.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
+                // Apaga todas as tabelas da empresa na ordem das chaves
+                // estrangeiras do próprio modelo EF (filhos antes dos pais).
+                // A lista manual que existia aqui ficava para trás a cada
+                // entidade nova: uma tabela esquecida - pedido, cliente,
+                // carrinho - virava erro 500 de FK na exclusão.
+                foreach (var entidade in OrdemExclusaoEmpresa())
+                {
+                    var tabela = entidade.GetTableName()!;
+                    var coluna = entidade.FindProperty("EmpresaId")!.GetColumnName();
+                    await _context.Database.ExecuteSqlRawAsync(
+                        $"DELETE FROM \"{tabela}\" WHERE \"{coluna}\" = {{0}}", id);
+                }
 
-            var idsUsuarios = await _context.Usuarios
-                .IgnoreQueryFilters()
-                .Where(u => u.EmpresaId == id)
-                .Select(u => u.Id)
-                .ToListAsync();
-            if (idsUsuarios.Count > 0)
-                await _context.UsuarioSetores.IgnoreQueryFilters().Where(us => idsUsuarios.Contains(us.UsuarioId)).ExecuteDeleteAsync();
+                await _context.ConfiguracoesSistema.IgnoreQueryFilters().Where(c => c.Id == id).ExecuteDeleteAsync();
 
-            await _context.ItensPedido.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.EntregasPedidos.IgnoreQueryFilters()
-                .Where(ep =>
-                    _context.Entregas.IgnoreQueryFilters().Where(e => e.EmpresaId == id).Select(e => e.Id).Contains(ep.EntregaId) ||
-                    _context.Pedidos.IgnoreQueryFilters().Where(p => p.EmpresaId == id).Select(p => p.Id).Contains(ep.PedidoId))
-                .ExecuteDeleteAsync();
-            await _context.Entregas.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.Pedidos.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.AtendimentoLeads.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.Mensagens.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.Conversas.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.CarrinhoItens.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.Carrinhos.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.LembretesCarrinho.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.CupomProdutos.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.CupomClientes.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.Cupons.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.BotsConfig.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.PromocoesProduto.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.Promocoes.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.FaixasFrete.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.Notificacoes.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.Banners.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.Avisos.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.Contatos.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.Clientes.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.Prospects.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.Produtos.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.SubCategorias.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.Categorias.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.Departamentos.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.Marcas.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.Rotas.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.Veiculos.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.Usuarios.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.ArquivosUpload.IgnoreQueryFilters().Where(x => x.EmpresaId == id).ExecuteDeleteAsync();
-            await _context.ConfiguracoesSistema.IgnoreQueryFilters().Where(c => c.Id == id).ExecuteDeleteAsync();
-
-            await transaction.CommitAsync();
+                await transaction.CommitAsync();
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                return StatusCode(500, new { message = "Não foi possível excluir a empresa: " + (ex.InnerException?.Message ?? ex.Message) });
+            }
 
             return Ok(new { id = config.Id, slug = config.Slug, nomeEmpresa = config.NomeEmpresa });
+        }
+
+        /// <summary>
+        /// Entidades com coluna <c>EmpresaId</c> ordenadas para exclusão:
+        /// primeiro quem referencia (filho), depois quem é referenciado (pai).
+        /// A ordem sai das FKs do modelo EF, então acompanha o schema sozinha.
+        /// </summary>
+        private List<Microsoft.EntityFrameworkCore.Metadata.IEntityType> OrdemExclusaoEmpresa()
+        {
+            var tipos = _context.Model.GetEntityTypes()
+                .Where(t => t.FindProperty("EmpresaId") != null && t.GetTableName() != null)
+                .GroupBy(t => t.GetTableName())
+                .Select(g => g.First())
+                .ToList();
+
+            var conjunto = tipos.ToHashSet();
+            var referenciados = tipos.ToDictionary(
+                t => t,
+                t => t.GetForeignKeys()
+                    .Select(fk => fk.PrincipalEntityType)
+                    .Where(p => conjunto.Contains(p) && p != t)
+                    .ToHashSet());
+
+            var ordenados = new List<Microsoft.EntityFrameworkCore.Metadata.IEntityType>();
+            var restantes = new List<Microsoft.EntityFrameworkCore.Metadata.IEntityType>(tipos);
+            while (restantes.Count > 0)
+            {
+                var candidatos = restantes
+                    .Where(t => !restantes.Any(outro => outro != t && referenciados[outro].Contains(t)))
+                    .ToList();
+                if (candidatos.Count == 0) candidatos = restantes.ToList(); // ciclo: solta o restante
+                foreach (var c in candidatos)
+                {
+                    ordenados.Add(c);
+                    restantes.Remove(c);
+                }
+            }
+            return ordenados;
         }
 
         [HttpPut("faixas-frete")]
@@ -1240,16 +1254,9 @@ namespace FocusEshop.Api.Controllers
             {
                 if (dto.DraftJson.Length > 500_000)
                     return BadRequest(new { message = "A configuração visual é grande demais." });
-                try
-                {
-                    using var doc = JsonDocument.Parse(dto.DraftJson);
-                    if (doc.RootElement.ValueKind != JsonValueKind.Object)
-                        return BadRequest(new { message = "Configuração visual inválida." });
-                }
-                catch (JsonException)
-                {
-                    return BadRequest(new { message = "Configuração visual inválida (JSON malformado)." });
-                }
+                var erroValidacao = StorefrontValidator.Validate(dto.DraftJson);
+                if (erroValidacao != null)
+                    return BadRequest(new { message = erroValidacao });
             }
 
             config.StorefrontDraftJson = dto.DraftJson;
@@ -1276,16 +1283,9 @@ namespace FocusEshop.Api.Controllers
 
             if (draft.Length > 500_000)
                 return BadRequest(new { message = "A configuração visual é grande demais." });
-            try
-            {
-                using var doc = JsonDocument.Parse(draft);
-                if (doc.RootElement.ValueKind != JsonValueKind.Object)
-                    return BadRequest(new { message = "Configuração visual inválida." });
-            }
-            catch (JsonException)
-            {
-                return BadRequest(new { message = "Configuração visual inválida (JSON malformado)." });
-            }
+            var erroValidacao = StorefrontValidator.Validate(draft);
+            if (erroValidacao != null)
+                return BadRequest(new { message = erroValidacao });
 
             config.StorefrontDraftJson = draft;
             config.StorefrontPublishedJson = draft;
@@ -1300,7 +1300,8 @@ namespace FocusEshop.Api.Controllers
                 if (root.TryGetProperty("theme", out var themeEl) && themeEl.ValueKind == JsonValueKind.String)
                 {
                     var theme = themeEl.GetString();
-                    if (theme is "claro" or "wild" or "pop") config.DesignEcommerce = theme;
+                    // Ids do themeRegistry atual (types.ts): claro, wild, pop, luxury, natural.
+                    if (theme is "claro" or "wild" or "pop" or "luxury" or "natural") config.DesignEcommerce = theme;
                 }
                 if (root.TryGetProperty("identity", out var ident) && ident.ValueKind == JsonValueKind.Object)
                 {
@@ -1316,6 +1317,7 @@ namespace FocusEshop.Api.Controllers
             return Ok(new { ok = true, storefrontSchemaVersion = config.StorefrontSchemaVersion });
         }
 
+
         [HttpPost("storefront/discard")]
         [Authorize]
         public async Task<IActionResult> DescartarStorefrontDraft()
@@ -1329,6 +1331,55 @@ namespace FocusEshop.Api.Controllers
             config.StorefrontDraftJson = config.StorefrontPublishedJson;
             await _context.SaveChangesAsync();
             return Ok(new { ok = true });
+        }
+
+        /// <summary>
+        /// Envia um e-mail de teste com as credenciais digitadas no formulário,
+        /// sem gravar nada. Serve para o lojista descobrir senha, porta ou SSL
+        /// errados antes de salvar uma configuração que só falharia depois.
+        /// </summary>
+        [HttpPost("testar-email")]
+        [Authorize]
+        public async Task<IActionResult> TestarEmail(
+            [FromBody] TestarEmailDto dto,
+            [FromServices] EmailService emailService)
+        {
+            var host = dto.SmtpHost?.Trim() ?? "";
+            if (host.Length == 0 || host.Length > 255 || host.Contains("://"))
+                return BadRequest(new { message = "Informe um host SMTP válido (ex.: smtp.gmail.com)." });
+
+            var porta = dto.SmtpPort ?? 587;
+            if (porta < 1 || porta > 65535)
+                return BadRequest(new { message = "Porta SMTP inválida." });
+
+            if (string.IsNullOrWhiteSpace(dto.SmtpUsuario) || string.IsNullOrEmpty(dto.SmtpSenha))
+                return BadRequest(new { message = "Usuário e senha SMTP são obrigatórios para o teste." });
+
+            var remetenteEmail = string.IsNullOrWhiteSpace(dto.SmtpEmailRemetente) ? dto.SmtpUsuario! : dto.SmtpEmailRemetente!;
+            var destinatario = string.IsNullOrWhiteSpace(dto.Destinatario) ? remetenteEmail : dto.Destinatario.Trim();
+
+            static bool EmailValido(string valor) =>
+                Regex.IsMatch(valor, @"^[^@\s]+@[^@\s]+\.[^@\s]+$");
+
+            if (!EmailValido(remetenteEmail))
+                return BadRequest(new { message = "E-mail do remetente inválido." });
+            if (!EmailValido(destinatario))
+                return BadRequest(new { message = "Destinatário inválido." });
+
+            var (ok, mensagem) = await emailService.TestarSmtpAsync(
+                host,
+                porta,
+                dto.SmtpUsuario!,
+                dto.SmtpSenha!,
+                dto.SmtpUsarSsl,
+                string.IsNullOrWhiteSpace(dto.SmtpNomeRemetente) ? "Focus E-shop" : dto.SmtpNomeRemetente!,
+                remetenteEmail,
+                destinatario);
+
+            if (!ok)
+                return BadRequest(new { message = mensagem ?? "Não foi possível enviar o e-mail de teste." });
+
+            return Ok(new { ok = true, message = $"E-mail de teste enviado para {destinatario}." });
         }
 
         private async Task<string?> ValidarMatrizAsync(int? matrizId, int? propriaId)
